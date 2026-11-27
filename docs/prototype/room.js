@@ -1,28 +1,5 @@
 const mouthOffsets = {cat:[14,17], rabbit:[15,18], shiba:[11,19], otter:[15,18]};
 
-function canvasContext(canvas, width, height, style) {
-  const pixel = style === "pixel";
-  const resolution = pixel ? 1 : Math.min(3, Math.max(2, window.devicePixelRatio || 1));
-  const backingWidth = Math.round(width * resolution);
-  const backingHeight = Math.round(height * resolution);
-  if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
-    canvas.width = backingWidth;
-    canvas.height = backingHeight;
-  }
-  canvas.dataset.art = style;
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    ctx.setTransform(backingWidth / width, 0, 0, backingHeight / height, 0, 0);
-    ctx.imageSmoothingEnabled = !pixel;
-  }
-  return ctx;
-}
-
-function drawPet(ctx, id, x, y, scale, pose, style, t) {
-  if (style === "pixel") MoreBitPets.draw(ctx, id, x, y, scale, pose, t);
-  else MoreBitPortraits.draw(ctx, id, x, y, scale, pose, style, t);
-}
-
 function paintPixelRoom(ctx, lit) {
   function rect(x, y, w, h, color) {
     ctx.fillStyle = color;
@@ -148,15 +125,15 @@ function paintPixelRoom(ctx, lit) {
   }
 }
 
-function paintRoom(canvas, lit, petId, reaction, frame, style, gift, t) {
-  const ctx = canvasContext(canvas, 384, 160, style);
+function paintRoom(canvas, lit, petId, reaction, frame, gift, t) {
+  const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  if (style === "pixel") paintPixelRoom(ctx, lit);
-  else MoreBitReactions.drawStudio(ctx, style, lit, gift);
-  drawPet(ctx, petId, 130, 62, 2, frame.pose, style, t);
+  paintPixelRoom(ctx, lit);
+  const x = 130, y = 62, scale = 2;
+  MoreBitPets.draw(ctx, petId, x, y, scale, frame.pose, t);
   if (reaction) {
-    const [mx, my] = mouthOffsets[petId];
-    MoreBitReactions.draw(ctx, reaction, frame.phase, {x:130 + mx * 2, y:62 + my * 2}, style);
+    const [mx,my] = mouthOffsets[petId];
+    MoreBitReactions.draw(ctx, reaction, frame.phase, {x:x+mx*scale, y:y+my*scale});
   }
-  if (gift) MoreBitReactions.drawGift(ctx, gift, style);
+  if (gift) MoreBitReactions.drawGift(ctx, gift);
 }

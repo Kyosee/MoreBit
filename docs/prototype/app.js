@@ -6,7 +6,6 @@ const panelContent = $("#panel-content");
 const categories = {餐饮:"utensils", 购物:"shopping-bag", 交通:"train-front", 居家:"house", 其他:"package"};
 const catalog = MoreBitPets.animals;
 const petIds = catalog.map((pet) => pet.id);
-const artStyles = {ink:"绘本线稿",paper:"剪纸拼贴",pixel:"像素"};
 const gifts = {plant:"窗台绿植",cushion:"软垫"};
 const priorCareDays = 2;
 const giftDay = 3;
@@ -25,20 +24,19 @@ const salary = 800000;
 const settledIncome = 6000;
 const fixedReserve = 300000;
 const otherReserve = 100000;
-const projectedInterest = 7300000 * .025 / 365 * 30;
 const wishGap = 90000;
 const storageKey = "morebit.interactive-demo.v1";
 const nf = new Intl.NumberFormat("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const money = (cents) => nf.format(cents / 100);
 const currency = (cents) => (cents < 0 ? "−¥" : "¥") + money(Math.abs(cents));
 
-function freshState() { return {mode:"cash",entries:[],zero:false,pet:"cat",style:"ink",gift:""}; }
+function freshState() { return {mode:"cash",entries:[],zero:false,pet:"cat",gift:"",assets:MoreBitAssets.seed()}; }
 function checkedState(raw) {
   const value = freshState();
   if (!raw || typeof raw !== "object") return value;
   if (raw.mode === "spread") value.mode = "spread";
   if (petIds.includes(raw.pet)) value.pet = raw.pet;
-  if (Object.hasOwn(artStyles,raw.style)) value.style = raw.style;
+  value.assets=MoreBitAssets.clean(raw.assets);
   if (Array.isArray(raw.entries)) {
     value.entries = raw.entries.filter((entry) => entry && Number.isSafeInteger(entry.cents) &&
       entry.cents > 0 && entry.cents <= 999999999 && Object.hasOwn(categories,entry.category) &&
@@ -50,12 +48,12 @@ function checkedState(raw) {
   return value;
 }
 function readState() {
-  try {
-    if (location.hash.startsWith("#demo=")) {
-      return checkedState(JSON.parse(decodeURIComponent(location.hash.slice(6))));
-    }
-    return checkedState(JSON.parse(sessionStorage.getItem(storageKey)));
-  } catch { return freshState(); }
+  try {const saved=localStorage.getItem(storageKey);if(saved)return checkedState(JSON.parse(saved));}catch{}
+  if(location.hash.startsWith("#demo=")) {
+    try {return checkedState(JSON.parse(decodeURIComponent(location.hash.slice(6))));}catch{}
+  }
+  try {const saved=sessionStorage.getItem(storageKey);if(saved)return checkedState(JSON.parse(saved));}catch{}
+  return freshState();
 }
 let state = readState();
 let workingDialog = "";
@@ -63,21 +61,27 @@ let restoreFocus = null;
 let toastTimer = 0;
 let roomTimer = 0;
 let reactionStarted = -Infinity;
+let currentPage = location.hash==="#overview"?"overview":location.hash==="#assets" || new URLSearchParams(location.search).get("view")==="assets"?"assets":"overview";
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-function stateHash() { return "#demo=" + encodeURIComponent(JSON.stringify(state)); }
 function persist() {
-  try { sessionStorage.setItem(storageKey,JSON.stringify(state)); } catch { /* File tabs can disallow storage. */ }
-  if (window.parent !== window) {
-    const targetOrigin = location.protocol === "file:" ? "*" : location.origin;
-    window.parent.postMessage({type:"morebit-demo-state",hash:stateHash()},targetOrigin);
-  }
+  const data=JSON.stringify(state);
+  try {localStorage.setItem(storageKey,data);return;}catch{}
+  try {
+    sessionStorage.setItem(storageKey,data);
+    $(".sidebar-note small").textContent="保存在当前标签页";
+    $("footer").textContent="示例日期为 2026 年 11 月 15 日。数据保存在当前标签页。";
+    return;
+  }catch{}
+  $(".sidebar-note small").textContent="仅在本次打开时保留";
+  $("footer").textContent="示例日期为 2026 年 11 月 15 日。浏览器未允许本地存储。";
 }
 function numbers() {
   const newSpend = state.entries.reduce((sum,entry) => sum + entry.cents, 0);
   const spent = startingSpend + newSpend;
-  const cash = salary + settledIncome - fixedReserve - otherReserve - spent;
-  const wishDaily = (90000 - newSpend) / 30;
-  return {spent, cash, available:cash + (state.mode === "spread" ? projectedInterest : 0),
+  const assets=MoreBitAssets.totals(state.assets);
+  const cash = salary + settledIncome + assets.cash - fixedReserve - otherReserve - spent;
+  const wishDaily = (90000 + MoreBitAssets.recentCash(state.assets) - newSpend) / 30;
+  return {spent,cash,assets,available:cash + (state.mode === "spread" ? assets.budgetChange : 0),
     wishDaily, eta:wishDaily > 0 ? Math.ceil(wishGap / wishDaily) : null};
 }
 function pet() { return catalog.find((item) => item.id === state.pet); }
@@ -105,12 +109,12 @@ function drawCurrentRoom(canvas, now) {
   const elapsed = now - reactionStarted;
   const still = reducedMotion.matches;
   const frame = kind && (still || elapsed < 2200) ? MoreBitReactions.frame(kind,elapsed,still) : {pose:"idle",phase:4};
-  paintRoom(canvas,todayLit(),state.pet,kind,frame,state.style,state.gift,still ? 0 : now);
+  paintRoom(canvas,todayLit(),state.pet,kind,frame,state.gift,still ? 0 : now);
 }
 function renderRoom(animate = false) {
   clearTimeout(roomTimer);
   if (animate) reactionStarted = performance.now();
-  if (document.hidden || (panel.open && workingDialog !== "room")) return;
+  if (document.hidden || (!panel.open && currentPage==="assets") || (panel.open && workingDialog !== "room")) return;
   const canvas = panel.open ? panelContent.querySelector("canvas[data-room]") : document.querySelector(".scene-button canvas");
   if (!canvas) return;
   function draw() {
@@ -144,12 +148,37 @@ function drawEntries(list, entries) {
   list.replaceChildren(fragment);
   fillIcons(list);
 }
+function allEntries() {
+  const assets=state.assets.flatMap(a=>(a.receipts||[]).filter(r=>r.date.startsWith("2026-11")).map(r=>({
+    day:Number(r.date.slice(-2)),category:"到账收益",note:a.name+" · 收益到账",cents:r.amount,income:true
+  })));
+  return state.entries.concat(assets,initialEntries).sort((a,b)=>b.day-a.day);
+}
+function showPage(page,focus=false) {
+  currentPage=page==="assets"?"assets":"overview";
+  if(focus){
+    try {history.replaceState(null,"","#"+currentPage);}catch{}
+  }
+  const assets=currentPage==="assets";
+  $("#overview").hidden=assets;
+  $("#overview-lower").hidden=assets;
+  $("#assets-page").hidden=!assets;
+  $("#crumb").textContent=assets?"资产":"总览";
+  navActive(currentPage);
+  if(assets)MoreBitAssetUI.pageList();
+  if(focus && assets)$("#assets-heading").focus({preventScroll:true});
+  window.scrollTo({top:0,behavior:"instant"});
+  if(window.parent!==window)window.parent.postMessage({type:"morebit-view",view:currentPage},location.protocol==="file:"?"*":location.origin);
+  renderRoom();
+}
 function render(animate = false) {
   const n = numbers();
   $("#available").textContent = money(n.available);
   $("#spent").textContent = currency(n.spent);
   $("#budget-note").textContent = state.mode === "spread" ?
-    "含本月未到账 ¥150.00，按到账可花 " + currency(n.cash) : "只计已到账的钱，已扣除本月预留。";
+    "含本月预计未到账 "+currency(n.assets.unpaid)+"，按到账可花 " + currency(n.cash) : "只计已到账的钱，已扣除本月预留。";
+  MoreBitAssetUI.totalsLabel(state.assets);
+  if(currentPage==="assets")MoreBitAssetUI.pageList();
   document.querySelectorAll("[data-mode]").forEach((button) => button.setAttribute("aria-pressed",String(button.dataset.mode === state.mode)));
   $("#wish-eta").textContent = n.eta === null ? "还差 ¥900，近期结余不足以估算天数" : "还差 ¥900，约 " + n.eta + " 天";
   $("#room-title").textContent = pet().name + "的小屋";
@@ -165,7 +194,7 @@ function render(animate = false) {
   const zero = $("#zero");
   zero.disabled = todayLit();
   zero.textContent = state.entries.length ? "已记支出" : state.zero ? "已确认" : "今天没花钱";
-  drawEntries($("#recent-entries"),state.entries.concat(initialEntries).slice(0,3));
+  drawEntries($("#recent-entries"),allEntries().slice(0,3));
   renderRoom(animate);
 }
 function announce(message) {
@@ -192,18 +221,6 @@ function details(rows) {
 }
 function renderPets() {
   panelContent.replaceChildren();
-  const styles = document.createElement("div");
-  styles.className = "art-styles";
-  styles.setAttribute("role","group");
-  styles.setAttribute("aria-label","画风");
-  for (const [id,name] of Object.entries(artStyles)) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.style = id;
-    button.setAttribute("aria-pressed",String(id === state.style));
-    button.textContent = name;
-    styles.append(button);
-  }
   const grid = document.createElement("div");
   grid.className = "pet-grid";
   for (const animal of catalog) {
@@ -215,10 +232,10 @@ function renderPets() {
     button.setAttribute("aria-pressed",String(active));
     button.setAttribute("aria-label","选择" + animal.species + animal.name);
     const canvas = document.createElement("canvas");
-    canvas.width = 80; canvas.height = 64;
+    canvas.width = 120; canvas.height = 96;
     canvas.setAttribute("aria-hidden","true");
-    const ctx = canvasContext(canvas,80,64,state.style);
-    if (ctx) drawPet(ctx,animal.id,0,0,2,active ? "happy" : "idle",state.style,0);
+    const ctx = canvas.getContext("2d");
+    if (ctx) MoreBitPets.draw(ctx,animal.id,0,0,3,active ? "happy" : "idle");
     const strong = document.createElement("strong");
     strong.textContent = animal.name;
     const text = document.createElement("small");
@@ -226,23 +243,26 @@ function renderPets() {
     button.append(canvas,strong,text);
     grid.append(button);
   }
-  panelContent.append(styles,grid);
+  panelContent.append(grid);
 }
 function openPanel(name) {
+  if(name==="assets"){closePanel();showPage("assets",true);return;}
   if (name === "zero" && todayLit()) return;
   if (!panel.open) restoreFocus = document.activeElement;
   workingDialog = name;
-  const titles = {entry:"记一笔支出",budget:"本月预算明细",ledger:"十一月流水",wish:"降噪耳机",room:pet().name + "的小屋",pets:"选择伙伴与画风",care:"照料伙伴",zero:"确认今天没花钱？",reset:"恢复示例账本？"};
-  $("#dialog-title").textContent = titles[name];
+  const titles = {entry:"记一笔支出",budget:"本月预算明细",ledger:"十一月流水",wish:"降噪耳机",room:pet().name + "的小屋",pets:"选择伙伴",care:"照料伙伴",zero:"确认今天没花钱？",reset:"恢复示例账本？"};
+  $("#dialog-title").textContent = titles[name]||"资产";
+  delete panel.dataset.section;
   const n = numbers();
-  if (name === "entry") {
+  if(name.startsWith("asset-")){MoreBitAssetUI.show(name);}
+  else if (name === "entry") {
     panelContent.innerHTML = '<form id="entry-form" class="form-grid" novalidate><label class="field">金额（元）<input id="amount" class="amount-input" name="amount" inputmode="decimal" placeholder="0.00" autocomplete="off" maxlength="12" required aria-describedby="entry-error"></label><label class="field">分类<select id="category" name="category">' + Object.keys(categories).map((category) => '<option>' + category + '</option>').join("") + '</select></label><label class="field">备注（选填）<input id="note" name="note" type="text" maxlength="60" placeholder="例如：午饭吃火锅"></label><p id="entry-error" class="form-error" role="alert" hidden></p><button id="save-entry" class="primary" type="submit"><span data-icon="notebook-pen"></span>保存支出</button></form>';
   } else if (name === "budget") {
-    panelContent.innerHTML = details([["已到账工资","+¥8,000.00"],["已到账现金收益","+¥60.00"],["固定预留","−¥3,000.00"],["其他专项预留","−¥1,000.00"],["本月已花","−" + currency(n.spent)],["按到账可花",currency(n.cash)],["定期预估收益（未到账）","+¥150.00"]]) +
-      '<p class="preview-total"><span>按日均摊可花</span><strong>' + currency(n.cash + projectedInterest) + '</strong></p><p class="dialog-copy">示例定期本金 ¥73,000，年利率 2.5%，按 365 天计息。每天预估 ¥5，十一月 30 天合计 ¥150。</p>';
+    panelContent.innerHTML = details([["已到账工资","+¥8,000.00"],["已到账现金收益",currency(settledIncome+n.assets.cash)],["固定预留","−¥3,000.00"],["其他专项预留","−¥1,000.00"],["本月已花","−" + currency(n.spent)],["按到账可花",currency(n.cash)],["均摊产品归属本月的收益",currency(n.assets.month)],["从到账切换为均摊的调整额",currency(n.assets.budgetChange)]]) +
+      '<p class="preview-total"><span>按日均摊可花</span><strong>' + currency(n.cash+n.assets.budgetChange) + '</strong></p><button class="text-button" type="button" data-nav="assets">查看存款与理财<span data-icon="chevron-right"></span></button>';
   } else if (name === "ledger") {
     panelContent.innerHTML = '<ul id="all-entries" class="entry-list"></ul>';
-    drawEntries($("#all-entries"),state.entries.concat(initialEntries));
+    drawEntries($("#all-entries"),allEntries());
   } else if (name === "wish") {
     panelContent.innerHTML = '<p class="goal-summary"><span>已攒 / 目标</span><strong>¥300 / ¥1,200</strong></p><progress max="1200" value="300" aria-label="心愿储蓄进度"></progress>' +
       details([["剩余金额","¥900.00"],["近 30 天日均可分配",currency(Math.round(n.wishDaily))],["预计还需",n.eta === null ? "暂无法估算" : n.eta + " 天"]]) +
@@ -268,7 +288,7 @@ function openPanel(name) {
   } else if (name === "zero") {
     panelContent.innerHTML = '<p class="dialog-copy">今天会记为零支出，小屋的台灯也会亮起。</p>' + dialogActions("confirm-zero","确认零支出");
   } else if (name === "reset") {
-    panelContent.innerHTML = '<p class="dialog-copy">清除这次试记的流水和养成进度，恢复最初的十一月账本。</p>' + dialogActions("confirm-reset","恢复示例");
+    panelContent.innerHTML = '<p class="dialog-copy">清除这次试记的资产、到账收益、支出和养成进度，恢复最初的十一月账本。</p>' + dialogActions("confirm-reset","恢复示例");
   }
   fillIcons(panelContent);
   if (!panel.open) panel.showModal();
@@ -312,22 +332,17 @@ document.addEventListener("submit", (event) => {
 document.addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button || button.disabled) return;
-  const {mode,open,action,nav,pet:petId,style,gift} = button.dataset;
+  const {mode,open,action,nav,pet:petId,gift} = button.dataset;
   if (mode) {
     state.mode = mode;
     persist(); render();
   } else if (nav) {
-    if (nav === "overview") { navActive(nav); window.scrollTo({top:0,behavior:"instant"}); }
+    if (nav === "overview"||nav==="assets") {closePanel();showPage(nav,true);}
     else { navActive(nav); openPanel(nav); }
   } else if (petId && petIds.includes(petId)) {
     state.pet = petId;
     persist(); render(); closePanel();
     announce(pet().name + "来到小屋了");
-  } else if (style && Object.hasOwn(artStyles,style)) {
-    state.style = style;
-    persist(); renderPets();
-    drawCurrentRoom(document.querySelector(".scene-button canvas"),performance.now());
-    panelContent.querySelector('[data-style="' + style + '"]').focus();
   } else if (gift && Object.hasOwn(gifts,gift) && !state.gift && careDays() >= giftDay) {
     state.gift = gift;
     persist(); closePanel(); render();
@@ -342,18 +357,21 @@ document.addEventListener("click", (event) => {
     announce("已确认零支出。" + reactionText());
   } else if (action === "confirm-reset") {
     state = freshState();
+    MoreBitAssetUI.reset();
     reactionStarted = -Infinity;
     persist(); closePanel(); render();
     announce("已恢复示例账本");
   } else if (action === "replay") {
     renderRoom(true);
   } else if (button.id === "phone-preview") {
-    location.href = "phone.html" + stateHash();
+    location.href = "phone.html"+(currentPage==="assets"?"?view=assets":"");
   }
 });
 panel.addEventListener("close",() => {
+  // A rapid reopen can occur before the previous dialog's queued close event.
+  if (panel.open) return;
   workingDialog = "";
-  navActive("overview");
+  navActive(currentPage);
   if (restoreFocus && document.contains(restoreFocus)) restoreFocus.focus({preventScroll:true});
   restoreFocus = null;
   renderRoom();
@@ -374,4 +392,12 @@ persist();
 if (location.hash.startsWith("#demo=")) {
   try { history.replaceState(null,"",location.pathname + location.search); } catch { /* Restricted file history. */ }
 }
+window.addEventListener("storage",event=>{
+  if(event.key!==storageKey || !event.newValue)return;
+  try {state=checkedState(JSON.parse(event.newValue));}catch{return;}
+  render();
+  if(panel.open && workingDialog.startsWith("asset-") && workingDialog!=="asset-edit" && workingDialog!=="asset-receipt")openPanel(workingDialog);
+});
 render();
+showPage(currentPage);
+if(location.hash==="#pets")openPanel("pets");

@@ -9,9 +9,10 @@
   <link rel="stylesheet" href="style.css">
   <script src="icons.js" defer></script>
   <script src="pets.js" defer></script>
-  <script src="pet-portraits.js" defer></script>
   <script src="reactions.js" defer></script>
   <script src="room.js" defer></script>
+  <script src="assets.js" defer></script>
+  <script src="assets-ui.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -21,15 +22,16 @@
       <nav class="navigation" aria-label="主导航">
         <button type="button" class="nav-item active" data-nav="overview" aria-current="page"><span data-icon="layout-dashboard"></span><span>总览</span></button>
         <button type="button" class="nav-item" data-nav="ledger"><span data-icon="book-open"></span><span>账本</span></button>
+        <button type="button" class="nav-item" data-nav="assets"><span data-icon="wallet"></span><span>资产</span></button>
         <button type="button" class="nav-item" data-nav="wish"><span data-icon="sprout"></span><span>心愿</span></button>
         <button type="button" class="nav-item" data-nav="room"><span data-icon="house"></span><span>小屋</span></button>
       </nav>
-      <div class="sidebar-note">示例账本<small>仅在此标签页保留</small></div>
+      <div class="sidebar-note">示例账本<small>保存在当前浏览器</small></div>
     </aside>
     <main>
       <div class="topbar">
         <span class="mobile-brand"><span class="brand-mark" aria-hidden="true"></span><b>余点</b><span>MoreBit</span></span>
-        <span class="desktop-breadcrumb">我的账本 <span>/</span> 总览</span>
+        <span class="desktop-breadcrumb">我的账本 <span>/</span> <b id="crumb">总览</b></span>
         <span class="date"><span data-icon="calendar-days"></span>2026 年 11 月 15 日</span>
         <button type="button" class="icon-button switch-preview" id="phone-preview" title="手机布局预览" aria-label="手机布局预览"><span data-icon="smartphone"></span></button>
         <button type="button" class="icon-button reset" data-open="reset" title="恢复示例账本" aria-label="恢复示例账本"><span data-icon="rotate-ccw"></span></button>
@@ -47,10 +49,11 @@
             <div class="budget-bottom">
               <div class="metrics">
                 <div><span>本月已花</span><strong id="spent">¥1,200.00</strong></div>
-                <div><span>每日预估收益</span><strong class="teal">+¥5.00</strong></div>
+                <div><span>今日固定收益估算</span><strong class="teal" id="asset-daily">+¥5.00</strong></div>
               </div>
               <button type="button" class="text-button" data-open="budget">预算明细<span data-icon="chevron-right"></span></button>
             </div>
+            <button type="button" class="home-assets" data-nav="assets"><span class="asset-mark" data-icon="wallet"></span><span class="home-asset-name"><b>我的资产</b><small>存款与理财 <span id="asset-home-count"></span></small></span><span class="home-asset-amount"><strong id="asset-home-value"></strong><small id="asset-home-next"></small></span><span data-icon="chevron-right"></span></button>
           </section>
           <section id="room" class="room" aria-labelledby="room-title">
             <div class="section-head"><h2 id="room-title">伙伴的小屋</h2><button type="button" class="text-button" data-open="pets">选伙伴<span data-icon="chevron-right"></span></button></div>
@@ -62,7 +65,7 @@
           </section>
         </div>
       </section>
-      <div class="lower">
+      <div class="lower" id="overview-lower">
         <section id="ledger" class="ledger" aria-labelledby="ledger-title">
           <div class="section-head"><h2 id="ledger-title">最近流水</h2><button type="button" class="text-button" data-open="ledger">查看全部<span data-icon="chevron-right"></span></button></div>
           <ul id="recent-entries" class="entry-list"></ul>
@@ -75,7 +78,11 @@
           <p id="wish-eta" class="wish-eta">还差 ¥900，约 30 天</p>
         </section>
       </div>
-      <footer>示例日期固定于 2026 年 11 月 15 日。变更仅在此标签页保留。</footer>
+      <section id="assets-page" aria-labelledby="assets-heading" hidden>
+        <div class="page-heading"><h1 id="assets-heading" tabindex="-1">我的资产</h1><button type="button" class="primary" data-asset-action="new"><span data-icon="plus"></span>新增资产</button></div>
+        <div id="assets-content"></div>
+      </section>
+      <footer>示例日期为 2026 年 11 月 15 日。数据保存在当前浏览器。</footer>
     </main>
   </div>
   <dialog id="panel" aria-labelledby="dialog-title">
