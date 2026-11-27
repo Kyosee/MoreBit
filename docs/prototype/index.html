@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title>余点 MoreBit · 示例账本</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="icons.js" defer></script>
+  <script src="pets.js" defer></script>
+  <script src="pet-portraits.js" defer></script>
+  <script src="reactions.js" defer></script>
+  <script src="room.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span><b>余点</b><small>MoreBit</small></span></div>
+      <nav class="navigation" aria-label="主导航">
+        <button type="button" class="nav-item active" data-nav="overview" aria-current="page"><span data-icon="layout-dashboard"></span><span>总览</span></button>
+        <button type="button" class="nav-item" data-nav="ledger"><span data-icon="book-open"></span><span>账本</span></button>
+        <button type="button" class="nav-item" data-nav="wish"><span data-icon="sprout"></span><span>心愿</span></button>
+        <button type="button" class="nav-item" data-nav="room"><span data-icon="house"></span><span>小屋</span></button>
+      </nav>
+      <div class="sidebar-note">示例账本<small>仅在此标签页保留</small></div>
+    </aside>
+    <main>
+      <div class="topbar">
+        <span class="mobile-brand"><span class="brand-mark" aria-hidden="true"></span><b>余点</b><span>MoreBit</span></span>
+        <span class="desktop-breadcrumb">我的账本 <span>/</span> 总览</span>
+        <span class="date"><span data-icon="calendar-days"></span>2026 年 11 月 15 日</span>
+        <button type="button" class="icon-button switch-preview" id="phone-preview" title="手机布局预览" aria-label="手机布局预览"><span data-icon="smartphone"></span></button>
+        <button type="button" class="icon-button reset" data-open="reset" title="恢复示例账本" aria-label="恢复示例账本"><span data-icon="rotate-ccw"></span></button>
+      </div>
+      <section id="overview" class="overview">
+        <div class="page-heading"><h1>本月总览</h1><button type="button" class="primary entry-launch" data-open="entry" title="记一笔 (N)"><span data-icon="plus"></span>记一笔</button></div>
+        <div class="upper">
+          <section class="budget" aria-labelledby="budget-title">
+            <div class="section-head"><h2 id="budget-title">本月还能花</h2><div class="segmented" aria-label="预算算法" role="group">
+              <button type="button" data-mode="cash" aria-pressed="true">按到账</button>
+              <button type="button" data-mode="spread" aria-pressed="false">按日均摊</button>
+            </div></div>
+            <div class="big-amount"><span>¥</span><strong id="available">2,860.00</strong></div>
+            <p id="budget-note" class="budget-note"></p>
+            <div class="budget-bottom">
+              <div class="metrics">
+                <div><span>本月已花</span><strong id="spent">¥1,200.00</strong></div>
+                <div><span>每日预估收益</span><strong class="teal">+¥5.00</strong></div>
+              </div>
+              <button type="button" class="text-button" data-open="budget">预算明细<span data-icon="chevron-right"></span></button>
+            </div>
+          </section>
+          <section id="room" class="room" aria-labelledby="room-title">
+            <div class="section-head"><h2 id="room-title">伙伴的小屋</h2><button type="button" class="text-button" data-open="pets">选伙伴<span data-icon="chevron-right"></span></button></div>
+            <button type="button" class="scene-button" data-open="room" aria-label="打开伙伴的小屋">
+              <canvas data-room width="384" height="160" aria-hidden="true"></canvas>
+            </button>
+            <div class="room-foot"><span id="room-status"><i class="state-dot"></i>今日待记录</span><button type="button" id="zero" class="text-button" data-open="zero">今天没花钱</button></div>
+            <div class="care-strip"><div><strong id="care-days">陪伴 2 天</strong><span id="care-state">满 3 天可选一件礼物</span></div><button type="button" class="text-button" data-open="care" id="care-open"><span data-icon="sprout"></span>照料伙伴</button></div>
+          </section>
+        </div>
+      </section>
+      <div class="lower">
+        <section id="ledger" class="ledger" aria-labelledby="ledger-title">
+          <div class="section-head"><h2 id="ledger-title">最近流水</h2><button type="button" class="text-button" data-open="ledger">查看全部<span data-icon="chevron-right"></span></button></div>
+          <ul id="recent-entries" class="entry-list"></ul>
+        </section>
+        <section id="wish" class="wish" aria-labelledby="wish-title">
+          <div class="section-head"><h2 id="wish-title">我的心愿</h2><button type="button" class="text-button" data-open="wish">进度明细<span data-icon="chevron-right"></span></button></div>
+          <div class="wish-product"><span class="wish-picture" data-icon="headphones"></span><div><h3>降噪耳机</h3><p>目标 ¥1,200</p></div></div>
+          <div class="wish-numbers"><strong>¥300 <small>已攒</small></strong><span>25%</span></div>
+          <progress max="1200" value="300" aria-label="心愿储蓄进度"></progress>
+          <p id="wish-eta" class="wish-eta">还差 ¥900，约 30 天</p>
+        </section>
+      </div>
+      <footer>示例日期固定于 2026 年 11 月 15 日。变更仅在此标签页保留。</footer>
+    </main>
+  </div>
+  <dialog id="panel" aria-labelledby="dialog-title">
+    <div class="dialog-head"><h2 id="dialog-title"></h2><button type="button" id="close" class="icon-button" aria-label="关闭" title="关闭"><span data-icon="x"></span></button></div>
+    <div id="panel-content"></div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
