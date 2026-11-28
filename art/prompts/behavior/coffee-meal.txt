@@ -1,0 +1,21 @@
+Create a polished PRODUCTION PIXEL-ART animation sprite atlas.
+Exactly FOUR columns and FOUR rows, sixteen equal square cells in a perfect regular grid.
+Pure solid vivid magenta #FF00FF background in every cell. No background texture, no shadows on background.
+No grid lines, no borders, no captions, no lettering, no numbers, no watermark.
+Every object is completely within its own cell with generous empty margin.
+Warm cozy palette of cream, honey wood, sage green, terracotta orange and cocoa outlines.
+Handcrafted genuine crisp low-resolution pixel art with visible square pixel clusters.
+Draw each object at about 70 logical pixels and enlarge with nearest-neighbor sharp pixel edges.
+Consistent slight elevated front three-quarter camera, consistent scale and precise silhouette.
+Each animation contains EIGHT genuinely different chronological poses, small smooth movement each step.
+Do not use repeated copies to fill the cells. The images will be cropped and assembled into GIF animations.
+
+First animation occupies the TOP TWO ROWS, all eight cells in row-major order:
+A small warm cream ceramic cup of coffee on a sage-green saucer. The cup stays completely still, while two terracotta steam curls rise in eight visibly different phases, slowly stretching upward then separating into little wisps. Coffee surface subtly shimmers in warm brown pixels.
+
+Second animation occupies the BOTTOM TWO ROWS, all eight cells in row-major order:
+A small cream breakfast bowl with warm orange porridge and a tiny honey-colored wooden spoon. Over eight consecutive phases the spoon rises from the bowl, lifts a little bite, tilts toward the viewer, then returns gently to the bowl. The bowl remains stationary.
+
+Read each animation from left to right on its first row then left to right on its second row.
+Keep the object's identity, outline thickness and palette consistent throughout all eight frames.
+Only the two specified animated objects. No pets, people, decorative furniture or interface.

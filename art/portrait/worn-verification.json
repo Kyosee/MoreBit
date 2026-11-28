@@ -1,0 +1,30 @@
+{
+  "wearable_source": {
+    "scarf": "art/source/cat-ready-8.png - actual worn green cloth texture, recut to Samoyed shoulder curve",
+    "bow": "art/source/wardrobe.png - cloth loops recut and fitted as a front-only tie",
+    "knit": "art/source/wardrobe.png - front knitted fabric surface only, rear ring discarded",
+    "headwear": "art/source/wardrobe.png - crown/brim and temple clips separately fitted"
+  },
+  "runtime_reads_product_icons": false,
+  "canvas": [
+    332,
+    406
+  ],
+  "neck_depth_order": [
+    "tail",
+    "body",
+    "worn-front-cloth",
+    "head-and-chin-fur"
+  ],
+  "hat_depth_order": [
+    "beret-back",
+    "head",
+    "beret-front-band",
+    "real-ear-foreground"
+  ],
+  "eyes_nose_muzzle_unchanged_with_scarf": true,
+  "eyes_nose_mouth_unchanged_all_six": true,
+  "cloth_pixels_occluded_by_chin_fur": 3077,
+  "all_portrait_png_bytes": 109683,
+  "comparison": "art/portrait/bare-and-scarf.png"
+}

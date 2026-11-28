@@ -1,10 +1,14 @@
+import type { Purchase } from './shop'
 export const kinds = { term: '定期存款', demand: '活期存款', bond: '债券', wealth: '银行理财', fund: '基金', stock: '股票' } as const
 export const banks = ['工商银行', '农业银行', '中国银行', '建设银行', '交通银行', '邮储银行', '招商银行', '中信银行', '兴业银行', '平安银行']
 export const certificates = ['存单', '存折', '银行卡 / 电子账户']
 export const renewals = ['到期转出', '仅本金转存', '本息转存']
 export const bases = ['实际天数 / 365', '实际天数 / 360', '对年对月']
-export const animals = { cat:'栗子',calico:'花卷',siamese:'可可',golden:'金栗',silver:'银团',cowcat:'花生',ragdoll:'云朵',maine:'松果',shiba:'团团',corgi:'麦麦',husky:'雪线',collie:'墨点',budgie:'青豆',cockatiel:'小葵',rabbit:'糯米',otter:'阿石' } as const
-export const species = { cat:'橘猫',calico:'三花猫',siamese:'暹罗猫',golden:'金渐层英短',silver:'银渐层英短',cowcat:'奶牛猫',ragdoll:'布偶猫',maine:'缅因猫',shiba:'柴犬',corgi:'柯基',husky:'哈士奇',collie:'边牧',budgie:'虎皮鹦鹉',cockatiel:'玄凤鹦鹉',rabbit:'垂耳兔',otter:'水獭' } as const
+export const animals = { cat:'栗子',calico:'花卷',siamese:'可可',golden:'金栗',silver:'银团',cowcat:'花生',ragdoll:'云朵',maine:'松果',shiba:'团团',corgi:'麦麦',husky:'雪线',collie:'墨点',samoyed:'棉花',budgie:'青豆',cockatiel:'小葵',rabbit:'糯米',otter:'阿石' } as const
+export const species = { cat:'橘猫',calico:'三花猫',siamese:'暹罗猫',golden:'金渐层英短',silver:'银渐层英短',cowcat:'奶牛猫',ragdoll:'布偶猫',maine:'缅因猫',shiba:'柴犬',corgi:'柯基',husky:'哈士奇',collie:'边牧',samoyed:'萨摩耶',budgie:'虎皮鹦鹉',cockatiel:'玄凤鹦鹉',rabbit:'垂耳兔',otter:'水獭' } as const
+export const headwear = {beret:'莓红贝雷帽',daisy:'雏菊发夹',star:'星星发饰'} as const
+export const neckwear = {scarf:'湖绿方巾',bow:'砖红领结',knit:'蜂蜜围脖'} as const
+export type Outfit={id:Pet;head:''|keyof typeof headwear;neck:''|keyof typeof neckwear}
 export type Pet = keyof typeof animals
 export type Kind = keyof typeof kinds
 export type Flow = 'expense' | 'income' | 'salary' | 'refund' | 'fixed'
@@ -14,10 +18,10 @@ export type Holding = { id: string; type: Kind; name: string; institution: strin
 export type Wish = { id: string; name: string; target: number; initial: number; share: number; image: string; allocations: { id: string; cents: number; date: string }[] }
 export type Plan = { id: string; opening: number; fixed: number; reserve: number; salary: number; payday: number; saving: number }
 export type Preferences = { mode: 'cash' | 'spread'; pet: Pet; gift: '' | 'plant' | 'cushion'; reduceMotion: boolean }
-export type Ledger = { entries: Entry[]; holdings: Holding[]; wishes: Wish[]; plans: Plan[]; zeroDays: string[]; preferences: Preferences }
+export type Ledger = { entries: Entry[]; holdings: Holding[]; wishes: Wish[]; plans: Plan[]; outfits:Outfit[]; purchases:Purchase[]; rewardDays:string[]; zeroDays: string[]; preferences: Preferences }
 
 export function emptyLedger(): Ledger {
-  return { entries: [], holdings: [], wishes: [], plans: [], zeroDays: [], preferences: { mode: 'cash', pet: 'cat', gift: '', reduceMotion: false } }
+  return { entries: [], holdings: [], wishes: [], plans: [], outfits:[], purchases:[], rewardDays:[], zeroDays: [], preferences: { mode: 'cash', pet: 'cat', gift: '', reduceMotion: false } }
 }
 export function localDay(date = new Date()): string {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')

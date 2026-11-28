@@ -3,7 +3,6 @@ import {computed,reactive,ref} from 'vue'
 import {onLoad} from '@dcloudio/uni-app'
 import PageShell from '../../components/PageShell.vue'
 import DateField from '../../components/DateField.vue'
-import SelectField from '../../components/SelectField.vue'
 import ChipField from '../../components/ChipField.vue'
 import SwitchField from '../../components/SwitchField.vue'
 import {banks,bases,certificates,day,isNav,kinds,money,moveMonths,parseMoney,renewals,valuation,type Holding,type Kind} from '../../domain/finance'
@@ -51,7 +50,7 @@ function submit(){try{const holding=record();if(!id.value)holding.id=uuid();edit
   <button class="text-btn full" @click="advanced=!advanced">{{advanced?'收起':'更多设置'}} · 凭证与收益</button>
   <template v-if="advanced">
     <ChipField v-if="['term','demand'].includes(form.type)" label="存款凭证" :options="certificates" :index="certificates.indexOf(form.certificate)" @choose="form.certificate=certificates[$event]"/>
-    <SelectField v-if="!nav" label="计息方式" :options="bases" :index="form.basis" @choose="form.basis=$event"/>
+    <ChipField v-if="!nav" label="计息方式" :options="bases" :index="form.basis" @choose="form.basis=$event"/>
     <ChipField v-if="form.type==='term'" label="到期处理" :options="renewals" :index="form.renew" @choose="form.renew=$event"/>
     <label v-if="dated" class="field"><text class="field-label">提前提醒（天）</text><input v-model="form.reminder" type="number" placeholder="留空关闭，0 为当天"/></label>
     <label v-if="nav" class="field"><text class="field-label">上次单位净值 / 股价（选填）</text><input v-model="form.previous" type="digit"/></label>

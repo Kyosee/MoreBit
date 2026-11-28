@@ -1,0 +1,75 @@
+{
+  "source": "art/portrait/samoyed-front.png",
+  "source_size": [
+    1024,
+    1024
+  ],
+  "source_crop": [
+    208,
+    118,
+    872,
+    930
+  ],
+  "generated_layers": "head, body, tail are cutout regions of the same generated full portrait",
+  "blink": "locally derived eyelid overlay on the generated head",
+  "registration": "all layers share the same 332x406 scene canvas",
+  "records": [
+    {
+      "file": "apps/client/src/static/portrait/tail.png",
+      "size": [
+        332,
+        406
+      ],
+      "bytes": 10134,
+      "bounds": [
+        221,
+        223,
+        325,
+        371
+      ]
+    },
+    {
+      "file": "apps/client/src/static/portrait/body.png",
+      "size": [
+        332,
+        406
+      ],
+      "bytes": 27813,
+      "bounds": [
+        17,
+        178,
+        258,
+        398
+      ]
+    },
+    {
+      "file": "apps/client/src/static/portrait/head-open.png",
+      "size": [
+        332,
+        406
+      ],
+      "bytes": 27082,
+      "bounds": [
+        6,
+        7,
+        207,
+        261
+      ]
+    },
+    {
+      "file": "apps/client/src/static/portrait/head-blink.png",
+      "size": [
+        332,
+        406
+      ],
+      "bytes": 26828,
+      "bounds": [
+        6,
+        7,
+        207,
+        261
+      ]
+    }
+  ],
+  "total_bytes": 91857
+}

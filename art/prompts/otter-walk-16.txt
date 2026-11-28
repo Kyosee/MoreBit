@@ -1,0 +1,35 @@
+Create a final production animation sprite sheet for the same cozy pixel-art virtual pet game.
+ONE character only, repeated in exactly SIXTEEN genuinely different consecutive animation poses.
+Perfectly regular FOUR columns by FOUR rows. Square overall canvas, sixteen equal square cells.
+Read animation order left to right, top to bottom. Each complete character stays centered in its own cell.
+Same character design, proportions, colors, lighting and camera angle in all sixteen frames.
+Front-facing slight three-quarter view, feet on the same imaginary baseline in every cell, except the explicit jump.
+Generous empty margins around every sprite. Keep every ear, tail and paw fully inside its cell.
+Pure solid vivid magenta #FF00FF chroma-key background throughout. No ground, no shadows on the background,
+no grid lines, no dividing borders. Flat clean background with no texture or gradients.
+Handcrafted crisp low-resolution PIXEL ART, sharp square pixel clusters, clean one-pixel dark umber outlines.
+Effective character height around 90 actual logical pixels, then nearest-neighbor enlarged.
+Warm restrained cream, honey, terracotta, sage green and cocoa palette. Simple soft pixel highlights.
+Same level of careful detail and scale in every frame, very readable at 80px mobile display size.
+No labels, no text, no words, no letters, no numbers, no watermarks, no UI.
+Do not duplicate one pose to fill cells. The motion must progress by a small visible amount between adjacent frames.
+
+Character identity: A small round river OTTER with soft cocoa-brown fur, warm cream oval muzzle/chin/belly, tiny rounded ears, small cocoa eyes with cream glints, a little dark nose, fine dark whiskers, little round paws and a broad tapering brown otter tail resting on its right. No collar or clothing. It must look like a river otter with a flat broad tail.
+Animation: A smooth WALK CYCLE seen in SIDE VIEW, facing RIGHT. The character walks in place so the sprite can move around the game room. One full gentle stride cycle, four visible paws alternating naturally, no sliding feet. Same character identity and green scarf if dog. The rabbit uses a small natural soft hop stride. The otter waddles with its broad tapering tail following. No food bowl or other props.
+
+Cell 1: side-facing to the right, body relaxed, near front paw just begins lifting and near hind paw is grounded.
+Cell 2: near front paw lifts forward a little, far front paw starts pushing back, body inches upward.
+Cell 3: near front paw reaches farther forward, near hind paw starts lifting, far feet support body.
+Cell 4: near front paw reaches the frontmost step, near hind paw swings forward, tail moves back.
+Cell 5: near front paw touches down ahead, body shifts forward, far front paw leaves ground.
+Cell 6: near front paw bears weight, near hind paw reaches forward, shoulders slightly lower.
+Cell 7: near hind paw touches down, far front paw swings ahead, body levels out.
+Cell 8: near paws approach centered stance, far paws continue their forward step, tail centered.
+Cell 9: far front paw reaches the frontmost position, near front paw starts pushing backward.
+Cell 10: far front paw touches down, near hind paw pushes backward, body rises slightly.
+Cell 11: far front paw bears weight, near front paw lifts behind, far hind paw swings forward.
+Cell 12: near front paw starts swinging forward again, far hind paw reaches its frontmost point.
+Cell 13: far hind paw touches down, near front paw advances, shoulders dip gently.
+Cell 14: near front paw almost centered beneath chest, body levels, tail swings gently forward.
+Cell 15: near front paw approaches next lift, far front paw pushes back, hind feet reposition.
+Cell 16: almost the starting walking pose, near front paw ready to lift, body relaxed for seamless loop.

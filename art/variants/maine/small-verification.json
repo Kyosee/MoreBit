@@ -1,0 +1,67 @@
+{
+  "id": "maine",
+  "name": "松果",
+  "source": "TeleAPI xiadeng-image-1",
+  "requested_size": "1*1",
+  "actual_source_resolution": [
+    1024,
+    1024
+  ],
+  "source_grid": [
+    4,
+    4
+  ],
+  "original_authored_poses_per_action": 4,
+  "runtime_frames_per_action": 8,
+  "in_between_method": "4 real authored poses plus 4 local optical-flow halfway frames, nearest-neighbor pixel sampling. Interpolated frames are not claimed as independent authored poses.",
+  "runtime_resolution": [
+    192,
+    192
+  ],
+  "logical_resolution": [
+    96,
+    96
+  ],
+  "actions": {
+    "idle": {
+      "authored_poses": 4,
+      "interpolated_frames": 4,
+      "actual_gif_frames": 8,
+      "runtime_bytes": 52526,
+      "source_sheet_resolution": [
+        1024,
+        256
+      ]
+    },
+    "happy": {
+      "authored_poses": 4,
+      "interpolated_frames": 4,
+      "actual_gif_frames": 8,
+      "runtime_bytes": 42223,
+      "source_sheet_resolution": [
+        1024,
+        256
+      ]
+    },
+    "eat": {
+      "authored_poses": 4,
+      "interpolated_frames": 4,
+      "actual_gif_frames": 8,
+      "runtime_bytes": 45223,
+      "source_sheet_resolution": [
+        1024,
+        256
+      ]
+    },
+    "walk": {
+      "authored_poses": 4,
+      "interpolated_frames": 4,
+      "actual_gif_frames": 8,
+      "runtime_bytes": 51386,
+      "source_sheet_resolution": [
+        1024,
+        256
+      ]
+    }
+  }
+}

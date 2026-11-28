@@ -7,7 +7,7 @@ export function animationPath(name:Ref<string>,fallback:Ref<string>){
     let valid=true
     cleanup(()=>{valid=false})
     // #ifdef MP-WEIXIN
-    if(current.endsWith('.gif')){
+    if(current.endsWith('.gif')||current.includes('/frames-')||current.includes('/worn-')){
       const app=getApp() as {morebitAnimation?:(file:string)=>Promise<string>}
       if(app?.morebitAnimation){
         src.value=portrait

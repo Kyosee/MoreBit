@@ -76,7 +76,7 @@ export async function createApi(connectionString:string, origins:string[]=[]) {
         const lock=await db.query('SELECT revision FROM accounts WHERE id=$1 FOR UPDATE',[account])
         let revision=Number(lock.rows[0].revision)
         if(body.cursor>revision)throw new HttpError(409,'同步位置与此账本不符')
-        const accepted=[],conflicts=[]
+        const accepted=[],conflicts=[],denied:string[]=[]
         for(const change of body.changes){
           const replay=await db.query('SELECT key,version FROM operations WHERE account=$1 AND id=$2',[account,change.opId])
           if(replay.rowCount){
@@ -86,6 +86,21 @@ export async function createApi(connectionString:string, origins:string[]=[]) {
           const existing=await db.query('SELECT version,value FROM ledger_items WHERE account=$1 AND key=$2',[account,change.key])
           const row=existing.rows[0],previous=Number(row?.version??0)
           if(previous!==change.base){conflicts.push({key:change.key,version:previous,value:row?.value??null});continue}
+          if(change.key.startsWith('outfits/')&&change.value){
+            const paid=[change.value.head,change.value.neck].filter(id=>id&&id!=='scarf').map(id=>'purchases/'+id)
+            if(paid.length){
+              const owned=await db.query("SELECT key FROM ledger_items WHERE account=$1 AND key=ANY($2::text[]) AND value <> 'null'::jsonb",[account,paid])
+              if(owned.rowCount!==paid.length){denied.push(change.key);conflicts.push({key:change.key,version:previous,value:row?.value??null});continue}
+            }
+          }
+          if(change.key.startsWith('purchases/')){
+            const rows=await db.query("SELECT key,value FROM ledger_items WHERE account=$1 AND (key LIKE 'rewards/%' OR key LIKE 'purchases/%') AND value <> 'null'::jsonb",[account])
+            const days=rows.rows.filter(r=>r.key.startsWith('rewards/'))
+            const available=new Set(days.map(r=>'d'+String(r.value).replaceAll('-','')))
+            for(let week=1;week<=Math.floor(days.length/7);week++)available.add('w'+week)
+            for(const item of rows.rows.filter(r=>r.key.startsWith('purchases/')))for(const coin of item.value.coins)available.delete(coin)
+            if(!change.value.coins.every((coin:string)=>available.has(coin))){conflicts.push({key:change.key,version:previous,value:row?.value??null});continue}
+          }
           revision++
           await db.query('INSERT INTO ledger_items(account,key,version,value) VALUES($1,$2,$3,$4::jsonb) ON CONFLICT(account,key) DO UPDATE SET version=excluded.version,value=excluded.value',[account,change.key,revision,JSON.stringify(change.value)])
           await db.query('INSERT INTO operations(account,id,key,version) VALUES($1,$2,$3,$4)',[account,change.opId,change.key,revision])
@@ -95,7 +110,7 @@ export async function createApi(connectionString:string, origins:string[]=[]) {
         const updates=await db.query('SELECT key,version,value FROM ledger_items WHERE account=$1 AND version>$2 ORDER BY version LIMIT 201',[account,body.cursor])
         const changes=updates.rows.slice(0,200).map(item=>({...item,version:Number(item.version)}))
         const more=updates.rows.length>200,cursor=more?changes.at(-1).version:revision
-        await db.query('COMMIT');respond(200,{accepted,conflicts,changes,cursor,more})
+        await db.query('COMMIT');respond(200,{accepted,conflicts,changes,cursor,more,denied})
       }catch(error){await db.query('ROLLBACK');throw error}finally{db.release()}
     }catch(error){if(error instanceof HttpError)respond(error.status,{error:error.message});else respond(500,{error:'服务暂时无法保存，请重试'})}
   })

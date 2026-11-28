@@ -1,0 +1,1322 @@
+[
+  {
+    "action": "eat",
+    "frames": 16,
+    "alpha_preserved": true,
+    "source_sheet": "art/shiba-coat/before/shiba-eat-sheet.png",
+    "neck_reference": "art/sprites/shiba-eat-neck.png",
+    "neck_reference_notes": "Generated visible front cloth and legal side knot/tail retained; no rear ring added",
+    "neck_frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          46,
+          88,
+          138,
+          138
+        ],
+        "visible_cloth_pixels": 1404
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          46,
+          90,
+          134,
+          138
+        ],
+        "visible_cloth_pixels": 1384
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          50,
+          92,
+          136,
+          140
+        ],
+        "visible_cloth_pixels": 1140
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          54,
+          92,
+          136,
+          154
+        ],
+        "visible_cloth_pixels": 1236
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          48,
+          92,
+          136,
+          140
+        ],
+        "visible_cloth_pixels": 1340
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          48,
+          90,
+          136,
+          140
+        ],
+        "visible_cloth_pixels": 1388
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          48,
+          90,
+          138,
+          140
+        ],
+        "visible_cloth_pixels": 1432
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          46,
+          92,
+          138,
+          140
+        ],
+        "visible_cloth_pixels": 1364
+      },
+      {
+        "frame": 8,
+        "bounds": [
+          48,
+          90,
+          138,
+          140
+        ],
+        "visible_cloth_pixels": 1424
+      },
+      {
+        "frame": 9,
+        "bounds": [
+          48,
+          90,
+          138,
+          140
+        ],
+        "visible_cloth_pixels": 1424
+      },
+      {
+        "frame": 10,
+        "bounds": [
+          48,
+          92,
+          140,
+          140
+        ],
+        "visible_cloth_pixels": 1356
+      },
+      {
+        "frame": 11,
+        "bounds": [
+          48,
+          90,
+          138,
+          138
+        ],
+        "visible_cloth_pixels": 1384
+      },
+      {
+        "frame": 12,
+        "bounds": [
+          50,
+          92,
+          136,
+          138
+        ],
+        "visible_cloth_pixels": 1384
+      },
+      {
+        "frame": 13,
+        "bounds": [
+          46,
+          88,
+          136,
+          136
+        ],
+        "visible_cloth_pixels": 1420
+      },
+      {
+        "frame": 14,
+        "bounds": [
+          48,
+          88,
+          136,
+          136
+        ],
+        "visible_cloth_pixels": 1432
+      },
+      {
+        "frame": 15,
+        "bounds": [
+          48,
+          88,
+          136,
+          138
+        ],
+        "visible_cloth_pixels": 1372
+      }
+    ]
+  },
+  {
+    "action": "happy",
+    "frames": 16,
+    "alpha_preserved": true,
+    "source_sheet": "art/shiba-coat/before/shiba-happy-sheet.png",
+    "neck_reference": "art/sprites/shiba-happy-neck.png",
+    "neck_reference_notes": "Generated visible front cloth and legal side knot/tail retained; no rear ring added",
+    "neck_frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          52,
+          100,
+          118,
+          134
+        ],
+        "visible_cloth_pixels": 1036
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          50,
+          100,
+          116,
+          134
+        ],
+        "visible_cloth_pixels": 1004
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          56,
+          100,
+          120,
+          132
+        ],
+        "visible_cloth_pixels": 772
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          58,
+          104,
+          100,
+          132
+        ],
+        "visible_cloth_pixels": 748
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          58,
+          92,
+          102,
+          120
+        ],
+        "visible_cloth_pixels": 720
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          58,
+          98,
+          102,
+          124
+        ],
+        "visible_cloth_pixels": 724
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          58,
+          98,
+          120,
+          130
+        ],
+        "visible_cloth_pixels": 760
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          58,
+          90,
+          102,
+          116
+        ],
+        "visible_cloth_pixels": 720
+      },
+      {
+        "frame": 8,
+        "bounds": [
+          58,
+          78,
+          120,
+          108
+        ],
+        "visible_cloth_pixels": 716
+      },
+      {
+        "frame": 9,
+        "bounds": [
+          58,
+          76,
+          102,
+          106
+        ],
+        "visible_cloth_pixels": 772
+      },
+      {
+        "frame": 10,
+        "bounds": [
+          60,
+          78,
+          122,
+          110
+        ],
+        "visible_cloth_pixels": 780
+      },
+      {
+        "frame": 11,
+        "bounds": [
+          52,
+          102,
+          114,
+          134
+        ],
+        "visible_cloth_pixels": 904
+      },
+      {
+        "frame": 12,
+        "bounds": [
+          58,
+          114,
+          122,
+          144
+        ],
+        "visible_cloth_pixels": 732
+      },
+      {
+        "frame": 13,
+        "bounds": [
+          50,
+          104,
+          116,
+          136
+        ],
+        "visible_cloth_pixels": 976
+      },
+      {
+        "frame": 14,
+        "bounds": [
+          52,
+          104,
+          116,
+          136
+        ],
+        "visible_cloth_pixels": 940
+      },
+      {
+        "frame": 15,
+        "bounds": [
+          52,
+          102,
+          116,
+          134
+        ],
+        "visible_cloth_pixels": 936
+      }
+    ]
+  },
+  {
+    "action": "idle",
+    "frames": 16,
+    "alpha_preserved": true,
+    "source_sheet": "art/shiba-coat/before/shiba-idle-sheet.png",
+    "neck_reference": "art/sprites/shiba-idle-neck.png",
+    "neck_reference_notes": "Generated visible front cloth and legal side knot/tail retained; no rear ring added",
+    "neck_frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          42,
+          92,
+          126,
+          130
+        ],
+        "visible_cloth_pixels": 1256
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          42,
+          92,
+          126,
+          130
+        ],
+        "visible_cloth_pixels": 1256
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          44,
+          92,
+          128,
+          130
+        ],
+        "visible_cloth_pixels": 1248
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          42,
+          94,
+          126,
+          130
+        ],
+        "visible_cloth_pixels": 1260
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          42,
+          94,
+          126,
+          130
+        ],
+        "visible_cloth_pixels": 1256
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          42,
+          92,
+          128,
+          130
+        ],
+        "visible_cloth_pixels": 1288
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          42,
+          94,
+          128,
+          130
+        ],
+        "visible_cloth_pixels": 1276
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          42,
+          92,
+          126,
+          130
+        ],
+        "visible_cloth_pixels": 1272
+      },
+      {
+        "frame": 8,
+        "bounds": [
+          42,
+          94,
+          124,
+          130
+        ],
+        "visible_cloth_pixels": 1240
+      },
+      {
+        "frame": 9,
+        "bounds": [
+          42,
+          92,
+          128,
+          130
+        ],
+        "visible_cloth_pixels": 1264
+      },
+      {
+        "frame": 10,
+        "bounds": [
+          46,
+          92,
+          128,
+          130
+        ],
+        "visible_cloth_pixels": 1264
+      },
+      {
+        "frame": 11,
+        "bounds": [
+          46,
+          94,
+          130,
+          130
+        ],
+        "visible_cloth_pixels": 1244
+      },
+      {
+        "frame": 12,
+        "bounds": [
+          42,
+          94,
+          128,
+          130
+        ],
+        "visible_cloth_pixels": 1316
+      },
+      {
+        "frame": 13,
+        "bounds": [
+          44,
+          92,
+          126,
+          130
+        ],
+        "visible_cloth_pixels": 1288
+      },
+      {
+        "frame": 14,
+        "bounds": [
+          44,
+          94,
+          126,
+          130
+        ],
+        "visible_cloth_pixels": 1248
+      },
+      {
+        "frame": 15,
+        "bounds": [
+          44,
+          94,
+          128,
+          130
+        ],
+        "visible_cloth_pixels": 1280
+      }
+    ]
+  },
+  {
+    "action": "ready",
+    "frames": 10,
+    "alpha_preserved": true,
+    "source_sheet": "art/shiba-coat/before/shiba-ready-sheet.png",
+    "neck_reference": "art/sprites/shiba-ready-neck.png",
+    "neck_reference_notes": "Generated visible front cloth and legal side knot/tail retained; no rear ring added",
+    "neck_frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          42,
+          92,
+          126,
+          130
+        ],
+        "visible_cloth_pixels": 1256
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          74,
+          76,
+          156,
+          128
+        ],
+        "visible_cloth_pixels": 1260
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          74,
+          70,
+          154,
+          124
+        ],
+        "visible_cloth_pixels": 1220
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          88,
+          76,
+          156,
+          132
+        ],
+        "visible_cloth_pixels": 1060
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          84,
+          72,
+          158,
+          126
+        ],
+        "visible_cloth_pixels": 1132
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          88,
+          80,
+          158,
+          128
+        ],
+        "visible_cloth_pixels": 972
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          88,
+          80,
+          154,
+          128
+        ],
+        "visible_cloth_pixels": 940
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          90,
+          86,
+          156,
+          130
+        ],
+        "visible_cloth_pixels": 864
+      },
+      {
+        "frame": 8,
+        "bounds": [
+          90,
+          90,
+          154,
+          132
+        ],
+        "visible_cloth_pixels": 860
+      },
+      {
+        "frame": 9,
+        "bounds": [
+          38,
+          96,
+          142,
+          142
+        ],
+        "visible_cloth_pixels": 1104
+      }
+    ]
+  },
+  {
+    "action": "run",
+    "frames": 20,
+    "alpha_preserved": true,
+    "source_sheet": "art/shiba-coat/before/shiba-run-sheet.png",
+    "neck_reference": "art/sprites/shiba-run-neck.png",
+    "neck_reference_notes": "Generated visible front cloth and legal side knot/tail retained; no rear ring added",
+    "neck_frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          88,
+          96,
+          154,
+          148
+        ],
+        "visible_cloth_pixels": 1096
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          88,
+          94,
+          154,
+          146
+        ],
+        "visible_cloth_pixels": 1088
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          90,
+          94,
+          156,
+          146
+        ],
+        "visible_cloth_pixels": 1036
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          92,
+          102,
+          158,
+          154
+        ],
+        "visible_cloth_pixels": 1060
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          90,
+          96,
+          156,
+          150
+        ],
+        "visible_cloth_pixels": 1072
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          90,
+          96,
+          156,
+          152
+        ],
+        "visible_cloth_pixels": 1108
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          90,
+          96,
+          156,
+          150
+        ],
+        "visible_cloth_pixels": 1068
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          92,
+          94,
+          158,
+          150
+        ],
+        "visible_cloth_pixels": 1108
+      },
+      {
+        "frame": 8,
+        "bounds": [
+          88,
+          94,
+          156,
+          146
+        ],
+        "visible_cloth_pixels": 1108
+      },
+      {
+        "frame": 9,
+        "bounds": [
+          92,
+          94,
+          158,
+          148
+        ],
+        "visible_cloth_pixels": 1084
+      },
+      {
+        "frame": 10,
+        "bounds": [
+          90,
+          92,
+          156,
+          146
+        ],
+        "visible_cloth_pixels": 1128
+      },
+      {
+        "frame": 11,
+        "bounds": [
+          94,
+          94,
+          158,
+          148
+        ],
+        "visible_cloth_pixels": 1108
+      },
+      {
+        "frame": 12,
+        "bounds": [
+          92,
+          94,
+          158,
+          148
+        ],
+        "visible_cloth_pixels": 1104
+      },
+      {
+        "frame": 13,
+        "bounds": [
+          92,
+          94,
+          158,
+          148
+        ],
+        "visible_cloth_pixels": 1084
+      },
+      {
+        "frame": 14,
+        "bounds": [
+          92,
+          94,
+          158,
+          148
+        ],
+        "visible_cloth_pixels": 1096
+      },
+      {
+        "frame": 15,
+        "bounds": [
+          90,
+          94,
+          156,
+          146
+        ],
+        "visible_cloth_pixels": 1080
+      },
+      {
+        "frame": 16,
+        "bounds": [
+          90,
+          94,
+          156,
+          148
+        ],
+        "visible_cloth_pixels": 1088
+      },
+      {
+        "frame": 17,
+        "bounds": [
+          90,
+          94,
+          156,
+          148
+        ],
+        "visible_cloth_pixels": 1092
+      },
+      {
+        "frame": 18,
+        "bounds": [
+          92,
+          94,
+          158,
+          148
+        ],
+        "visible_cloth_pixels": 1104
+      },
+      {
+        "frame": 19,
+        "bounds": [
+          92,
+          94,
+          158,
+          148
+        ],
+        "visible_cloth_pixels": 1104
+      }
+    ]
+  },
+  {
+    "action": "settle",
+    "frames": 10,
+    "alpha_preserved": true,
+    "source_sheet": "art/shiba-coat/before/shiba-settle-sheet.png",
+    "neck_reference": "art/sprites/shiba-settle-neck.png",
+    "neck_reference_notes": "Generated visible front cloth and legal side knot/tail retained; no rear ring added",
+    "neck_frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          38,
+          96,
+          142,
+          142
+        ],
+        "visible_cloth_pixels": 1104
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          90,
+          90,
+          154,
+          132
+        ],
+        "visible_cloth_pixels": 860
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          90,
+          86,
+          156,
+          130
+        ],
+        "visible_cloth_pixels": 864
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          88,
+          80,
+          154,
+          128
+        ],
+        "visible_cloth_pixels": 940
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          88,
+          80,
+          158,
+          128
+        ],
+        "visible_cloth_pixels": 972
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          84,
+          72,
+          158,
+          126
+        ],
+        "visible_cloth_pixels": 1132
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          88,
+          76,
+          156,
+          132
+        ],
+        "visible_cloth_pixels": 1060
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          74,
+          70,
+          154,
+          124
+        ],
+        "visible_cloth_pixels": 1220
+      },
+      {
+        "frame": 8,
+        "bounds": [
+          74,
+          76,
+          156,
+          128
+        ],
+        "visible_cloth_pixels": 1260
+      },
+      {
+        "frame": 9,
+        "bounds": [
+          42,
+          92,
+          126,
+          130
+        ],
+        "visible_cloth_pixels": 1256
+      }
+    ]
+  },
+  {
+    "action": "stretch",
+    "frames": 16,
+    "alpha_preserved": true,
+    "source_sheet": "art/shiba-coat/before/shiba-stretch-sheet.png",
+    "neck_reference": "art/sprites/shiba-stretch-neck.png",
+    "neck_reference_notes": "Generated visible front cloth and legal side knot/tail retained; no rear ring added",
+    "neck_frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          78,
+          98,
+          136,
+          142
+        ],
+        "visible_cloth_pixels": 828
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          78,
+          100,
+          130,
+          152
+        ],
+        "visible_cloth_pixels": 768
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          82,
+          100,
+          124,
+          160
+        ],
+        "visible_cloth_pixels": 540
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          78,
+          100,
+          124,
+          160
+        ],
+        "visible_cloth_pixels": 496
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          80,
+          98,
+          134,
+          146
+        ],
+        "visible_cloth_pixels": 800
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          80,
+          98,
+          132,
+          154
+        ],
+        "visible_cloth_pixels": 796
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          80,
+          100,
+          130,
+          156
+        ],
+        "visible_cloth_pixels": 696
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          80,
+          108,
+          120,
+          164
+        ],
+        "visible_cloth_pixels": 368
+      },
+      {
+        "frame": 8,
+        "bounds": [
+          82,
+          96,
+          136,
+          148
+        ],
+        "visible_cloth_pixels": 816
+      },
+      {
+        "frame": 9,
+        "bounds": [
+          80,
+          92,
+          134,
+          144
+        ],
+        "visible_cloth_pixels": 808
+      },
+      {
+        "frame": 10,
+        "bounds": [
+          80,
+          96,
+          136,
+          142
+        ],
+        "visible_cloth_pixels": 764
+      },
+      {
+        "frame": 11,
+        "bounds": [
+          80,
+          100,
+          130,
+          158
+        ],
+        "visible_cloth_pixels": 760
+      },
+      {
+        "frame": 12,
+        "bounds": [
+          80,
+          90,
+          134,
+          140
+        ],
+        "visible_cloth_pixels": 824
+      },
+      {
+        "frame": 13,
+        "bounds": [
+          82,
+          90,
+          136,
+          130
+        ],
+        "visible_cloth_pixels": 820
+      },
+      {
+        "frame": 14,
+        "bounds": [
+          82,
+          98,
+          134,
+          142
+        ],
+        "visible_cloth_pixels": 760
+      },
+      {
+        "frame": 15,
+        "bounds": [
+          80,
+          94,
+          134,
+          140
+        ],
+        "visible_cloth_pixels": 788
+      }
+    ]
+  },
+  {
+    "action": "walk",
+    "frames": 20,
+    "alpha_preserved": true,
+    "source_sheet": "art/shiba-coat/before/shiba-walk-sheet.png",
+    "neck_reference": "art/sprites/shiba-walk-neck.png",
+    "neck_reference_notes": "Generated visible front cloth and legal side knot/tail retained; no rear ring added",
+    "neck_frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          38,
+          96,
+          142,
+          142
+        ],
+        "visible_cloth_pixels": 1104
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          80,
+          52,
+          144,
+          148
+        ],
+        "visible_cloth_pixels": 1112
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          40,
+          52,
+          142,
+          142
+        ],
+        "visible_cloth_pixels": 1080
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          78,
+          52,
+          148,
+          142
+        ],
+        "visible_cloth_pixels": 1084
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          46,
+          92,
+          140,
+          176
+        ],
+        "visible_cloth_pixels": 1112
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          48,
+          98,
+          140,
+          178
+        ],
+        "visible_cloth_pixels": 1092
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          78,
+          54,
+          150,
+          166
+        ],
+        "visible_cloth_pixels": 1100
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          78,
+          52,
+          148,
+          142
+        ],
+        "visible_cloth_pixels": 1040
+      },
+      {
+        "frame": 8,
+        "bounds": [
+          78,
+          78,
+          150,
+          172
+        ],
+        "visible_cloth_pixels": 1052
+      },
+      {
+        "frame": 9,
+        "bounds": [
+          78,
+          56,
+          144,
+          158
+        ],
+        "visible_cloth_pixels": 1068
+      },
+      {
+        "frame": 10,
+        "bounds": [
+          78,
+          56,
+          144,
+          174
+        ],
+        "visible_cloth_pixels": 1136
+      },
+      {
+        "frame": 11,
+        "bounds": [
+          62,
+          56,
+          142,
+          144
+        ],
+        "visible_cloth_pixels": 1068
+      },
+      {
+        "frame": 12,
+        "bounds": [
+          46,
+          104,
+          140,
+          178
+        ],
+        "visible_cloth_pixels": 1024
+      },
+      {
+        "frame": 13,
+        "bounds": [
+          68,
+          56,
+          142,
+          144
+        ],
+        "visible_cloth_pixels": 1052
+      },
+      {
+        "frame": 14,
+        "bounds": [
+          68,
+          56,
+          142,
+          144
+        ],
+        "visible_cloth_pixels": 1012
+      },
+      {
+        "frame": 15,
+        "bounds": [
+          44,
+          90,
+          140,
+          144
+        ],
+        "visible_cloth_pixels": 1052
+      },
+      {
+        "frame": 16,
+        "bounds": [
+          46,
+          56,
+          150,
+          150
+        ],
+        "visible_cloth_pixels": 1120
+      },
+      {
+        "frame": 17,
+        "bounds": [
+          78,
+          56,
+          142,
+          144
+        ],
+        "visible_cloth_pixels": 1032
+      },
+      {
+        "frame": 18,
+        "bounds": [
+          78,
+          100,
+          140,
+          170
+        ],
+        "visible_cloth_pixels": 1032
+      },
+      {
+        "frame": 19,
+        "bounds": [
+          44,
+          96,
+          140,
+          144
+        ],
+        "visible_cloth_pixels": 1016
+      }
+    ]
+  }
+]

@@ -1,0 +1,36 @@
+[
+  {
+    "name": "cat-walk-16",
+    "success": false,
+    "saved": false,
+    "httpStatus": 200,
+    "output": "art/source/cat-walk-16.png",
+    "error": "generation failed"
+  },
+  {
+    "name": "rabbit-walk-16",
+    "success": false,
+    "saved": false,
+    "httpStatus": 200,
+    "output": "art/source/rabbit-walk-16.png",
+    "error": "generation failed"
+  },
+  {
+    "name": "shiba-walk-16",
+    "success": true,
+    "saved": true,
+    "httpStatus": 200,
+    "output": "art/source/shiba-walk-16.png",
+    "bytes": 3925534,
+    "format": "png"
+  },
+  {
+    "name": "otter-walk-16",
+    "success": true,
+    "saved": true,
+    "httpStatus": 200,
+    "output": "art/source/otter-walk-16.png",
+    "bytes": 3076346,
+    "format": "png"
+  }
+]

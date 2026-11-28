@@ -34,6 +34,16 @@ test('两台设备离线记录、幂等重试、并发、删除和账号隔离',
   assert.equal(remove.changes[0].value,null)
   const zombie=await sync(second.token,1,[write('first',1)]);assert.equal(zombie.conflicts[0].value,null)
   assert.deepEqual((await sync(other.token,0,[])).changes,[])
+  const reward=date=>({key:'rewards/'+date,opId:randomUUID(),base:0,value:date})
+  await sync(primary.token,0,[reward('2026-11-14'),reward('2026-11-15')])
+  const purchase=(id,coins)=>({key:'purchases/'+id,opId:randomUUID(),base:0,value:{id,coins}})
+  const purchases=await Promise.all([sync(primary.token,0,[purchase('daisy',['d20261114'])]),sync(second.token,0,[purchase('bow',['d20261114','d20261115'])])])
+  assert.equal(purchases.filter(r=>r.accepted.length===1).length,1);assert.equal(purchases.filter(r=>r.conflicts.length===1).length,1)
+  const outfit={key:'outfits/samoyed',opId:randomUUID(),base:0,value:{id:'samoyed',head:'',neck:'scarf'}}
+  assert.equal((await sync(primary.token,0,[outfit])).accepted.length,1)
+  assert.ok((await sync(second.token,0,[])).changes.some(row=>row.key===outfit.key&&row.value.neck==='scarf'))
+  const unowned={key:'outfits/cat',opId:randomUUID(),base:0,value:{id:'cat',head:'beret',neck:''}}
+  assert.deepEqual((await sync(primary.token,0,[unowned])).denied,[unowned.key])
   assert.equal((await sync(primary.token,0,[{...write('bad',0),value:{id:'bad',flow:'expense'}}])).status,400)
   assert.equal((await post('logout',{},second.token)).status,200)
   assert.equal((await sync(second.token,0,[])).status,401)

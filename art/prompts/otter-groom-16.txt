@@ -1,0 +1,14 @@
+Final production animation sprite sheet for a cozy virtual pet savings game.
+Exactly FOUR columns by FOUR rows, SIXTEEN equal square cells in a perfectly regular grid.
+One complete character centered in each cell, generous empty margins, all ears/paws/tail visible.
+Pure solid vivid magenta #FF00FF background, no ground shadow, no floor, no line, no labels.
+Genuine crisp handcrafted PIXEL ART, sharp square clusters, thin dark cocoa outlines.
+Warm limited cream/honey/sage/terracotta/cocoa palette, about 100 logical pixels per character.
+Same character identity, palette, proportions, markings, camera and size across all sixteen cells.
+Sixteen genuinely different chronological small movement phases, left to right then top to bottom.
+Keep a common foot baseline except explicit tiny limb movement. Smooth progression, gentle small motion.
+No repeated filler images, no UI, no words, no letters, no digits, no watermark.
+
+Character: A small round cocoa-brown river otter, warm cream oval muzzle/chin/belly, rounded ears, cocoa eyes, dark little nose, fine whiskers, short round paws and broad tapering tail resting to its right. No clothing or collar.
+
+Animation: The otter gently RUBS AND CLEANS ITS PAWS while sitting upright. No pebble and no food. Sixteen phases: paws resting at belly; lifts both paws; brings them together; rubs right paw over left; rubs left paw over right; turns paws slightly; rubs paw pads together; brings paws near chin; eyes close contentedly; rubs once more; separates paws a little; looks down to inspect clean paws; wiggles tiny fingers; lowers paws to belly; smiles softly; settles into relaxed seated pose. Keep tail, belly oval and whiskers consistent.

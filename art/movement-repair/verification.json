@@ -1,0 +1,96 @@
+{
+  "ground_cleanup": "Only detached thin dark components can be removed",
+  "cat_frame_seven_body_alpha_unchanged": true,
+  "synthetic_supported_paws_unchanged": true,
+  "synthetic_detached_line_removed": true,
+  "bridge_endpoint_alpha_matches_final_idle_walk": true,
+  "settle_is_exact_ready_reverse": true,
+  "gif_frame_alpha_matches_binary_runtime_sheet": true,
+  "shiba_clothed_cache_refreshed_before_all_eight_repairs": true,
+  "animations": [
+    {
+      "pet": "cat",
+      "action": "walk",
+      "frames": 16,
+      "duration_ms": 1440
+    },
+    {
+      "pet": "cat",
+      "action": "run",
+      "frames": 16,
+      "duration_ms": 960
+    },
+    {
+      "pet": "cat",
+      "action": "ready",
+      "frames": 10,
+      "duration_ms": 560
+    },
+    {
+      "pet": "cat",
+      "action": "settle",
+      "frames": 10,
+      "duration_ms": 560
+    },
+    {
+      "pet": "rabbit",
+      "action": "walk",
+      "frames": 16,
+      "duration_ms": 1440
+    },
+    {
+      "pet": "rabbit",
+      "action": "ready",
+      "frames": 10,
+      "duration_ms": 560
+    },
+    {
+      "pet": "rabbit",
+      "action": "settle",
+      "frames": 10,
+      "duration_ms": 560
+    },
+    {
+      "pet": "shiba",
+      "action": "walk",
+      "frames": 20,
+      "duration_ms": 1800
+    },
+    {
+      "pet": "shiba",
+      "action": "run",
+      "frames": 20,
+      "duration_ms": 1200
+    },
+    {
+      "pet": "shiba",
+      "action": "ready",
+      "frames": 10,
+      "duration_ms": 560
+    },
+    {
+      "pet": "shiba",
+      "action": "settle",
+      "frames": 10,
+      "duration_ms": 560
+    },
+    {
+      "pet": "otter",
+      "action": "walk",
+      "frames": 16,
+      "duration_ms": 1440
+    },
+    {
+      "pet": "otter",
+      "action": "ready",
+      "frames": 10,
+      "duration_ms": 560
+    },
+    {
+      "pet": "otter",
+      "action": "settle",
+      "frames": 10,
+      "duration_ms": 560
+    }
+  ]
+}

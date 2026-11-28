@@ -1,0 +1,27 @@
+{
+  "id": "cowcat",
+  "name": "花生",
+  "source": "TeleAPI xiadeng-image-1, independent locomotion request",
+  "requested_size": "1*1",
+  "actual_resolution": [
+    1024,
+    1024
+  ],
+  "original_authored_frames": 16,
+  "actual_row_counts": [
+    4,
+    4,
+    4,
+    4
+  ],
+  "distinct_runtime_frames": 16,
+  "interpolated_frames": 0,
+  "runtime_size": [
+    192,
+    192
+  ],
+  "camera": "side-facing right",
+  "anchor": "bottom center, logical baseline y=88 on 96x96 canvas",
+  "animal_motion": "quadrupedal walk/trot",
+  "bytes": 79912
+}

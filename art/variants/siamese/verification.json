@@ -1,0 +1,83 @@
+{
+  "id": "siamese",
+  "name": "可可",
+  "source_size": [
+    4096,
+    4096
+  ],
+  "source_grid": [
+    8,
+    4
+  ],
+  "source_cell_width": 512,
+  "source_row_ranges": [
+    [
+      0,
+      1024
+    ],
+    [
+      1024,
+      2048
+    ],
+    [
+      2048,
+      3072
+    ],
+    [
+      3072,
+      4096
+    ]
+  ],
+  "source_max_visible_pose": [
+    527,
+    720
+  ],
+  "high_resolution_scale": 0.6111111111111112,
+  "runtime_size": [
+    192,
+    192
+  ],
+  "camera": "front-right three-quarter for idle/happy/eat, right-facing side view for walk",
+  "actions": {
+    "idle": {
+      "frames": 8,
+      "distinct_authored_frames": 8,
+      "gif_bytes": 38600,
+      "duration_ms": 2160,
+      "high_sheet_size": [
+        2048,
+        1024
+      ]
+    },
+    "happy": {
+      "frames": 8,
+      "distinct_authored_frames": 8,
+      "gif_bytes": 33314,
+      "duration_ms": 1160,
+      "high_sheet_size": [
+        2048,
+        1024
+      ]
+    },
+    "eat": {
+      "frames": 8,
+      "distinct_authored_frames": 8,
+      "gif_bytes": 35366,
+      "duration_ms": 1780,
+      "high_sheet_size": [
+        2048,
+        1024
+      ]
+    },
+    "walk": {
+      "frames": 8,
+      "distinct_authored_frames": 8,
+      "gif_bytes": 33880,
+      "duration_ms": 960,
+      "high_sheet_size": [
+        2048,
+        1024
+      ]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+Create a production sprite animation for the same cozy MoreBit pet game. One small chubby warm IVORY LOP-EARED RABBIT exploring its room with gentle natural HOPS. Strict SIDE VIEW FACING RIGHT. Its long floppy ears ALWAYS hang down along both sides of the head, with peach insides and little honey tips, never stand upright. Ivory fur, cream round belly, tiny peach nose, cocoa eye, short front paws, strong round rear haunches and a little cotton tail on the LEFT rump. No clothes.
+
+Exactly FOUR columns and FOUR rows of SIXTEEN equal square cells in a regular grid. Each cell contains one full rabbit centered with generous empty margin. Pure solid vivid magenta #FF00FF everywhere. No floor, no ground shadow, no grid lines. Genuine crisp low-resolution pixel art, sharp square pixel clusters, thin dark cocoa outline, limited warm ivory/peach/honey/cocoa palette, careful clean detail at around 120 logical pixels per rabbit. Same body size, ear length, markings and camera in every cell.
+
+Sixteen distinct chronological poses of two tiny bunny hops while exploring, with a curious nose twitch between the hops. Left to right, top to bottom.
+First row: side-view crouch with four paws planted; crouches slightly deeper; powerful rear paws push off and front paws lift; body extends forward into a small hop, all paws tucked.
+Second row: gentle midair arc, ears still droop; front paws reach forward toward landing; front paws touch the fixed ground baseline; rear paws follow and body softly compresses.
+Third row: rests in a low natural quadruped pose, nose twitches; looks forward and near ear swings a little; crouches into second hop; rear paws push off while front paws extend.
+Fourth row: second small forward hop with paws tucked; front paws extend for landing; lands softly on all four paws; returns almost to the first crouch for a seamless repeat.
+
+The rabbit remains a natural quadruped in side view, head on the RIGHT and cotton tail on the LEFT. No upright standing, no biped walking, no erect ears, no food bowl, no text, no letters, no digits, no watermark. Every phase is visibly different with smooth small movements. Keep feet in a common ground plane and draw actual flight poses for the hop.

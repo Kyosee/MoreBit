@@ -1,0 +1,665 @@
+[
+  {
+    "id": "calico",
+    "method": "Reviewed manual action scale calibration with intact silhouettes",
+    "actions": {
+      "happy": {
+        "before": [
+          50,
+          26,
+          142,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          50,
+          26,
+          142,
+          176
+        ]
+      },
+      "eat": {
+        "before": [
+          50,
+          36,
+          140,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          51,
+          36,
+          141,
+          176
+        ]
+      },
+      "walk": {
+        "before": [
+          20,
+          80,
+          170,
+          176
+        ],
+        "factor": 1.15,
+        "after": [
+          10,
+          66,
+          182,
+          176
+        ]
+      }
+    }
+  },
+  {
+    "id": "siamese",
+    "method": "Reviewed manual action scale calibration with intact silhouettes",
+    "actions": {
+      "happy": {
+        "before": [
+          54,
+          30,
+          138,
+          178
+        ],
+        "factor": 1.0,
+        "after": [
+          54,
+          30,
+          138,
+          178
+        ]
+      },
+      "eat": {
+        "before": [
+          44,
+          34,
+          148,
+          178
+        ],
+        "factor": 1.0,
+        "after": [
+          44,
+          34,
+          148,
+          178
+        ]
+      },
+      "walk": {
+        "before": [
+          18,
+          44,
+          172,
+          176
+        ],
+        "factor": 1.15,
+        "after": [
+          7,
+          24,
+          185,
+          176
+        ]
+      }
+    }
+  },
+  {
+    "id": "corgi",
+    "method": "Reviewed manual action scale calibration with intact silhouettes",
+    "actions": {
+      "happy": {
+        "before": [
+          36,
+          44,
+          154,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          37,
+          44,
+          155,
+          176
+        ]
+      },
+      "eat": {
+        "before": [
+          34,
+          40,
+          158,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          34,
+          40,
+          158,
+          176
+        ]
+      },
+      "walk": {
+        "before": [
+          18,
+          42,
+          174,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          18,
+          42,
+          174,
+          176
+        ]
+      }
+    }
+  },
+  {
+    "id": "collie",
+    "method": "Reviewed manual action scale calibration with intact silhouettes",
+    "actions": {
+      "happy": {
+        "before": [
+          52,
+          50,
+          140,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          52,
+          50,
+          140,
+          176
+        ]
+      },
+      "eat": {
+        "before": [
+          48,
+          58,
+          142,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          49,
+          58,
+          143,
+          176
+        ]
+      },
+      "walk": {
+        "before": [
+          20,
+          48,
+          172,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          20,
+          48,
+          172,
+          176
+        ]
+      }
+    }
+  },
+  {
+    "id": "budgie",
+    "method": "Reviewed manual action scale calibration with intact silhouettes",
+    "actions": {
+      "happy": {
+        "before": [
+          48,
+          32,
+          144,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          48,
+          32,
+          144,
+          176
+        ]
+      },
+      "eat": {
+        "before": [
+          44,
+          36,
+          148,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          44,
+          36,
+          148,
+          176
+        ]
+      },
+      "walk": {
+        "before": [
+          42,
+          96,
+          150,
+          176
+        ],
+        "factor": 1.35,
+        "after": [
+          35,
+          86,
+          157,
+          176
+        ]
+      }
+    }
+  },
+  {
+    "id": "cockatiel",
+    "method": "Reviewed manual action scale calibration with intact silhouettes",
+    "actions": {
+      "happy": {
+        "before": [
+          46,
+          26,
+          146,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          46,
+          26,
+          146,
+          176
+        ]
+      },
+      "eat": {
+        "before": [
+          42,
+          34,
+          148,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          43,
+          34,
+          149,
+          176
+        ]
+      },
+      "walk": {
+        "before": [
+          46,
+          84,
+          148,
+          176
+        ],
+        "factor": 1.35,
+        "after": [
+          38,
+          72,
+          154,
+          176
+        ]
+      }
+    }
+  },
+  {
+    "id": "golden",
+    "method": "Reviewed manual action scale calibration with intact silhouettes",
+    "actions": {
+      "happy": {
+        "before": [
+          46,
+          48,
+          146,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          46,
+          48,
+          146,
+          176
+        ]
+      },
+      "eat": {
+        "before": [
+          48,
+          62,
+          144,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          48,
+          62,
+          144,
+          176
+        ]
+      },
+      "walk": {
+        "before": [
+          18,
+          92,
+          174,
+          176
+        ],
+        "factor": 1.35,
+        "after": [
+          6,
+          80,
+          186,
+          176
+        ]
+      }
+    }
+  },
+  {
+    "id": "silver",
+    "method": "Reviewed manual action scale calibration with intact silhouettes",
+    "actions": {
+      "happy": {
+        "before": [
+          26,
+          64,
+          164,
+          176
+        ],
+        "factor": 1.2,
+        "after": [
+          13,
+          42,
+          179,
+          176
+        ]
+      },
+      "eat": {
+        "before": [
+          24,
+          70,
+          166,
+          176
+        ],
+        "factor": 1.15,
+        "after": [
+          14,
+          54,
+          178,
+          176
+        ]
+      },
+      "walk": {
+        "before": [
+          18,
+          62,
+          172,
+          176
+        ],
+        "factor": 1.15,
+        "after": [
+          7,
+          44,
+          185,
+          176
+        ]
+      }
+    }
+  },
+  {
+    "id": "ragdoll",
+    "method": "Reviewed manual action scale calibration with intact silhouettes",
+    "actions": {
+      "happy": {
+        "before": [
+          46,
+          36,
+          144,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          47,
+          36,
+          145,
+          176
+        ]
+      },
+      "eat": {
+        "before": [
+          46,
+          38,
+          146,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          46,
+          38,
+          146,
+          176
+        ]
+      },
+      "walk": {
+        "before": [
+          18,
+          78,
+          168,
+          176
+        ],
+        "factor": 1.2,
+        "after": [
+          9,
+          62,
+          183,
+          176
+        ]
+      }
+    }
+  },
+  {
+    "id": "maine",
+    "method": "Reviewed manual action scale calibration with intact silhouettes",
+    "actions": {
+      "happy": {
+        "before": [
+          56,
+          30,
+          136,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          56,
+          30,
+          136,
+          176
+        ]
+      },
+      "eat": {
+        "before": [
+          54,
+          30,
+          136,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          55,
+          30,
+          137,
+          176
+        ]
+      },
+      "walk": {
+        "before": [
+          18,
+          72,
+          172,
+          176
+        ],
+        "factor": 1.3,
+        "after": [
+          7,
+          56,
+          185,
+          176
+        ]
+      }
+    }
+  },
+  {
+    "id": "husky",
+    "method": "Reviewed manual action scale calibration with intact silhouettes",
+    "actions": {
+      "happy": {
+        "before": [
+          42,
+          42,
+          150,
+          176
+        ],
+        "factor": 1.15,
+        "after": [
+          34,
+          22,
+          158,
+          176
+        ]
+      },
+      "eat": {
+        "before": [
+          28,
+          28,
+          162,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          29,
+          28,
+          163,
+          176
+        ]
+      },
+      "walk": {
+        "before": [
+          22,
+          38,
+          168,
+          176
+        ],
+        "factor": 1.1,
+        "after": [
+          16,
+          24,
+          176,
+          176
+        ]
+      }
+    }
+  },
+  {
+    "id": "cowcat",
+    "method": "Reviewed manual action scale calibration with intact silhouettes",
+    "actions": {
+      "happy": {
+        "before": [
+          44,
+          26,
+          146,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          45,
+          26,
+          147,
+          176
+        ]
+      },
+      "eat": {
+        "before": [
+          44,
+          30,
+          148,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          44,
+          30,
+          148,
+          176
+        ]
+      },
+      "walk": {
+        "before": [
+          18,
+          58,
+          172,
+          176
+        ],
+        "factor": 1.15,
+        "after": [
+          7,
+          40,
+          185,
+          176
+        ]
+      }
+    }
+  },
+  {
+    "id": "samoyed",
+    "method": "Reviewed manual action scale calibration with intact silhouettes",
+    "actions": {
+      "happy": {
+        "before": [
+          46,
+          28,
+          146,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          46,
+          28,
+          146,
+          176
+        ]
+      },
+      "eat": {
+        "before": [
+          46,
+          38,
+          144,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          47,
+          38,
+          145,
+          176
+        ]
+      },
+      "walk": {
+        "before": [
+          20,
+          42,
+          170,
+          176
+        ],
+        "factor": 1.0,
+        "after": [
+          21,
+          42,
+          171,
+          176
+        ]
+      }
+    }
+  }
+]

@@ -1,0 +1,14 @@
+Final production animation sprite sheet for a cozy virtual pet savings game.
+Exactly FOUR columns by FOUR rows, SIXTEEN equal square cells in a perfectly regular grid.
+One complete character centered in each cell, generous empty margins, all ears/paws/tail visible.
+Pure solid vivid magenta #FF00FF background, no ground shadow, no floor, no line, no labels.
+Genuine crisp handcrafted PIXEL ART, sharp square clusters, thin dark cocoa outlines.
+Warm limited cream/honey/sage/terracotta/cocoa palette, about 100 logical pixels per character.
+Same character identity, palette, proportions, markings, camera and size across all sixteen cells.
+Sixteen genuinely different chronological small movement phases, left to right then top to bottom.
+Keep a common foot baseline except explicit tiny limb movement. Smooth progression, gentle small motion.
+No repeated filler images, no UI, no words, no letters, no digits, no watermark.
+
+Character: A small round marmalade orange tabby cat, dark terracotta forehead/back/tail stripes, cream muzzle/chest/belly, pointed ears, cocoa eyes, little paws and fluffy curved tail.
+
+Animation: The cat calmly grooms its SIDE AND TAIL while seated, not washing its face. Sixteen small consecutive phases: looks toward its right flank; turns head farther; bends neck gently down; tiny tongue reaches the fur at its side; licks side once; lifts head slightly; bends toward tail; holds tail tip with one paw; tongue reaches tail tip; licks tail once; withdraws tongue; lets tail relax; turns head back forward; blinks contentedly; settles paws; returns to relaxed sitting. Same tabby stripes and cream bib stay clearly visible.

@@ -1,0 +1,17 @@
+A finished cohesive pixel-art animation atlas, ONE animal only in exactly TWENTY-FOUR distinct poses.
+Strict regular FOUR columns by SIX rows, square canvas, all 24 cells identical dimensions. One full-body animal centered in each cell, generous margins, whole tail/ears/wings/feet visible. No frames overlap. Read left to right, top to bottom.
+Pure uniform vivid MAGENTA #FF00FF chroma-key background, absolutely no text, digits, labels, borders, grid lines, ground, cast shadows, scenery, UI or watermark.
+The character identity "青豆": A tiny BUDGERIGAR PARROT, leaf-green rounded bird body, bright warm YELLOW forehead and face, intricate dark cocoa/black scalloped stripes on crown/back and folded green wings, cobalt blue cheek spots, small pale cream hooked beak with blue cere, long narrow blue-green tapering tail, delicate pink-gray ZYGODACTYL bird feet. Two wings, two feet, NO mammal ears or paws. Readable authentic budgie silhouette and plumage. NO clothes.
+Keep identical breed proportions and markings in all cells. Warm cozy meticulously crafted PIXEL ART, square clusters and cocoa one-pixel outline, rich cream/honey/terracotta/sage highlights, about 64 logical pixels tall enlarged cleanly. Detailed eyes, fur or feather structure, sharp pixel edges. The animal faces slightly RIGHT in front three-quarter view throughout, same camera and lighting.
+FIRST TWO ROWS, frames1-8, a rich but natural IDLE performance:
+1 calm attentive rest, eyes open; 2 slowly looks right, tail and crest sway; 3 looks left with head tilted; 4 opens one wing to display layered feathers;
+5 uses beak to preen the raised wing; 6 beak combs wing feathers, head bent and feathers ruffled;
+7 lowers wing and fluffs chest feathers with a slow blink; 8 returns near calm starting stance, head slightly up and tail settles.
+MIDDLE TWO ROWS, frames9-16, HAPPY performance with real anticipation, takeoff and landing:
+9 soft excited expression; 10 slight crouch; 11 toes push off, wings half open; 12 rises into a little joyful hop;
+13 hop peak, wings completely spread with individually visible flight-feather contours, smiling closed eyes;
+14 descends with wings doing downstroke and feet extended; 15 touches down and body softly squashes; 16 settles upright, looking pleased, returning toward the starting posture.
+LAST TWO ROWS, frames17-24, EATING performance. Same tiny cream ceramic bowl placed in front, bowl fully visible in every eating cell:
+17 looks at food bowl; 18 neck begins leaning toward food; 19 hooked beak approaches seeds; 20 pecks seeds with beak lowest;
+21 raises head slightly, holds a small seed at beak; 22 cracks seed with a tiny beak movement; 23 wipes beak gently at bowl rim; 24 nearly upright, glances down preparing next bite.
+All 24 frames must be separately authored new anatomical poses. No empty cells. No repeated cells. Do not shift the same picture to pretend animation. Authentic bird anatomy with two wings and two feet, correct hooked beak and long tapered tail.

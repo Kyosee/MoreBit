@@ -1,6 +1,33 @@
 <script setup lang="ts">
 import { menu, go, back } from '../domain/navigation'
 import { today } from '../domain/store'
+// #ifdef H5
+import { getCurrentInstance, onMounted, onUnmounted } from 'vue'
+const instance=getCurrentInstance()
+let observer:MutationObserver|undefined
+function accessibleButton(button:Element){
+  button.setAttribute('role','button')
+  button.setAttribute('tabindex',button.hasAttribute('disabled')?'-1':'0')
+}
+onMounted(()=>{
+  const shell=instance?.proxy?.$el as HTMLElement|undefined
+  if(!shell)return
+  // On H5 uni-app renders a custom uni-button, including the desktop WebView.
+  shell.querySelectorAll('uni-button').forEach(accessibleButton)
+  observer=new MutationObserver(changes=>{
+    for(const change of changes){
+      if(change.type==='attributes'){if((change.target as Element).matches('uni-button'))accessibleButton(change.target as Element);continue}
+      for(const node of Array.from(change.addedNodes)){
+        if(!(node instanceof Element))continue
+        if(node.matches('uni-button'))accessibleButton(node)
+        else node.querySelectorAll('uni-button').forEach(accessibleButton)
+      }
+    }
+  })
+  observer.observe(shell,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']})
+})
+onUnmounted(()=>observer?.disconnect())
+// #endif
 defineProps<{ active: string; title: string; parent?: string }>()
 </script>
 <template>

@@ -1,0 +1,80 @@
+[
+  {
+    "id": "calico",
+    "name": "花卷",
+    "kind": "cat",
+    "identity": "A round shorthaired CALICO CAT, white fur base, one rich honey-orange patch over the left ear and forehead, one deep cocoa-black patch covering the right ear and cheek, asymmetrical orange and black islands on the white back and tail, white muzzle/chest, pink nose, amber eyes. Short smooth plush fur, triangular feline ears, compact feline torso, short cat paws and a curled calico tail. NO scarf or collar."
+  },
+  {
+    "id": "siamese",
+    "name": "可可",
+    "kind": "cat",
+    "identity": "A graceful small SIAMESE CAT with creamy ivory short fur, deep cocoa seal-point triangular ears, dark cocoa face mask, four dark point-colored paws and a long narrow dark cocoa tail. Bright clear sapphire BLUE almond eyes are essential. Slim elegant feline torso, long pointed ears, short narrow muzzle and delicate cat paws. Face mask leaves tiny pale muzzle highlights. NO scarf or collar."
+  },
+  {
+    "id": "corgi",
+    "name": "麦麦",
+    "kind": "dog",
+    "identity": "A PEMBROKE WELSH CORGI DOG with a long low honey-orange body, VERY SHORT sturdy legs, broad white chest, white muzzle and forehead blaze, large upright triangular ears, cocoa nose, warm brown eyes, fluffy haunches and a tiny natural bobtail. Distinctive elongated low sausage torso and short-legged stance. Cheerful dog muzzle, visible canine paws. NO scarf or collar."
+  },
+  {
+    "id": "collie",
+    "name": "墨点",
+    "kind": "dog",
+    "identity": "A fluffy BLACK AND WHITE BORDER COLLIE DOG, charcoal-black long coat, prominent white nose blaze continuing up the forehead, white muzzle, broad soft white chest ruff and four white socks. Semi-upright folded-tip ears, intelligent warm brown eyes, medium-long canine muzzle, athletic slightly elongated body, beautiful long flowing black tail with a white tip. It must visibly differ from a cat or stocky corgi. NO scarf or collar."
+  },
+  {
+    "id": "budgie",
+    "name": "青豆",
+    "kind": "bird",
+    "identity": "A tiny BUDGERIGAR PARROT, leaf-green rounded bird body, bright warm YELLOW forehead and face, intricate dark cocoa/black scalloped stripes on crown/back and folded green wings, cobalt blue cheek spots, small pale cream hooked beak with blue cere, long narrow blue-green tapering tail, delicate pink-gray ZYGODACTYL bird feet. Two wings, two feet, NO mammal ears or paws. Readable authentic budgie silhouette and plumage. NO clothes."
+  },
+  {
+    "id": "cockatiel",
+    "name": "小葵",
+    "kind": "bird",
+    "identity": "A small COCKATIEL PARROT, soft warm-gray bird body, distinct tall thin swept-back YELLOW CREST, lemon-yellow face with bright circular ORANGE cheek patches, cream-white wing panels, small gray hooked beak, long dark-gray tapered tail and fine gray zygodactyl feet. Two wings, two feet. Readable cockatiel crest/cheek/tail silhouette. NO mammal ears or paws. NO clothes."
+  },
+  {
+    "id": "golden",
+    "name": "金栗",
+    "kind": "cat",
+    "identity": "A GOLDEN SHADED BRITISH SHORTHAIR CAT, rich warm golden honey plush fur with subtle deep cinnamon hair tips on crown/back/tail, pale golden-cream round muzzle and chest, large emerald GREEN eyes rimmed with cocoa, tiny pink brick nose, very round broad British face, small widely spaced rounded ears, dense chubby body, thick plush tail. No tabby stripes, no black face mask. Short dense velvet coat. NO scarf or collar."
+  },
+  {
+    "id": "silver",
+    "name": "银团",
+    "kind": "cat",
+    "identity": "A SILVER SHADED BRITISH SHORTHAIR CAT, luminous pale ivory-silver plush fur with fine cool charcoal-gray hair tipping on head/back/tail, pure creamy-white round muzzle/chest, large emerald GREEN eyes with delicate dark rims, small pink nose, broad VERY ROUND British face, small rounded widely spaced ears, chubby compact body, thick fluffy silver tail. Short dense plush coat, no obvious tabby stripes, no dark face mask. NO scarf or collar."
+  },
+  {
+    "id": "ragdoll",
+    "name": "云朵",
+    "kind": "cat",
+    "identity": "A BICOLOR RAGDOLL CAT, silky long soft creamy-white fur, pale warm-gray/cocoa ears and face markings with a symmetrical inverted WHITE V on the face, bright sapphire BLUE eyes, snowy-white muzzle/chest/paws, fluffy voluminous neck ruff, large soft plume tail in gray cocoa. Long graceful feline body and gentle triangular face, fluffy ear edges. Clearly long-haired, delicate feline muzzle. NO scarf or collar."
+  },
+  {
+    "id": "maine",
+    "name": "松果",
+    "kind": "cat",
+    "identity": "A MAINE COON CAT, large rectangular long-haired warm brown/gray tabby feline body, very tall lynx-tipped pointed ears with clearly visible dark ear tufts, strong SQUARE muzzle, amber-green eyes, large fluffy neck/chest ruff, sturdy large furry paws, long very bushy raccoon-striped plume tail. Charcoal tabby forehead M and subtle striped coat. Dignified soft expression, unmistakable Maine Coon ear tips/chest/square muzzle. NO scarf or collar."
+  },
+  {
+    "id": "husky",
+    "name": "雪线",
+    "kind": "dog",
+    "identity": "A SIBERIAN HUSKY DOG, soft charcoal-black and white double coat, clear symmetrical black forehead cap and striking WHITE face mask around icy BLUE eyes, white muzzle/chest/belly/legs, upright triangular wolf-dog ears, medium-length canine muzzle, athletic canine body, large fluffy sickle tail carried upward, black nose. Authentic husky facial mask and blue eyes, no collie white nose blaze. NO scarf or collar."
+  },
+  {
+    "id": "cowcat",
+    "name": "花生",
+    "kind": "cat",
+    "identity": "A BLACK AND WHITE COW-PATTERN DOMESTIC SHORTHAIR CAT, predominantly clean white short fur with several large irregular deep charcoal-black cow-like islands on back and flank, one asymmetric black patch on left ear and around left eye, right cheek white, a tiny black nose-side beauty spot, white chest and all four white paws, mostly black narrow curled tail with white tip. Olive-amber eyes, pink nose, triangular feline ears, small rounded short-haired cat body. ABSOLUTELY NO ORANGE or tan patches, no long ruff. Clearly distinct from a calico cat and a border collie dog. NO scarf or collar."
+  },
+  {
+    "id": "samoyed",
+    "name": "棉花",
+    "kind": "dog",
+    "identity": "A SAMOYED DOG with a luxurious completely SNOW-WHITE fluffy double coat, very thick fluffy neck and chest mane, upright small triangular ears, dark cocoa almond eyes, jet-black nose and a characteristic friendly open SAMOYED SMILE with a tiny pink tongue. Large white plume tail curls proudly over the back. Broad sturdy four-legged canine body, strong white furry paws, long fine outer fur with warm cream shadowing only. Clear fluffy spitz-dog silhouette, canine muzzle, no cat face, no black coat patches, no scarf or collar."
+  }
+]

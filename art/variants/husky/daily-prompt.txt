@@ -1,0 +1,17 @@
+A finished cohesive pixel-art animation atlas, ONE animal only in exactly TWENTY-FOUR distinct poses.
+Strict regular FOUR columns by SIX rows, square canvas, all 24 cells identical dimensions. One full-body animal centered in each cell, generous margins, whole tail/ears/wings/feet visible. No frames overlap. Read left to right, top to bottom.
+Pure uniform vivid MAGENTA #FF00FF chroma-key background, absolutely no text, digits, labels, borders, grid lines, ground, cast shadows, scenery, UI or watermark.
+The character identity "雪线": A SIBERIAN HUSKY DOG, soft charcoal-black and white double coat, clear symmetrical black forehead cap and striking WHITE face mask around icy BLUE eyes, white muzzle/chest/belly/legs, upright triangular wolf-dog ears, medium-length canine muzzle, athletic canine body, large fluffy sickle tail carried upward, black nose. Authentic husky facial mask and blue eyes, no collie white nose blaze. NO scarf or collar.
+Keep identical breed proportions and markings in all cells. Warm cozy meticulously crafted PIXEL ART, square clusters and cocoa one-pixel outline, rich cream/honey/terracotta/sage highlights, about 64 logical pixels tall enlarged cleanly. Detailed eyes, fur or feather structure, sharp pixel edges. The animal faces slightly RIGHT in front three-quarter view throughout, same camera and lighting.
+FIRST TWO ROWS, frames1-8, a rich but natural IDLE performance:
+1 calm attentive rest, eyes open; 2 slowly looks right, tail tip curls upward; 3 looks left with head tilted; 4 lifts one front paw toward face;
+5 licks raised paw with tiny pink tongue; 6 rubs paw across cheek and ear while eyes close;
+7 lowers paw and stretches shoulders gently with a slow blink; 8 returns near calm starting stance, head slightly up and tail relaxes.
+MIDDLE TWO ROWS, frames9-16, HAPPY performance with real anticipation, takeoff and landing:
+9 soft excited expression; 10 slight crouch; 11 hind paws push off, front paws begin lifting; 12 rises into a little joyful hop;
+13 hop peak, both front paws raised, ears perked and tail up, smiling closed eyes;
+14 descends with paws spread for contact; 15 touches down and body softly squashes; 16 settles upright, looking pleased, returning toward the starting posture.
+LAST TWO ROWS, frames17-24, EATING performance. Same tiny cream ceramic bowl placed in front, bowl fully visible in every eating cell:
+17 looks at food bowl; 18 neck begins leaning toward food; 19 muzzle reaches bowl; 20 takes a bite with head lowered into bowl;
+21 raises head slightly, cheeks a little full; 22 chews with content half-closed eyes; 23 licks lips with a visible tiny pink tongue; 24 nearly upright, glances down preparing next bite.
+All 24 frames must be separately authored new anatomical poses. No empty cells. No repeated cells. Do not shift the same picture to pretend animation. Authentic cat/dog anatomy with distinct front paws, muzzle, ears and tail. Keep markings stable.

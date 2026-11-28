@@ -1,0 +1,20 @@
+{
+  "id": "cockatiel",
+  "source": "Selected real same-animal TeleAPI poses from delivered idle/happy/walk",
+  "method": "Same-bird anticipation and folded-wing contact poses, avoiding the prone happy landing",
+  "duration_ms": 560,
+  "runtime_size": [
+    192,
+    192
+  ],
+  "ready_pose_sources": [
+    "idle frame 0",
+    "idle frame 1",
+    "happy anticipation frame 1",
+    "walk penultimate folded-wing standing frame",
+    "walk final folded-wing standing frame",
+    "exact walk frame 0"
+  ],
+  "settle_method": "reverse of ready, ends on exact idle frame 0",
+  "anchor": "bottom center on each delivered sprite canvas"
+}

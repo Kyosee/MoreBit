@@ -1,0 +1,26 @@
+[
+  {
+    "name": "cat-ready-clean-8",
+    "output": "art/source/cat-ready-clean-8.png",
+    "success": true,
+    "saved": true,
+    "httpStatus": 200,
+    "error": null
+  },
+  {
+    "name": "rabbit-ready-clean-8",
+    "output": "art/source/rabbit-ready-clean-8.png",
+    "success": true,
+    "saved": true,
+    "httpStatus": 200,
+    "error": null
+  },
+  {
+    "name": "otter-ready-clean-8",
+    "output": "art/source/otter-ready-clean-8.png",
+    "success": true,
+    "saved": true,
+    "httpStatus": 200,
+    "error": null
+  }
+]

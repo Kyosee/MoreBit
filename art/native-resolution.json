@@ -1,0 +1,882 @@
+[
+  {
+    "animation": "action-bills",
+    "frames": 8,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      164,
+      101
+    ],
+    "visible_max": [
+      177,
+      222
+    ]
+  },
+  {
+    "animation": "action-chores",
+    "frames": 8,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      172,
+      205
+    ],
+    "visible_max": [
+      180,
+      213
+    ]
+  },
+  {
+    "animation": "action-coffee",
+    "frames": 12,
+    "canvas_min": [
+      341,
+      512
+    ],
+    "canvas_max": [
+      342,
+      512
+    ],
+    "visible_min": [
+      239,
+      400
+    ],
+    "visible_max": [
+      244,
+      447
+    ]
+  },
+  {
+    "animation": "action-exercise",
+    "frames": 8,
+    "canvas_min": [
+      512,
+      512
+    ],
+    "canvas_max": [
+      512,
+      512
+    ],
+    "visible_min": [
+      210,
+      166
+    ],
+    "visible_max": [
+      239,
+      229
+    ]
+  },
+  {
+    "animation": "action-grocery",
+    "frames": 8,
+    "canvas_min": [
+      512,
+      512
+    ],
+    "canvas_max": [
+      512,
+      512
+    ],
+    "visible_min": [
+      289,
+      277
+    ],
+    "visible_max": [
+      300,
+      463
+    ]
+  },
+  {
+    "animation": "action-meal",
+    "frames": 12,
+    "canvas_min": [
+      341,
+      512
+    ],
+    "canvas_max": [
+      342,
+      512
+    ],
+    "visible_min": [
+      244,
+      297
+    ],
+    "visible_max": [
+      275,
+      385
+    ]
+  },
+  {
+    "animation": "action-medicine",
+    "frames": 8,
+    "canvas_min": [
+      512,
+      512
+    ],
+    "canvas_max": [
+      512,
+      512
+    ],
+    "visible_min": [
+      325,
+      254
+    ],
+    "visible_max": [
+      336,
+      342
+    ]
+  },
+  {
+    "animation": "action-music",
+    "frames": 8,
+    "canvas_min": [
+      512,
+      512
+    ],
+    "canvas_max": [
+      512,
+      512
+    ],
+    "visible_min": [
+      433,
+      288
+    ],
+    "visible_max": [
+      438,
+      294
+    ]
+  },
+  {
+    "animation": "action-petcare",
+    "frames": 8,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      144,
+      201
+    ],
+    "visible_max": [
+      151,
+      206
+    ]
+  },
+  {
+    "animation": "action-reading",
+    "frames": 8,
+    "canvas_min": [
+      512,
+      512
+    ],
+    "canvas_max": [
+      512,
+      512
+    ],
+    "visible_min": [
+      265,
+      333
+    ],
+    "visible_max": [
+      394,
+      377
+    ]
+  },
+  {
+    "animation": "action-savings",
+    "frames": 8,
+    "canvas_min": [
+      512,
+      512
+    ],
+    "canvas_max": [
+      512,
+      512
+    ],
+    "visible_min": [
+      286,
+      279
+    ],
+    "visible_max": [
+      292,
+      415
+    ]
+  },
+  {
+    "animation": "action-shopping",
+    "frames": 8,
+    "canvas_min": [
+      512,
+      512
+    ],
+    "canvas_max": [
+      512,
+      512
+    ],
+    "visible_min": [
+      248,
+      324
+    ],
+    "visible_max": [
+      254,
+      335
+    ]
+  },
+  {
+    "animation": "action-transit",
+    "frames": 8,
+    "canvas_min": [
+      512,
+      512
+    ],
+    "canvas_max": [
+      512,
+      512
+    ],
+    "visible_min": [
+      357,
+      278
+    ],
+    "visible_max": [
+      386,
+      285
+    ]
+  },
+  {
+    "animation": "action-travel",
+    "frames": 8,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      171,
+      152
+    ],
+    "visible_max": [
+      188,
+      184
+    ]
+  },
+  {
+    "animation": "cat-eat",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      158,
+      136
+    ],
+    "visible_max": [
+      178,
+      180
+    ]
+  },
+  {
+    "animation": "cat-groom",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      149,
+      154
+    ],
+    "visible_max": [
+      172,
+      187
+    ]
+  },
+  {
+    "animation": "cat-happy",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      135,
+      161
+    ],
+    "visible_max": [
+      143,
+      189
+    ]
+  },
+  {
+    "animation": "cat-idle-selected",
+    "frames": 8,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      135,
+      161
+    ],
+    "visible_max": [
+      143,
+      169
+    ]
+  },
+  {
+    "animation": "cat-play-selected",
+    "frames": 8,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      137,
+      167
+    ],
+    "visible_max": [
+      143,
+      189
+    ]
+  },
+  {
+    "animation": "cat-ready",
+    "frames": 8,
+    "canvas_min": [
+      256,
+      512
+    ],
+    "canvas_max": [
+      256,
+      512
+    ],
+    "visible_min": [
+      184,
+      162
+    ],
+    "visible_max": [
+      232,
+      175
+    ]
+  },
+  {
+    "animation": "cat-run",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      195,
+      172
+    ],
+    "visible_max": [
+      213,
+      182
+    ]
+  },
+  {
+    "animation": "cat-walk",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      193,
+      142
+    ],
+    "visible_max": [
+      197,
+      144
+    ]
+  },
+  {
+    "animation": "otter-eat",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      190,
+      185
+    ],
+    "visible_max": [
+      198,
+      206
+    ]
+  },
+  {
+    "animation": "otter-groom",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      183,
+      199
+    ],
+    "visible_max": [
+      189,
+      204
+    ]
+  },
+  {
+    "animation": "otter-happy",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      251
+    ],
+    "canvas_max": [
+      256,
+      261
+    ],
+    "visible_min": [
+      152,
+      161
+    ],
+    "visible_max": [
+      174,
+      205
+    ]
+  },
+  {
+    "animation": "otter-idle-selected",
+    "frames": 8,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      154,
+      161
+    ],
+    "visible_max": [
+      174,
+      193
+    ]
+  },
+  {
+    "animation": "otter-play",
+    "frames": 16,
+    "canvas_min": [
+      512,
+      512
+    ],
+    "canvas_max": [
+      512,
+      512
+    ],
+    "visible_min": [
+      438,
+      434
+    ],
+    "visible_max": [
+      445,
+      451
+    ]
+  },
+  {
+    "animation": "otter-ready",
+    "frames": 8,
+    "canvas_min": [
+      256,
+      512
+    ],
+    "canvas_max": [
+      256,
+      512
+    ],
+    "visible_min": [
+      179,
+      153
+    ],
+    "visible_max": [
+      233,
+      169
+    ]
+  },
+  {
+    "animation": "otter-walk",
+    "frames": 16,
+    "canvas_min": [
+      512,
+      512
+    ],
+    "canvas_max": [
+      512,
+      512
+    ],
+    "visible_min": [
+      368,
+      370
+    ],
+    "visible_max": [
+      375,
+      375
+    ]
+  },
+  {
+    "animation": "rabbit-eat",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      185,
+      177
+    ],
+    "visible_max": [
+      217,
+      208
+    ]
+  },
+  {
+    "animation": "rabbit-happy",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      126,
+      149
+    ],
+    "visible_max": [
+      149,
+      227
+    ]
+  },
+  {
+    "animation": "rabbit-happy-lop-selected",
+    "frames": 8,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      135,
+      149
+    ],
+    "visible_max": [
+      191,
+      189
+    ]
+  },
+  {
+    "animation": "rabbit-idle",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      187,
+      185
+    ],
+    "visible_max": [
+      197,
+      189
+    ]
+  },
+  {
+    "animation": "rabbit-ready",
+    "frames": 8,
+    "canvas_min": [
+      256,
+      512
+    ],
+    "canvas_max": [
+      256,
+      512
+    ],
+    "visible_min": [
+      218,
+      194
+    ],
+    "visible_max": [
+      234,
+      223
+    ]
+  },
+  {
+    "animation": "rabbit-sniff",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      176,
+      107
+    ],
+    "visible_max": [
+      200,
+      152
+    ]
+  },
+  {
+    "animation": "rabbit-walk",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      186,
+      111
+    ],
+    "visible_max": [
+      198,
+      165
+    ]
+  },
+  {
+    "animation": "shiba-eat",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      146,
+      187
+    ],
+    "visible_max": [
+      153,
+      203
+    ]
+  },
+  {
+    "animation": "shiba-happy",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      250
+    ],
+    "canvas_max": [
+      256,
+      262
+    ],
+    "visible_min": [
+      142,
+      166
+    ],
+    "visible_max": [
+      169,
+      216
+    ]
+  },
+  {
+    "animation": "shiba-idle",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      159,
+      195
+    ],
+    "visible_max": [
+      164,
+      202
+    ]
+  },
+  {
+    "animation": "shiba-initial",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      167,
+      162
+    ],
+    "visible_max": [
+      196,
+      212
+    ]
+  },
+  {
+    "animation": "shiba-ready",
+    "frames": 8,
+    "canvas_min": [
+      256,
+      512
+    ],
+    "canvas_max": [
+      256,
+      512
+    ],
+    "visible_min": [
+      192,
+      191
+    ],
+    "visible_max": [
+      224,
+      208
+    ]
+  },
+  {
+    "animation": "shiba-run",
+    "frames": 20,
+    "canvas_min": [
+      256,
+      196
+    ],
+    "canvas_max": [
+      256,
+      218
+    ],
+    "visible_min": [
+      213,
+      143
+    ],
+    "visible_max": [
+      230,
+      155
+    ]
+  },
+  {
+    "animation": "shiba-stretch",
+    "frames": 16,
+    "canvas_min": [
+      256,
+      256
+    ],
+    "canvas_max": [
+      256,
+      256
+    ],
+    "visible_min": [
+      159,
+      158
+    ],
+    "visible_max": [
+      183,
+      193
+    ]
+  },
+  {
+    "animation": "shiba-walk",
+    "frames": 20,
+    "canvas_min": [
+      512,
+      409
+    ],
+    "canvas_max": [
+      512,
+      410
+    ],
+    "visible_min": [
+      287,
+      311
+    ],
+    "visible_max": [
+      298,
+      324
+    ]
+  }
+]

@@ -2,7 +2,7 @@ import { computed, reactive, ref } from 'vue'
 import { emptyLedger, localDay, type Ledger } from './finance'
 
 const storeKey = 'morebit.ledger.v1'
-const collections = ['entries', 'holdings', 'wishes', 'plans'] as const
+const collections = ['entries', 'holdings', 'wishes', 'plans','outfits','purchases'] as const
 export type Change = { key: string; opId: string; base: number; value: any }
 export type Remote = { key: string; version: number; value: any }
 type Connection = { server: string; account: string; token: string }
@@ -14,6 +14,9 @@ function read(): Device {
   if (!stored) return fresh()
   const value = typeof stored === 'string' ? JSON.parse(stored) : stored
   if (!value.ledger || !Array.isArray(value.ledger.entries) || !Array.isArray(value.ledger.holdings)) throw new Error('本机账本无法读取，请保留应用数据')
+  value.ledger.outfits ??= []
+  value.ledger.purchases ??= []
+  value.ledger.rewardDays ??= []
   return value
 }
 export const device = reactive<Device>(read())
@@ -28,6 +31,7 @@ export function flatten(data: Ledger) {
   const rows = new Map<string, any>()
   for (const name of collections) for (const item of data[name]) rows.set(`${name}/${item.id}`, item)
   for (const date of data.zeroDays) rows.set(`days/${date}`, date)
+  for (const date of data.rewardDays) rows.set(`rewards/${date}`,date)
   for (const [name, value] of Object.entries(data.preferences)) rows.set(`prefs/${name}`, value)
   return rows
 }
@@ -40,6 +44,7 @@ export function edit(apply: (data: Ledger) => void) {
   const next = copy(device), before = flatten(next.ledger)
   const after = copy(next.ledger)
   apply(after)
+  after.rewardDays=[...new Set([...after.rewardDays,...next.ledger.entries.map(e=>e.date),...after.entries.map(e=>e.date),...next.ledger.zeroDays,...after.zeroDays])]
   const rows = flatten(after)
   for (const key of new Set([...before.keys(), ...rows.keys()])) {
     const value = rows.get(key) ?? null
@@ -52,7 +57,9 @@ export function edit(apply: (data: Ledger) => void) {
 }
 function applyRow(target: Ledger, row: Remote) {
   const [group, id] = row.key.split('/')
-  if (group === 'days') {
+  if(group==='rewards'){
+    if(row.value!==null&&!target.rewardDays.includes(id))target.rewardDays.push(id)
+  } else if (group === 'days') {
     target.zeroDays = target.zeroDays.filter(date => date !== id)
     if (row.value !== null) target.zeroDays.push(id)
   } else if (group === 'prefs' && Object.hasOwn(target.preferences, id)) {
@@ -114,7 +121,8 @@ export async function sync() {
   try {
     let more = false
     do {
-      const batch = Object.values(device.pending).filter(change => !device.conflicts[change.key]).slice(0, 100).map(copy)
+      const rank=(key:string)=>key.startsWith('outfits/')?3:key.startsWith('purchases/')?2:key.startsWith('rewards/')?1:0
+      const batch = Object.values(device.pending).filter(change => !device.conflicts[change.key]).sort((a,b)=>rank(a.key)-rank(b.key)).slice(0, 100).map(copy)
       const sent = new Map(batch.map(change => [change.key, change]))
       const result = await request(connection.server, 'sync', { cursor: device.cursor, changes: batch }, connection.token)
       if (device.connection?.token !== connection.token) return
@@ -134,6 +142,12 @@ export async function sync() {
         next.versions[remote.key] = remote.version
       }
       for (const remote of result.conflicts as Remote[]) {
+        const authoritative=remote.key.startsWith('purchases/')||remote.key.startsWith('rewards/')||result.denied?.includes(remote.key)
+        if(authoritative&&next.pending[remote.key]?.opId===sent.get(remote.key)?.opId){
+          applyRow(next.ledger,remote);delete next.pending[remote.key];delete next.conflicts[remote.key];next.versions[remote.key]=remote.version
+          if(remote.key.startsWith('purchases/')&&remote.value===null)uni.showToast({title:'金币已在另一台设备使用，本次兑换已退回',icon:'none'})
+          continue
+        }
         next.conflicts[remote.key] = remote
         next.versions[remote.key] = remote.version
       }

@@ -1,0 +1,22 @@
+{
+  "id": "samoyed",
+  "source": "TeleAPI independent same-animal ready source, with exact delivered idle and walk endpoints",
+  "method": "Contact poses assembled directly, no cross-animal substitution, no crossfade or bitmap blending",
+  "duration_ms": 560,
+  "runtime_size": [
+    192,
+    192
+  ],
+  "ready_pose_sources": [
+    "exact idle endpoint",
+    "six independent generated transition poses",
+    "exact walk endpoint"
+  ],
+  "settle_method": "reverse of ready, ends on exact idle frame 0",
+  "anchor": "bottom center on each delivered sprite canvas",
+  "source_resolution": [
+    1024,
+    1024
+  ],
+  "source_authored_frames": 8
+}

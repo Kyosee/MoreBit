@@ -1,0 +1,338 @@
+[
+  {
+    "file": "art/source/actions-bills-travel.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1641990
+  },
+  {
+    "file": "art/source/actions-coffee-meal.png",
+    "size": [
+      2048,
+      2048
+    ],
+    "bytes": 3738251
+  },
+  {
+    "file": "art/source/actions-grocery-exercise.png",
+    "size": [
+      2048,
+      2048
+    ],
+    "bytes": 3170911
+  },
+  {
+    "file": "art/source/actions-medicine-savings.png",
+    "size": [
+      2048,
+      2048
+    ],
+    "bytes": 3155126
+  },
+  {
+    "file": "art/source/actions-petcare-chores.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1554131
+  },
+  {
+    "file": "art/source/actions-reading-transit.png",
+    "size": [
+      2048,
+      2048
+    ],
+    "bytes": 3326162
+  },
+  {
+    "file": "art/source/actions-shopping-music.png",
+    "size": [
+      2048,
+      2048
+    ],
+    "bytes": 3307931
+  },
+  {
+    "file": "art/source/cat-eat-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1559852
+  },
+  {
+    "file": "art/source/cat-groom-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1678301
+  },
+  {
+    "file": "art/source/cat-happy-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1280825
+  },
+  {
+    "file": "art/source/cat-patrol-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1589892
+  },
+  {
+    "file": "art/source/cat-ready-8.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1338372
+  },
+  {
+    "file": "art/source/cat-ready-clean-8.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1141255
+  },
+  {
+    "file": "art/source/cat-run-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1703268
+  },
+  {
+    "file": "art/source/cat.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1653065
+  },
+  {
+    "file": "art/source/items.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1043385
+  },
+  {
+    "file": "art/source/morebit-logo.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 892203
+  },
+  {
+    "file": "art/source/otter-eat-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1389207
+  },
+  {
+    "file": "art/source/otter-groom-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1721595
+  },
+  {
+    "file": "art/source/otter-happy-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1666185
+  },
+  {
+    "file": "art/source/otter-play-16.png",
+    "size": [
+      2048,
+      2048
+    ],
+    "bytes": 4407944
+  },
+  {
+    "file": "art/source/otter-ready-8.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1429535
+  },
+  {
+    "file": "art/source/otter-ready-clean-8.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1288032
+  },
+  {
+    "file": "art/source/otter-walk-16.png",
+    "size": [
+      2048,
+      2048
+    ],
+    "bytes": 3076346
+  },
+  {
+    "file": "art/source/rabbit-eat-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 2012067
+  },
+  {
+    "file": "art/source/rabbit-explore-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1553478
+  },
+  {
+    "file": "art/source/rabbit-happy-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1024477
+  },
+  {
+    "file": "art/source/rabbit-idle-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1697762
+  },
+  {
+    "file": "art/source/rabbit-ready-8.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1331225
+  },
+  {
+    "file": "art/source/rabbit-ready-clean-8.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1359865
+  },
+  {
+    "file": "art/source/rabbit-sniff-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1596610
+  },
+  {
+    "file": "art/source/rabbit.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1609171
+  },
+  {
+    "file": "art/source/room.png",
+    "size": [
+      1312,
+      736
+    ],
+    "bytes": 1067875
+  },
+  {
+    "file": "art/source/shiba-eat-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1781605
+  },
+  {
+    "file": "art/source/shiba-happy-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1362033
+  },
+  {
+    "file": "art/source/shiba-idle-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1666759
+  },
+  {
+    "file": "art/source/shiba-ready-8.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1407749
+  },
+  {
+    "file": "art/source/shiba-run-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1809617
+  },
+  {
+    "file": "art/source/shiba-stretch-16.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1746160
+  },
+  {
+    "file": "art/source/shiba-walk-16.png",
+    "size": [
+      2048,
+      2048
+    ],
+    "bytes": 3925534
+  },
+  {
+    "file": "art/source/shiba.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1852741
+  },
+  {
+    "file": "art/source/wardrobe.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "bytes": 1160116
+  }
+]

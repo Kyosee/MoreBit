@@ -1,0 +1,1059 @@
+[
+  {
+    "file": "action-coffee.gif",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 20081,
+    "frames": 12,
+    "transparent_border": true,
+    "source_frames": 12,
+    "distinct_frames": 12,
+    "duration_ms": 1920,
+    "loop_changed_fraction": 0.0947
+  },
+  {
+    "file": "action-coffee.png",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 2344,
+    "frames": 1,
+    "alpha_bounds": [
+      38,
+      20,
+      88,
+      112
+    ]
+  },
+  {
+    "file": "action-exercise.gif",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 25255,
+    "frames": 8,
+    "transparent_border": true,
+    "source_frames": 8,
+    "distinct_frames": 8,
+    "duration_ms": 1280,
+    "loop_changed_fraction": 0.3496
+  },
+  {
+    "file": "action-exercise.png",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 4582,
+    "frames": 1,
+    "alpha_bounds": [
+      18,
+      26,
+      108,
+      112
+    ]
+  },
+  {
+    "file": "action-grocery.gif",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 15459,
+    "frames": 8,
+    "transparent_border": true,
+    "source_frames": 8,
+    "distinct_frames": 8,
+    "duration_ms": 1280,
+    "loop_changed_fraction": 0.1609
+  },
+  {
+    "file": "action-grocery.png",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 2938,
+    "frames": 1,
+    "alpha_bounds": [
+      34,
+      20,
+      94,
+      112
+    ]
+  },
+  {
+    "file": "action-meal.gif",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 24796,
+    "frames": 12,
+    "transparent_border": true,
+    "source_frames": 12,
+    "distinct_frames": 12,
+    "duration_ms": 1920,
+    "loop_changed_fraction": 0.1509
+  },
+  {
+    "file": "action-meal.png",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 2848,
+    "frames": 1,
+    "alpha_bounds": [
+      34,
+      28,
+      94,
+      112
+    ]
+  },
+  {
+    "file": "action-medicine.gif",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 20622,
+    "frames": 8,
+    "transparent_border": true,
+    "source_frames": 8,
+    "distinct_frames": 8,
+    "duration_ms": 1280,
+    "loop_changed_fraction": 0.218
+  },
+  {
+    "file": "action-medicine.png",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 3328,
+    "frames": 1,
+    "alpha_bounds": [
+      18,
+      44,
+      108,
+      112
+    ]
+  },
+  {
+    "file": "action-music.gif",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 16309,
+    "frames": 8,
+    "transparent_border": true,
+    "source_frames": 8,
+    "distinct_frames": 8,
+    "duration_ms": 1280,
+    "loop_changed_fraction": 0.1182
+  },
+  {
+    "file": "action-music.png",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 2767,
+    "frames": 1,
+    "alpha_bounds": [
+      18,
+      50,
+      110,
+      112
+    ]
+  },
+  {
+    "file": "action-reading.gif",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 20258,
+    "frames": 8,
+    "transparent_border": true,
+    "source_frames": 8,
+    "distinct_frames": 8,
+    "duration_ms": 1280,
+    "loop_changed_fraction": 0.2161
+  },
+  {
+    "file": "action-reading.png",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 3204,
+    "frames": 1,
+    "alpha_bounds": [
+      32,
+      32,
+      94,
+      112
+    ]
+  },
+  {
+    "file": "action-savings.gif",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 16734,
+    "frames": 8,
+    "transparent_border": true,
+    "source_frames": 8,
+    "distinct_frames": 8,
+    "duration_ms": 1280,
+    "loop_changed_fraction": 0.1514
+  },
+  {
+    "file": "action-savings.png",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 2781,
+    "frames": 1,
+    "alpha_bounds": [
+      32,
+      50,
+      96,
+      112
+    ]
+  },
+  {
+    "file": "action-shopping.gif",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 20049,
+    "frames": 8,
+    "transparent_border": true,
+    "source_frames": 8,
+    "distinct_frames": 8,
+    "duration_ms": 1280,
+    "loop_changed_fraction": 0.2002
+  },
+  {
+    "file": "action-shopping.png",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 3324,
+    "frames": 1,
+    "alpha_bounds": [
+      30,
+      24,
+      98,
+      112
+    ]
+  },
+  {
+    "file": "action-transit.gif",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 23512,
+    "frames": 8,
+    "transparent_border": true,
+    "source_frames": 8,
+    "distinct_frames": 8,
+    "duration_ms": 1280,
+    "loop_changed_fraction": 0.2158
+  },
+  {
+    "file": "action-transit.png",
+    "size": [
+      128,
+      128
+    ],
+    "bytes": 4194,
+    "frames": 1,
+    "alpha_bounds": [
+      20,
+      46,
+      106,
+      112
+    ]
+  },
+  {
+    "file": "app-icon.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 1067,
+    "frames": 1
+  },
+  {
+    "file": "book.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 6405,
+    "frames": 1,
+    "alpha_bounds": [
+      6,
+      22,
+      186,
+      168
+    ]
+  },
+  {
+    "file": "bowl.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 6174,
+    "frames": 1,
+    "alpha_bounds": [
+      6,
+      36,
+      186,
+      154
+    ]
+  },
+  {
+    "file": "cat-eat.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 129929,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 2500,
+    "loop_changed_fraction": 0.3962
+  },
+  {
+    "file": "cat-groom.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 123126,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 2880,
+    "loop_changed_fraction": 0.3267
+  },
+  {
+    "file": "cat-happy.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 106229,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 1660,
+    "loop_changed_fraction": 0.2499
+  },
+  {
+    "file": "cat-idle.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 63258,
+    "frames": 8,
+    "transparent_border": true,
+    "source_frames": 8,
+    "distinct_frames": 8,
+    "duration_ms": 2100,
+    "loop_changed_fraction": 0.3269
+  },
+  {
+    "file": "cat-play.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 53599,
+    "frames": 8,
+    "transparent_border": true,
+    "source_frames": 8,
+    "distinct_frames": 8,
+    "duration_ms": 1600,
+    "loop_changed_fraction": 0.2493
+  },
+  {
+    "file": "cat-ready.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 74352,
+    "frames": 10,
+    "transparent_border": true,
+    "source_frames": 10,
+    "distinct_frames": 10,
+    "duration_ms": 560,
+    "play_once": true,
+    "loop_changed_fraction": 0.511
+  },
+  {
+    "file": "cat-run.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 116797,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 960,
+    "loop_changed_fraction": 0.3146
+  },
+  {
+    "file": "cat-settle.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 74312,
+    "frames": 10,
+    "transparent_border": true,
+    "source_frames": 10,
+    "distinct_frames": 10,
+    "duration_ms": 560,
+    "play_once": true,
+    "loop_changed_fraction": 0.511
+  },
+  {
+    "file": "cat-walk.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 121001,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 1440,
+    "loop_changed_fraction": 0.3148
+  },
+  {
+    "file": "cat.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 12550,
+    "frames": 1,
+    "alpha_bounds": [
+      30,
+      22,
+      162,
+      178
+    ]
+  },
+  {
+    "file": "computer.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 7744,
+    "frames": 1,
+    "alpha_bounds": [
+      6,
+      8,
+      186,
+      184
+    ]
+  },
+  {
+    "file": "cushion.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 5946,
+    "frames": 1,
+    "alpha_bounds": [
+      6,
+      30,
+      186,
+      162
+    ]
+  },
+  {
+    "file": "headphones.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 7453,
+    "frames": 1,
+    "alpha_bounds": [
+      6,
+      16,
+      186,
+      174
+    ]
+  },
+  {
+    "file": "heart.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 5269,
+    "frames": 1,
+    "alpha_bounds": [
+      6,
+      14,
+      186,
+      176
+    ]
+  },
+  {
+    "file": "hotpot.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 7146,
+    "frames": 1,
+    "alpha_bounds": [
+      6,
+      22,
+      186,
+      170
+    ]
+  },
+  {
+    "file": "icon.png",
+    "size": [
+      512,
+      512
+    ],
+    "bytes": 2669,
+    "frames": 1
+  },
+  {
+    "file": "lamp.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 3955,
+    "frames": 1,
+    "alpha_bounds": [
+      22,
+      6,
+      168,
+      186
+    ]
+  },
+  {
+    "file": "otter-eat.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 122749,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 2500,
+    "loop_changed_fraction": 0.3623
+  },
+  {
+    "file": "otter-groom.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 125674,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 2880,
+    "loop_changed_fraction": 0.3447
+  },
+  {
+    "file": "otter-happy.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 109771,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 1660,
+    "loop_changed_fraction": 0.3395
+  },
+  {
+    "file": "otter-idle.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 63033,
+    "frames": 8,
+    "transparent_border": true,
+    "source_frames": 8,
+    "distinct_frames": 8,
+    "duration_ms": 2100,
+    "loop_changed_fraction": 0.3878
+  },
+  {
+    "file": "otter-play.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 115230,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 2880,
+    "loop_changed_fraction": 0.3306
+  },
+  {
+    "file": "otter-ready.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 66585,
+    "frames": 10,
+    "transparent_border": true,
+    "source_frames": 10,
+    "distinct_frames": 10,
+    "duration_ms": 560,
+    "play_once": true,
+    "loop_changed_fraction": 0.4117
+  },
+  {
+    "file": "otter-settle.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 66548,
+    "frames": 10,
+    "transparent_border": true,
+    "source_frames": 10,
+    "distinct_frames": 10,
+    "duration_ms": 560,
+    "play_once": true,
+    "loop_changed_fraction": 0.4117
+  },
+  {
+    "file": "otter-walk.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 69922,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 1440,
+    "loop_changed_fraction": 0.1603
+  },
+  {
+    "file": "otter.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 12203,
+    "frames": 1,
+    "alpha_bounds": [
+      26,
+      22,
+      166,
+      178
+    ]
+  },
+  {
+    "file": "plant.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 7226,
+    "frames": 1,
+    "alpha_bounds": [
+      24,
+      6,
+      168,
+      186
+    ]
+  },
+  {
+    "file": "rabbit-eat.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 111383,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 2500,
+    "loop_changed_fraction": 0.3597
+  },
+  {
+    "file": "rabbit-happy.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 46365,
+    "frames": 8,
+    "transparent_border": true,
+    "source_frames": 8,
+    "distinct_frames": 8,
+    "duration_ms": 1440,
+    "loop_changed_fraction": 0.4436
+  },
+  {
+    "file": "rabbit-idle.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 132288,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 2780,
+    "loop_changed_fraction": 0.3917
+  },
+  {
+    "file": "rabbit-jump-air.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 7334,
+    "frames": 1,
+    "alpha_bounds": [
+      32,
+      42,
+      170,
+      146
+    ]
+  },
+  {
+    "file": "rabbit-jump-land.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 7163,
+    "frames": 1,
+    "alpha_bounds": [
+      12,
+      88,
+      178,
+      178
+    ]
+  },
+  {
+    "file": "rabbit-jump-takeoff.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 7904,
+    "frames": 1,
+    "alpha_bounds": [
+      20,
+      48,
+      164,
+      174
+    ]
+  },
+  {
+    "file": "rabbit-jump.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 34862,
+    "frames": 8,
+    "transparent_border": true,
+    "source_frames": 8,
+    "distinct_frames": 8,
+    "duration_ms": 900,
+    "loop_changed_fraction": 0.244
+  },
+  {
+    "file": "rabbit-ready.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 54821,
+    "frames": 10,
+    "transparent_border": true,
+    "source_frames": 10,
+    "distinct_frames": 10,
+    "duration_ms": 560,
+    "play_once": true,
+    "loop_changed_fraction": 0.4896
+  },
+  {
+    "file": "rabbit-settle.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 54848,
+    "frames": 10,
+    "transparent_border": true,
+    "source_frames": 10,
+    "distinct_frames": 10,
+    "duration_ms": 560,
+    "play_once": true,
+    "loop_changed_fraction": 0.4896
+  },
+  {
+    "file": "rabbit-sniff.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 103464,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 2880,
+    "loop_changed_fraction": 0.319
+  },
+  {
+    "file": "rabbit-walk.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 71154,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 1440,
+    "loop_changed_fraction": 0.2335
+  },
+  {
+    "file": "rabbit.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 13761,
+    "frames": 1,
+    "alpha_bounds": [
+      16,
+      22,
+      174,
+      178
+    ]
+  },
+  {
+    "file": "room.png",
+    "size": [
+      984,
+      552
+    ],
+    "bytes": 39666,
+    "frames": 1
+  },
+  {
+    "file": "shiba-eat.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 123120,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 2500,
+    "loop_changed_fraction": 0.3149
+  },
+  {
+    "file": "shiba-happy.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 98054,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 1660,
+    "loop_changed_fraction": 0.2564
+  },
+  {
+    "file": "shiba-idle.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 112624,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 2780,
+    "loop_changed_fraction": 0.2866
+  },
+  {
+    "file": "shiba-ready.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 68530,
+    "frames": 10,
+    "transparent_border": true,
+    "source_frames": 10,
+    "distinct_frames": 10,
+    "duration_ms": 560,
+    "play_once": true,
+    "loop_changed_fraction": 0.3863
+  },
+  {
+    "file": "shiba-run.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 119611,
+    "frames": 20,
+    "transparent_border": true,
+    "source_frames": 20,
+    "distinct_frames": 20,
+    "duration_ms": 1200,
+    "loop_changed_fraction": 0.2956
+  },
+  {
+    "file": "shiba-settle.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 68557,
+    "frames": 10,
+    "transparent_border": true,
+    "source_frames": 10,
+    "distinct_frames": 10,
+    "duration_ms": 560,
+    "play_once": true,
+    "loop_changed_fraction": 0.3863
+  },
+  {
+    "file": "shiba-stretch.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 79250,
+    "frames": 16,
+    "transparent_border": true,
+    "source_frames": 16,
+    "distinct_frames": 16,
+    "duration_ms": 2880,
+    "loop_changed_fraction": 0.1902
+  },
+  {
+    "file": "shiba-walk.gif",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 99576,
+    "frames": 20,
+    "transparent_border": true,
+    "source_frames": 20,
+    "distinct_frames": 20,
+    "duration_ms": 1800,
+    "loop_changed_fraction": 0.2211
+  },
+  {
+    "file": "shiba.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 10789,
+    "frames": 1,
+    "alpha_bounds": [
+      32,
+      26,
+      158,
+      178
+    ]
+  },
+  {
+    "file": "ticket.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 3306,
+    "frames": 1,
+    "alpha_bounds": [
+      6,
+      42,
+      186,
+      148
+    ]
+  },
+  {
+    "file": "travel.png",
+    "size": [
+      192,
+      192
+    ],
+    "bytes": 7135,
+    "frames": 1,
+    "alpha_bounds": [
+      6,
+      22,
+      186,
+      170
+    ]
+  }
+]

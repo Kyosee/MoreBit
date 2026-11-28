@@ -1,0 +1,53 @@
+{
+  "id": "cockatiel",
+  "name": "小葵",
+  "source": "TeleAPI xiadeng-image-1, improved daily actions",
+  "requested_size": "1*1",
+  "actual_resolution": [
+    1024,
+    1024
+  ],
+  "actual_poses_per_action": [
+    6,
+    7,
+    6
+  ],
+  "runtime_size": [
+    192,
+    192
+  ],
+  "camera": "front three-quarter toward right",
+  "anchor": "bottom center at logical y=88 on 96x96",
+  "actions": {
+    "idle": {
+      "authored_frames": 6,
+      "distinct_runtime_frames": 6,
+      "interpolated_frames": 0,
+      "bytes": 28423,
+      "original_author_sheet_size": [
+        628,
+        392
+      ]
+    },
+    "happy": {
+      "authored_frames": 7,
+      "distinct_runtime_frames": 7,
+      "interpolated_frames": 0,
+      "bytes": 28716,
+      "original_author_sheet_size": [
+        684,
+        394
+      ]
+    },
+    "eat": {
+      "authored_frames": 6,
+      "distinct_runtime_frames": 6,
+      "interpolated_frames": 0,
+      "bytes": 28530,
+      "original_author_sheet_size": [
+        672,
+        400
+      ]
+    }
+  }
+}

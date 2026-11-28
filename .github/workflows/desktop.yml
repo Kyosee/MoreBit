@@ -55,7 +55,7 @@ jobs:
         run: npm run build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} --ci -- --locked
       - uses: actions/upload-artifact@v4
         with:
-          name: MoreBit-${{ runner.os }}-${{ runner.arch }}
+          name: MoreBit-${{ matrix.target }}
           path: ${{ matrix.artifact }}
           if-no-files-found: error
           retention-days: 14

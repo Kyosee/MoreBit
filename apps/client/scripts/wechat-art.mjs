@@ -10,7 +10,9 @@ export async function packWechatArt(output) {
   const appFile=path.join(output,'app.json'), scriptFile=path.join(output,'app.js')
   const config=JSON.parse(await readFile(appFile,'utf8'))
   const script=(await readFile(scriptFile,'utf8')).split(hook)[0]
-  const names=(await readdir(source)).filter(name=>/^[a-z]+(?:-[a-z]+)+\.gif$/.test(name)).sort()
+  const files=await readdir(source)
+  const names=files.filter(name=>/^(?:(?:frames|worn)-[a-z]+-[a-z]+\.png|action-[a-z]+\.gif)$/.test(name)).sort()
+  for(const name of files.filter(file=>file.endsWith('.gif')&&!file.startsWith('action-')))await rm(path.join(output,'static','art',name),{force:true})
   const bins=[]
   const existing=config.subPackages??config.subpackages??[]
   const packages=existing.filter(item=>!item.root.startsWith(prefix))

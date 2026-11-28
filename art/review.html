@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>余点 · 动画验收</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f7f9f6;color:#243b33;font:15px/1.5 system-ui,sans-serif}
+    main{max-width:1060px;margin:auto;padding:24px}h1{font-size:25px;margin:0 0 10px}h2{margin:16px 0 6px;font-size:18px}nav,.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0}
+    button,a,input{font:inherit}button{border:1px solid transparent;color:#294d40;background:#e6ede6;border-radius:5px;padding:7px 12px;min-height:42px;cursor:pointer}button[aria-pressed=true]{color:white;background:#286750}button:focus-visible,a:focus-visible{outline:2px solid #27715f;outline-offset:2px}
+    a{color:#236150;overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{border:1px solid #c8d7cc;background:white;padding:0 0 6px;color:#253d34;text-align:left}
+    .tile[aria-pressed=true]{background:#e3eee4;color:#1e4838;border-color:#428069}.tile strong{display:block;padding:3px 8px}.tile .stage{height:93px}
+    .stage{position:relative;display:grid;place-items:center;background-color:#e8ede7;border-radius:3px;overflow:hidden}.stage img{width:88%;height:88%;object-fit:contain;image-rendering:pixelated}.room .stage{background-image:url('../apps/client/src/static/art/room.png');background-position:center;background-size:cover}
+    .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.compare figure{margin:0}.compare .stage{height:clamp(150px,24vh,245px)}figcaption{font-size:13px;color:#506c5d;margin:4px 0}
+    .frame{width:100%;height:88%;object-fit:contain;image-rendering:pixelated}input[type=range]{min-width:80px;max-width:400px;flex:1;accent-color:#286750}.count{font-variant-numeric:tabular-nums}output{display:block;color:#50685a;font-size:13px}.links{display:flex;gap:18px;flex-wrap:wrap}
+    @media(max-width:540px){main{padding:13px}.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.tile .stage{height:62px}.compare{gap:5px}nav,.toolbar{gap:4px}button{padding:6px 9px;font-size:14px}.tile strong{font-size:13px}#inspection{scroll-margin-top:6px}}
+  </style>
+</head>
+<body><main class="room">
+  <h1>余点 · 动画验收</h1>
+  <nav id="families" aria-label="伙伴与道具"></nav>
+  <div id="subjects" class="grid"></div>
+  <section id="inspection"><h2 id="title"></h2><nav id="actions" aria-label="动作"></nav>
+    <div class="compare">
+      <figure><div class="stage"><img id="playing" alt="原速动画"></div><figcaption id="play-label">原速 GIF</figcaption></figure>
+      <figure><div class="stage"><canvas class="frame" id="single" width="192" height="192" aria-label="精灵图选中帧"></canvas></div><figcaption>精灵图单帧</figcaption></figure>
+    </div>
+    <div class="toolbar"><button id="previous" aria-label="上一帧">‹</button><input id="frame" type="range" min="1" value="1" aria-label="选择精灵图帧"><button id="next" aria-label="下一帧">›</button><span id="counter" class="count"></span></div>
+    <div class="toolbar"><button id="replay">重新播放</button><label><input id="background" type="checkbox" checked> 小屋背景</label><label><input id="still" type="checkbox"> 静态形象</label></div>
+    <output id="info" aria-live="polite"></output><div class="links"><a id="atlas" target="_blank" rel="noopener">打开完整精灵图</a><a id="gif" target="_blank" rel="noopener">打开 GIF</a></div>
+  </section>
+</main>
+<script src="animation-index.js"></script>
+<script>
+const lists={
+  猫咪:{cat:'橘猫',golden:'金渐层',silver:'银渐层',cowcat:'奶牛猫',ragdoll:'布偶猫',maine:'缅因猫',calico:'三花猫',siamese:'暹罗猫'},
+  狗狗:{shiba:'柴犬',corgi:'柯基',husky:'哈士奇',collie:'边牧',samoyed:'萨摩耶'},鹦鹉:{budgie:'虎皮鹦鹉',cockatiel:'玄凤鹦鹉'},其他:{rabbit:'垂耳兔',otter:'水獭'},
+  记账动作:{coffee:'热饮',meal:'吃饭',grocery:'买菜',exercise:'运动',shopping:'购物',music:'娱乐',medicine:'护理',savings:'存钱',reading:'阅读',transit:'通勤',petcare:'添粮',chores:'家务',bills:'交费',travel:'旅行'}
+}
+const labels={idle:'待机',walk:'走动',run:'小跑',jump:'跳跃',happy:'开心',eat:'进食',play:'玩耍',groom:'理毛',stretch:'伸懒腰',sniff:'嗅闻',fly:'拍翼',ready:'起身转向',settle:'减速落定'}
+const root='../apps/client/src/static/art/',el=id=>document.getElementById(id), clips=window.morebitClips||[]
+let family='猫咪',subject='cat',action='idle',clip,loadedSheet=null,revision=0
+function button(label,on,click){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed',String(on));b.onclick=click;return b}
+function draw(){
+  if(!loadedSheet||!clip)return
+  const i=Number(el('frame').value)-1,[w,h]=clip.size,ctx=el('single').getContext('2d')
+  ctx.clearRect(0,0,w,h);ctx.drawImage(loadedSheet,(i%clip.columns)*w,Math.floor(i/clip.columns)*h,w,h,0,0,w,h)
+  el('counter').textContent=`${i+1} / ${clip.ms.length} 帧 · ${clip.ms[i]} ms`
+}
+function view(){
+  const props=family==='记账动作',name=lists[family][subject],records=props?clips.filter(c=>c.id==='action-'+subject):clips.filter(c=>c.id.startsWith(subject+'-'))
+  clip=records.find(c=>c.id===subject+'-'+action)||records[0]
+  el('title').textContent=name;el('actions').replaceChildren()
+  if(!clip){el('info').textContent='这个动作缺少验收索引';return}
+  if(!props){action=clip.id.slice(subject.length+1);for(const c of records){const key=c.id.slice(subject.length+1);el('actions').append(button(labels[key]||key,key===action,()=>{action=key;view()}))}}
+  const isStill=el('still').checked,id=clip.id,src=root+(isStill?(props?id:subject)+'.png':id+'.gif')
+  el('playing').src=src+'?play='+(++revision);el('play-label').textContent=isStill?'静态形象':'原速 GIF'
+  el('atlas').href=clip.sheet;el('gif').href=root+id+'.gif';el('frame').max=clip.ms.length;el('frame').value=1
+  const [width,height]=clip.size,canvas=el('single');canvas.width=width;canvas.height=height
+  el('info').textContent=`${width} × ${height} 像素 · ${clip.ms.length} 帧 · 一轮 ${(clip.ms.reduce((a,b)=>a+b,0)/1000).toFixed(2)} 秒`
+  loadedSheet=null;const sheet=new Image(),token=revision
+  sheet.onload=()=>{if(token===revision){loadedSheet=sheet;draw()}};sheet.onerror=()=>{if(token===revision)el('info').textContent='精灵图读取失败'};sheet.src=clip.sheet
+}
+function render(){
+  const props=family==='记账动作';el('families').replaceChildren();el('subjects').replaceChildren()
+  for(const key of Object.keys(lists))el('families').append(button(key,key===family,()=>{family=key;subject=Object.keys(lists[key])[0];action='idle';render()}))
+  for(const [id,name] of Object.entries(lists[family])){
+    const b=button('',id===subject,()=>{subject=id;render()}),stage=document.createElement('div'),img=new Image(),label=document.createElement('strong')
+    b.className='tile';stage.className='stage';img.alt='';img.src=root+(props?'action-':'')+id+'.png';stage.append(img);label.textContent=name;b.append(stage,label);el('subjects').append(b)
+  }
+  view()
+}
+function step(n){el('frame').value=((Number(el('frame').value)-1+n+clip.ms.length)%clip.ms.length)+1;draw()}
+el('previous').onclick=()=>step(-1);el('next').onclick=()=>step(1);el('frame').oninput=draw;el('replay').onclick=view;el('still').onchange=view
+el('background').onchange=()=>document.querySelector('main').classList.toggle('room',el('background').checked)
+render()
+</script></body></html>

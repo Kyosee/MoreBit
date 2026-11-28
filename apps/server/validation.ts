@@ -9,17 +9,22 @@ const id=(value:unknown)=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(
 const range=(value:unknown,min:number,max:number):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=min&&value<=max
 const cash=(value:unknown,min=0)=>range(value,min,1e13)
 const decimal=(value:unknown,min=0,max=1e12)=>typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max
+const pets=['cat','calico','siamese','golden','silver','cowcat','ragdoll','maine','shiba','corgi','husky','collie','samoyed','budgie','cockatiel','rabbit','otter']
+const charges:Record<string,number>={daisy:1,bow:2,star:3,knit:4,beret:5}
 export function validateChange(change:any) {
   if(!object(change)||!text(change.key,100)||!id(change.opId)||!range(change.base,0,Number.MAX_SAFE_INTEGER))return false
   const key=String(change.key),[group,item,extra]=key.split('/'),value=change.value
-  if(extra!==undefined||!id(item)||!['entries','holdings','plans','wishes','prefs','days'].includes(group))return false
+  if(extra!==undefined||!id(item)||!['entries','holdings','plans','wishes','outfits','purchases','rewards','prefs','days'].includes(group))return false
   if(group==='prefs'){
-    if(item==='pet')return ['cat','calico','siamese','golden','silver','cowcat','ragdoll','maine','shiba','corgi','husky','collie','budgie','cockatiel','rabbit','otter'].includes(value)
+    if(item==='pet')return pets.includes(value)
     if(item==='gift')return ['','plant','cushion'].includes(value)
     if(item==='mode')return ['cash','spread'].includes(value)
     return item==='reduceMotion'&&typeof value==='boolean'
   }
   if(group==='days')return dates(item)&&(value===null||value===item)
+  if(group==='rewards')return dates(item)&&value===item
+  if(group==='purchases')return Object.hasOwn(charges,item)&&object(value)&&value.id===item&&Array.isArray(value.coins)&&value.coins.length===charges[item]&&new Set(value.coins).size===value.coins.length&&value.coins.every((key:unknown)=>typeof key==='string'&&/^(d\d{8}|w[1-9]\d{0,5})$/.test(key))
+  if(group==='outfits')return pets.includes(item)&&(value===null||(object(value)&&value.id===item&&['','beret','daisy','star'].includes(value.head)&&['','scarf','bow','knit'].includes(value.neck)))
   if(group==='plans'&&!dates(item+'-01'))return false
   if(value===null)return true
   if(!object(value)||value.id!==item)return false

@@ -2,6 +2,8 @@ page,body{margin:0;background:#f8faf7;color:#233a34;font-family:"PingFang SC","M
 view,text,image,button,input,picker,textarea{box-sizing:border-box}
 button{font:inherit;color:inherit;line-height:1.35;margin:0;padding:0;background:transparent;border:0;border-radius:0;cursor:pointer}
 button::after{border:0}button:focus-visible,a:focus-visible{outline:2px solid #237765;outline-offset:2px}
+.shell uni-button{margin:0;letter-spacing:0}.shell uni-button::after{border:0}.shell uni-button:not([class]),.shell .text-btn,.shell .icon-button,.shell .category-tile:not(.selected),.shell .navitem:not(.on),.shell .row,.shell .category-groups button:not(.current){background:transparent}
+.shell uni-button:focus-visible{outline:2px solid #237765;outline-offset:2px}
 .shell{min-height:100vh}.sidebar{background:#eef3ec;border-right:1px solid #d8e1d8;position:fixed;inset:0 auto 0 0;width:192px;padding:32px 14px;z-index:4}
 .brand{display:flex;align-items:center;gap:11px;padding:0 10px;font-weight:700;font-size:23px}.brand image{width:38px;height:38px;image-rendering:pixelated}.brand-sub{font-size:11px;display:block;color:#57766c;font-weight:600;line-height:1.4}
 .menus{margin-top:34px;display:flex;flex-direction:column;gap:4px}.navitem{display:flex;align-items:center;gap:12px;min-height:46px;width:100%;text-align:left;padding:6px 13px;border-radius:6px;color:#55685e}
