@@ -1,0 +1,13 @@
+node_modules/
+dist/
+unpackage/
+target/
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/icons/
+.playwright-mcp/
+.playwright-cli/
+.morebit-local/
+.env
+.env.*
+!.env.example
+__pycache__/

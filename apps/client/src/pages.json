@@ -1,0 +1,22 @@
+{
+  "pages": [
+    { "path": "pages/overview/index", "style": { "navigationBarTitleText": "本月总览" } },
+    { "path": "pages/ledger/index", "style": { "navigationBarTitleText": "账本" } },
+    { "path": "pages/assets/index", "style": { "navigationBarTitleText": "我的资产" } },
+    { "path": "pages/wishes/index", "style": { "navigationBarTitleText": "我的心愿" } },
+    { "path": "pages/room/index", "style": { "navigationBarTitleText": "伙伴的小屋" } },
+    { "path": "pages/entry/index", "style": { "navigationBarTitleText": "记一笔" } },
+    { "path": "pages/budget/index", "style": { "navigationBarTitleText": "本月预算" } },
+    { "path": "pages/holding/index", "style": { "navigationBarTitleText": "资产详情" } },
+    { "path": "pages/holding-edit/index", "style": { "navigationBarTitleText": "登记资产" } },
+    { "path": "pages/receipt/index", "style": { "navigationBarTitleText": "收益到账" } },
+    { "path": "pages/wish-edit/index", "style": { "navigationBarTitleText": "心愿计划" } },
+    { "path": "pages/settings/index", "style": { "navigationBarTitleText": "账本设置" } }
+  ],
+  "globalStyle": {
+    "navigationStyle": "custom",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f7f9f6",
+    "navigationBarBackgroundColor": "#f7f9f6"
+  }
+}

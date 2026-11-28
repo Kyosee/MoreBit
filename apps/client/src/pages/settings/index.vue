@@ -1,0 +1,16 @@
+<script setup lang="ts">
+import {computed,ref} from 'vue'
+import PageShell from '../../components/PageShell.vue'
+import SwitchField from '../../components/SwitchField.vue'
+import {busy,connect,device,disconnect,edit,ledger,resolveConflict,sync,syncMessage} from '../../domain/store'
+const address=ref(device.connection?.server||''),email=ref(device.connection?.account||''),password=ref(''),register=ref(false),waiting=ref(false),error=ref('')
+const online=computed(()=>!!device.connection?.token), pending=computed(()=>Object.keys(device.pending).length)
+function describe(value:any){if(value===null)return '已删除';if(typeof value!=='object')return String(value);return [value.name||value.note||value.category||value.id,typeof value.cents==='number'?`${(value.cents/100).toFixed(2)} 元`:'',value.date||value.start||''].filter(Boolean).join(' · ')}
+async function auth(){if(waiting.value)return;waiting.value=true;error.value='';try{await connect(address.value,email.value,password.value,register.value);password.value=''}catch(problem){error.value=(problem as Error).message}finally{waiting.value=false}}
+async function syncNow(){error.value='';try{await sync()}catch(problem){error.value=(problem as Error).message}}
+</script>
+<template><PageShell title="账本设置" active="settings" parent="overview"><view class="limited"><view class="section-title"><text>账号与同步</text></view>
+  <view v-if="online"><text class="strong">{{device.connection?.account}}</text><text class="meta">{{device.connection?.server}}</text><text class="meta">{{syncMessage || '已关联账号'}} · 待同步 {{pending}} 项</text><view class="toolbar"><button class="primary" :disabled="busy" @click="syncNow">{{busy?'同步中…':'立即同步'}}</button><button class="secondary" @click="disconnect">退出账号</button></view></view>
+  <view v-else class="form-grid"><text class="meta full">当前使用本机账本。关联后将合并本机的 {{pending}} 项更改。</text><view class="seg full"><button class="chip" :class="{on:!register}" @click="register=false">登录</button><button class="chip" :class="{on:register}" @click="register=true">创建账号</button></view><label class="field full"><text class="field-label">同步服务地址</text><input v-model="address" placeholder="https://"/></label><label class="field"><text class="field-label">邮箱</text><input v-model="email" placeholder="name@example.com"/></label><label class="field"><text class="field-label">密码</text><input v-model="password" password placeholder="至少 10 位"/></label><button class="primary full" :disabled="waiting" @click="auth">{{waiting?'正在连接…':register?'创建并关联账本':'登录并同步'}}</button></view><text v-if="error" class="error">{{error}}</text>
+  <view v-for="(remote,key) in device.conflicts" :key="key" class="notice"><text class="strong">同一条记录在两台设备上有修改</text><text class="meta">本机 · {{describe(device.pending[key]?.value)}}</text><text class="meta">云端 · {{describe(remote.value)}}</text><view class="toolbar"><button class="secondary" @click="resolveConflict(String(key),true)">保留本机</button><button class="secondary" @click="resolveConflict(String(key),false)">使用云端</button></view></view>
+  <view class="section block"><SwitchField :model-value="ledger.preferences.reduceMotion" label="使用静态伙伴画面" @update:modelValue="value=>edit(data=>{data.preferences.reduceMotion=value})"/></view></view></PageShell></template>
