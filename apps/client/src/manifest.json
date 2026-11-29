@@ -1,12 +1,13 @@
 {
   "name": "MoreBit",
   "appid": "",
-  "description": "与你的像素伙伴一起记账，管理预算、资产与心愿。",
+  "description": "记录收支，管理预算、资产、还款与心愿储蓄。",
   "versionName": "0.1.0",
   "versionCode": "100",
   "transformPx": false,
   "vueVersion": "3",
   "app-plus": {
+    "darkmode": true,
     "usingComponents": true,
     "compilerVersion": 3,
     "splashscreen": {
@@ -28,6 +29,8 @@
     }
   },
   "mp-weixin": {
+    "darkmode": true,
+    "themeLocation": "theme.json",
     "appid": "",
     "setting": {
       "urlCheck": true

@@ -47,9 +47,6 @@ jobs:
       - name: Install desktop dependencies
         working-directory: apps/desktop
         run: npm ci
-      - name: Generate desktop icons
-        working-directory: apps/desktop
-        run: npm run icons
       - name: Build installer
         working-directory: apps/desktop
         run: npm run build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} --ci -- --locked

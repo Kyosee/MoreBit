@@ -1,9 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { budget, careDays, day, emptyLedger, forecast, interest, money, parseMoney, saved, valuation } from '../src/domain/finance.ts'
-import { categoryGroups, groupsFor, matchingCategories, quickCategories, reaction } from '../src/domain/categories.ts'
-import { chooseVisit, families, travelTo } from '../src/domain/habitat.ts'
-import {buy,coinPurse,owns} from '../src/domain/shop.ts'
+import { budget, day, emptyLedger, forecast, interest, money, parseMoney, saved, valuation } from '../src/domain/finance.ts'
+import { categoryGroups, groupsFor, matchingCategories, quickCategories } from '../src/domain/categories.ts'
 
 const today='2026-11-15'
 const deposit={id:'depot',type:'term',name:'一年期',institution:'自定义银行',principal:7300000,rate:2.5,start:'2026-11-01',end:'2027-11-01',basis:0,certificate:'存单',renew:2,reminder:7,include:true,method:'reference',face:0,units:0,price:0,previous:null,priceDate:today,receipts:[]}
@@ -48,22 +46,11 @@ test('按月储蓄进度、近期记录和零支出不会混入资产本金',()=
   wish.allocations.push({id:'allocate',cents:3000,date:today})
   assert.equal(saved(wish),33000);assert.equal(budget(ledger,today).reserved,3000)
   ledger.zeroDays=['2026-11-14',today]
-  assert.equal(careDays(ledger),2)
   assert.equal(budget(ledger,'2026-12-01').cash,-400000)
   assert.throws(()=>parseMoney('1.230'));assert.ok(Number.isNaN(day('2026-02-29')))
   assert.equal(money(parseMoney('10000.01')),'¥10,000.01')
 })
-test('分类和备注触发记账动作，17 只伙伴走到房间已有物品',()=>{
-  assert.ok(Object.values(categoryGroups).flat().length>=50)
-  for(const [label,action] of [['吃火锅','hotpot'],['奶茶','coffee'],['早餐','meal'],['买菜生鲜','grocery'],['篮球','exercise'],['日用品','shopping'],['会员订阅','music'],['药品','medicine'],['工资','savings'],['图书','book'],['地铁公交','ticket']]) assert.equal(reaction('',label),action)
-  assert.equal(reaction('在书店买书','购物'),'book')
-  assert.equal(new Set(Object.values(families).flat()).size,17)
-  assert.equal(chooseVisit('budgie','','rug',()=>.4).spot,'window')
-  for(const pet of Object.values(families).flat()){
-    assert.equal(chooseVisit(pet,'plant','rug',()=>.99).spot,'gift')
-    assert.notEqual(chooseVisit(pet,'','rug',()=>.99).spot,'gift')
-  }
-})
+
 test('每种流水都有独立的常用项，搜索支持日常叫法和原有自定义名字',()=>{
   const expense=Object.values(categoryGroups).flat()
   assert.equal(new Set(expense).size,expense.length)
@@ -76,33 +63,4 @@ test('每种流水都有独立的常用项，搜索支持日常叫法和原有�
   assert.deepEqual(matchingCategories(groupsFor('expense'),'etc'),['高速过路费'])
   assert.deepEqual(matchingCategories({...groupsFor('expense'),自定义:['洗胶片']},'胶片'),['洗胶片'])
   assert.deepEqual(matchingCategories(groupsFor('income'),'宠物'),[])
-  assert.equal(reaction('','二手出售','income'),'savings')
-  assert.equal(reaction('','节日红包','expense'),'happy')
-})
-test('小屋按物种和距离选择飞行、蹦跳、小跑或步行，落地后才进行互动',()=>{
-  const rug={x:45,bottom:18}, across={x:84,bottom:25},near={x:57,bottom:18}
-  assert.equal(travelTo('budgie',rug,across).mode,'fly')
-  assert.equal(travelTo('rabbit',rug,near).mode,'jump')
-  assert.equal(travelTo('cat',rug,near,()=>0).mode,'jump')
-  assert.equal(travelTo('cat',rug,near,()=>.9).mode,'walk')
-  assert.equal(travelTo('shiba',rug,across).mode,'run')
-  assert.equal(travelTo('otter',rug,across).mode,'walk')
-  const trip=travelTo('rabbit',rug,across)
-  assert.ok(trip.cycles>=2&&trip.duration/trip.cycles>=400)
-})
-test('金币按天发，零支出与现金消费等额，周奖励和同一件服饰只计算一次',()=>{
-  const data=emptyLedger()
-  data.entries=[entry('cheap',1),entry('large',900000)]
-  data.zeroDays=[today]
-  assert.equal(coinPurse(data).balance,10)
-  data.rewardDays=Array.from({length:7},(_,i)=>`2026-11-${String(9+i).padStart(2,'0')}`)
-  assert.equal(coinPurse(data).balance,80)
-  const previous=budget(data,today).cash
-  buy(data,'beret');buy(data,'beret')
-  assert.equal(data.purchases.length,1);assert.equal(coinPurse(data).balance,30)
-  assert.equal(owns(data,'scarf'),true);assert.equal(owns(data,'beret'),true)
-  assert.throws(()=>buy(data,'knit'))
-  assert.equal(budget(data,today).cash,previous)
-  data.entries=[];data.zeroDays=[]
-  assert.equal(coinPurse(data).balance,30)
 })

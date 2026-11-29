@@ -1,27 +1,34 @@
-import type { Purchase } from './shop'
 export const kinds = { term: '定期存款', demand: '活期存款', bond: '债券', wealth: '银行理财', fund: '基金', stock: '股票' } as const
 export const banks = ['工商银行', '农业银行', '中国银行', '建设银行', '交通银行', '邮储银行', '招商银行', '中信银行', '兴业银行', '平安银行']
 export const certificates = ['存单', '存折', '银行卡 / 电子账户']
 export const renewals = ['到期转出', '仅本金转存', '本息转存']
 export const bases = ['实际天数 / 365', '实际天数 / 360', '对年对月']
-export const animals = { cat:'栗子',calico:'花卷',siamese:'可可',golden:'金栗',silver:'银团',cowcat:'花生',ragdoll:'云朵',maine:'松果',shiba:'团团',corgi:'麦麦',husky:'雪线',collie:'墨点',samoyed:'棉花',budgie:'青豆',cockatiel:'小葵',rabbit:'糯米',otter:'阿石' } as const
-export const species = { cat:'橘猫',calico:'三花猫',siamese:'暹罗猫',golden:'金渐层英短',silver:'银渐层英短',cowcat:'奶牛猫',ragdoll:'布偶猫',maine:'缅因猫',shiba:'柴犬',corgi:'柯基',husky:'哈士奇',collie:'边牧',samoyed:'萨摩耶',budgie:'虎皮鹦鹉',cockatiel:'玄凤鹦鹉',rabbit:'垂耳兔',otter:'水獭' } as const
-export const headwear = {beret:'莓红贝雷帽',daisy:'雏菊发夹',star:'星星发饰'} as const
-export const neckwear = {scarf:'湖绿方巾',bow:'砖红领结',knit:'蜂蜜围脖'} as const
-export type Outfit={id:Pet;head:''|keyof typeof headwear;neck:''|keyof typeof neckwear}
-export type Pet = keyof typeof animals
 export type Kind = keyof typeof kinds
 export type Flow = 'expense' | 'income' | 'salary' | 'refund' | 'fixed'
 export type Entry = { id: string; date: string; cents: number; flow: Flow; category: string; note: string }
-export type Receipt = { id: string; amount: number; date: string; period: string; settled: boolean }
-export type Holding = { id: string; type: Kind; name: string; institution: string; principal: number; start: string; end: string; rate: number; basis: number; certificate: string; renew: number; reminder: number | null; include: boolean; method: 'reference' | 'nav'; face: number; units: number; price: number; previous: number | null; priceDate: string; receipts: Receipt[] }
+export type Receipt = { id: string; amount: number; date: string; period: string; periodEnd?: string; settled: boolean }
+export type PaymentPlan = { every: 0 | 1 | 3 | 6 | 12; first: string }
+export type Holding = { id: string; type: Kind; name: string; institution: string; principal: number; start: string; end: string; rate: number; basis: number; certificate: string; renew: number; reminder: number | null; include: boolean; method: 'reference' | 'nav'; face: number; units: number; price: number; previous: number | null; priceDate: string; receipts: Receipt[]; payment?: PaymentPlan }
 export type Wish = { id: string; name: string; target: number; initial: number; share: number; image: string; allocations: { id: string; cents: number; date: string }[] }
 export type Plan = { id: string; opening: number; fixed: number; reserve: number; salary: number; payday: number; saving: number }
-export type Preferences = { mode: 'cash' | 'spread'; pet: Pet; gift: '' | 'plant' | 'cushion'; reduceMotion: boolean }
-export type Ledger = { entries: Entry[]; holdings: Holding[]; wishes: Wish[]; plans: Plan[]; outfits:Outfit[]; purchases:Purchase[]; rewardDays:string[]; zeroDays: string[]; preferences: Preferences }
+export type Preferences = { mode: 'cash' | 'spread' }
+export type RecurringItem = { id: string; name: string; flow: Flow; cents: number; category: string; dayOfMonth: number; note: string; enabled: boolean; lastBookedMonth?: string }
+export const debtKinds = { credit: '信用卡账单', credit_line: '花呗 / 白条', installment: '消费分期', loan: '房贷 / 车贷', personal: '亲友借款' } as const
+export type DebtKind = keyof typeof debtKinds
+export type RepaymentRecord = { id: string; date: string; amount: number; period?: number; entryId?: string; note: string }
+export type DebtItem = { id: string; name: string; institution: string; kind: DebtKind; totalCents: number; remainingCents: number; monthlyCents: number; totalPeriods: number; paidPeriods: number; dueDay: number; apr: number; note: string; active: boolean; records: RepaymentRecord[] }
+export type Ledger = { entries: Entry[]; holdings: Holding[]; wishes: Wish[]; plans: Plan[]; zeroDays: string[]; preferences: Preferences; recurring?: RecurringItem[]; debts?: DebtItem[] }
 
 export function emptyLedger(): Ledger {
-  return { entries: [], holdings: [], wishes: [], plans: [], outfits:[], purchases:[], rewardDays:[], zeroDays: [], preferences: { mode: 'cash', pet: 'cat', gift: '', reduceMotion: false } }
+  return { entries: [], holdings: [], wishes: [], plans: [], zeroDays: [], preferences: { mode: 'cash' } }
+}
+/** Keep financial data when loading a ledger created by an older version. */
+export function normalizeLedger(data: Ledger): Ledger {
+  return {
+    entries: data.entries, holdings: data.holdings, wishes: data.wishes, plans: data.plans,
+    zeroDays: data.zeroDays, preferences: { mode: data.preferences?.mode ?? 'cash' },
+    recurring: data.recurring ?? [], debts: data.debts ?? [],
+  }
 }
 export function localDay(date = new Date()): string {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
@@ -69,16 +76,56 @@ export function interest(holding: Holding, from: string, to: string) {
   const base = holding.type === 'bond' ? holding.face : holding.principal
   return Math.round(base * holding.rate / 100 * (factor(holding, right) - factor(holding, left)))
 }
+/** Half-open accrual periods. Cumulative rounding keeps every cent when months are split. */
+export function receiptShare(receipt: Receipt, from: string, to: string): number {
+  if (!receipt.periodEnd) return receipt.period >= from && receipt.period < to ? receipt.amount : 0
+  const length = day(receipt.periodEnd) - day(receipt.period)
+  if (!(length > 0)) return 0
+  const cumulative = (until: string) => {
+    const elapsed = Math.max(0, Math.min(length, day(until) - day(receipt.period)))
+    const whole = Math.floor(receipt.amount / length), remainder = receipt.amount % length
+    return whole * elapsed + Math.floor((remainder * elapsed + length / 2) / length)
+  }
+  return Math.max(0, cumulative(to) - cumulative(from))
+}
+export function receiptPeriod(receipt: Receipt) {
+  return receipt.periodEnd ? `${receipt.period} 至 ${moveDays(receipt.periodEnd, -1)}` : receipt.period.slice(0, 7)
+}
+export function periodSettled(receipts: Receipt[], from: string, to: string) {
+  const ranges = receipts.filter(receipt => receipt.settled && receipt.periodEnd && receipt.period < to && receipt.periodEnd > from)
+    .sort((a, b) => a.period.localeCompare(b.period))
+  let covered = from
+  for (const receipt of ranges) {
+    if (receipt.period > covered) break
+    if (receipt.periodEnd! > covered) covered = receipt.periodEnd!
+    if (covered >= to) return true
+  }
+  return false
+}
+function attributedYield(holding: Holding, receipts: Receipt[], first: string, next: string) {
+  const paid = receipts.reduce((sum, receipt) => sum + receiptShare(receipt, first, next), 0)
+  if (receipts.some(receipt => !receipt.periodEnd && receipt.settled && receipt.period >= first && receipt.period < next)) return { paid, projection: paid }
+  const ranged = receipts.filter(receipt => receipt.periodEnd && receipt.period < next && receipt.periodEnd > first)
+  const boundaries = [...new Set([first, next, ...ranged.filter(receipt => receipt.settled).flatMap(receipt => [
+    receipt.period > first ? receipt.period : first, receipt.periodEnd! < next ? receipt.periodEnd! : next
+  ])])].sort()
+  let projection = 0
+  for (let index = 1; index < boundaries.length; index++) {
+    const from = boundaries[index - 1], to = boundaries[index]
+    const received = ranged.reduce((sum, receipt) => sum + receiptShare(receipt, from, to), 0)
+    const expected = interest(holding, first, to) - interest(holding, first, from)
+    projection += periodSettled(ranged, from, to) ? received : Math.max(expected, received)
+  }
+  return { paid, projection: Math.max(projection, paid) }
+}
 export function valuation(holding: Holding, today: string) {
   const month = today.slice(0, 7), first = month + '-01'
   const floating = isNav(holding), reference = holding.type === 'wealth' && !floating
   const value = floating ? Math.round(holding.units * holding.price * 100) : holding.principal
   const receipts = holding.receipts.filter(receipt => receipt.date <= today)
-  const attributed = receipts.filter(receipt => receipt.period.startsWith(month))
-  const paid = attributed.reduce((sum, receipt) => sum + receipt.amount, 0)
+  const { paid, projection } = attributedYield(holding, receipts, first, moveMonths(first, 1))
   const cash = receipts.reduce((sum, receipt) => sum + (receipt.date.startsWith(month) ? receipt.amount : 0), 0)
   const estimate = interest(holding, first, moveMonths(first, 1))
-  const projection = attributed.some(receipt => receipt.settled) ? paid : Math.max(estimate, paid)
   const included = !floating && holding.include
   const daysLeft = holding.end ? day(holding.end) - day(today) : null
   return { value, floating, reference, pnl: floating ? value - holding.principal : 0, change: floating && holding.previous !== null ? Math.round(holding.units * (holding.price - holding.previous) * 100) : null,
@@ -110,10 +157,7 @@ export function budget(data: Ledger, today: string) {
   const cash = plan.opening + earned + receipts - fixed - plan.reserve - reserved - spent
   const spread = cash + positions.reduce((sum, position) => sum + position.adjustment, 0)
   return { cash, spread, earned, receipts, spent, fixed, fixedPaid, reserved, plan, pending: positions.reduce((sum, position) => sum + position.pending, 0), daily: positions.reduce((sum, position) => sum + (position.reference ? 0 : position.daily), 0),
-    configured: data.plans.length > 0 || entries.length > 0 || positions.some(position => position.cash > 0 || position.adjustment !== 0) }
-}
-export function careDays(data: Ledger) {
-  return new Set([...data.zeroDays, ...data.entries.map(entry => entry.date)]).size
+    configured: data.plans.some(item => item.id === plan.id) || earned > 0 || positions.some(position => position.cash > 0 || position.adjustment !== 0) }
 }
 export function saved(wish: Wish) {
   return wish.initial + wish.allocations.reduce((sum, item) => sum + item.cents, 0)

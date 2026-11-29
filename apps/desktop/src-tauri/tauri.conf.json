@@ -10,6 +10,7 @@
     "frontendDist": "../../client/dist/build/h5"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "title": "MoreBit",

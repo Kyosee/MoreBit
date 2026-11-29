@@ -1,10 +1,10 @@
 import { defineConfig } from 'vite'
 import uni from '@dcloudio/vite-plugin-uni'
-import { wechatArtPlugin } from './scripts/wechat-art.mjs'
+import { readyPagesPlugin } from './scripts/ready-pages'
 
 export default defineConfig({
   base: './',
-  plugins: [uni(),wechatArtPlugin()],
+  plugins: [uni(),readyPagesPlugin()],
   server: {
     host: '127.0.0.1',
     port: 5173,

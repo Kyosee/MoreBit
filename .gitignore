@@ -12,17 +12,11 @@ apps/desktop/src-tauri/icons/
 !.env.example
 __pycache__/
 
-# Reproducible extraction intermediates; authored originals and final atlases are tracked.
-art/native-frames/
-art/sprites/*-native-sheet.png
-art/*-contact.png
-art/*-reference*.png
-art/staging-original-art.md
-art/variants/*-contact.png
-art/variants/*/*-contact.png
-art/variants/*/*-authored-source-sheet.png
-art/variants/*/*-daily-author-sheet.png
-art/variants/*/*-daily-author.png
-art/variants/*/*-authored.png
-art/variants/*/*-high-sheet.png
-art/variants/*/*-high.png
+.codegraph/
+output/
+*.log
+*.tsbuildinfo
+
+# Local verification scripts and reports
+/apps/client/scripts/check-*.js
+/artifacts/
