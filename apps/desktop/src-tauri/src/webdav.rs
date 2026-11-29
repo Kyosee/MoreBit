@@ -14,6 +14,7 @@ fn directory(server: &str) -> Result<Url, String> {
     { return Err("请填写 WebDAV 的 HTTPS 文件夹地址".into()); }
     Ok(url)
 }
+#[cfg(desktop)]
 fn credential(server: &str, account: &str) -> Result<keyring::Entry, String> {
     directory(server)?;
     if account.trim().is_empty() || account.contains([':', '\r', '\n']) { return Err("WebDAV 用户名无效".into()); }
@@ -22,6 +23,7 @@ fn credential(server: &str, account: &str) -> Result<keyring::Entry, String> {
 }
 
 #[tauri::command]
+#[cfg(desktop)]
 pub fn webdav_password(server: String, account: String, password: Option<String>) -> Result<(), String> {
     let entry = credential(&server, &account)?;
     if let Some(password) = password {
@@ -36,6 +38,13 @@ pub fn webdav_password(server: String, account: String, password: Option<String>
     }
 }
 
+#[tauri::command]
+#[cfg(mobile)]
+pub fn webdav_password(server: String, account: String, password: Option<String>) -> Result<(), String> {
+    let _ = (server, account, password);
+    Err(String::from("移动端请在设置中选择是否记住授权密码"))
+}
+
 #[derive(Serialize)]
 pub struct DavResponse { status: u16, body: String, etag: Option<String> }
 
@@ -45,10 +54,19 @@ pub async fn webdav_request(server: String, account: String, password: Option<St
     if account.trim().is_empty() || account.contains([':', '\r', '\n']) { return Err("WebDAV 用户名无效".into()); }
     let password = match password {
         Some(value) if !value.is_empty() => value,
+        #[cfg(desktop)]
         _ => credential(&server, &account)?.get_password().map_err(|_| "请输入授权密码以继续同步")?,
+        #[cfg(mobile)]
+        _ => return Err("请输入授权密码以继续同步".into()),
     };
     let verb = match method.as_str() { "GET" => Method::GET, "PUT" => Method::PUT, _ => return Err("不支持的 WebDAV 操作".into()) };
-    let client = Client::builder().redirect(Policy::none()).timeout(Duration::from_secs(20))
+    let builder = Client::builder().redirect(Policy::none()).timeout(Duration::from_secs(20));
+    // Android's platform verifier needs JVM setup; use Mozilla roots with full TLS verification.
+    #[cfg(target_os = "android")]
+    let builder = builder.tls_certs_only(webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter()
+        .map(|cert| reqwest::Certificate::from_der(cert.as_ref()))
+        .collect::<Result<Vec<_>, _>>().map_err(|_| "HTTPS 证书库无法加载")?);
+    let client = builder
         .build().map_err(|_| "WebDAV 网络组件无法启动")?;
     let mut request = client.request(verb.clone(), url).basic_auth(account, Some(password)).header("Accept", "application/json").header("Cache-Control", "no-cache");
     if verb == Method::PUT {

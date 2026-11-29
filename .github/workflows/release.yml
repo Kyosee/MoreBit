@@ -1,0 +1,208 @@
+name: Release packages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Tests and web
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/client/package-lock.json
+      - run: npm ci
+        working-directory: apps/client
+      - run: node --test apps/client/tests/*.test.mjs
+      - run: npm --prefix apps/client run typecheck
+      - run: npm --prefix apps/client run build:h5
+      - name: Package web client
+        run: |
+          mkdir -p release
+          cd apps/client/dist/build/h5
+          zip -qr ../../../../../release/MoreBit_1.0.0_web.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoreBit-web
+          path: release/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  desktop:
+    name: ${{ matrix.name }}
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            bundle: nsis
+            target: x86_64-pc-windows-msvc
+            rust-targets: x86_64-pc-windows-msvc
+          - name: macOS Universal
+            os: macos-latest
+            bundle: dmg
+            target: universal-apple-darwin
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+          - name: Linux x64
+            os: ubuntu-24.04
+            bundle: deb,appimage
+            target: x86_64-unknown-linux-gnu
+            rust-targets: x86_64-unknown-linux-gnu
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            apps/client/package-lock.json
+            apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+        working-directory: apps/client
+      - run: npm ci
+        working-directory: apps/desktop
+      - name: Build installer
+        working-directory: apps/desktop
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: npm run build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} --ci -- --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoreBit-${{ matrix.target }}
+          path: |
+            apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
+            apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
+
+  android:
+    name: Android APK
+    needs: web
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            apps/client/package-lock.json
+            apps/desktop/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android toolchain
+        run: |
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - run: npm ci
+        working-directory: apps/client
+      - run: npm ci
+        working-directory: apps/desktop
+      - name: Initialize mobile project and icons
+        working-directory: apps/desktop
+        run: |
+          npm run tauri -- android init --ci --skip-targets-install
+          npm run icons
+      - name: Build APK
+        working-directory: apps/desktop
+        run: npm run tauri -- android build --target aarch64 armv7 x86_64 --apk --ci
+      - name: Sign and verify APK
+        env:
+          MOREBIT_ANDROID_KEYSTORE: ${{ secrets.MOREBIT_ANDROID_KEYSTORE }}
+          MOREBIT_ANDROID_STORE_PASSWORD: ${{ secrets.MOREBIT_ANDROID_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$MOREBIT_ANDROID_KEYSTORE"
+          test -n "$MOREBIT_ANDROID_STORE_PASSWORD"
+          keystore="$RUNNER_TEMP/morebit-release.p12"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$MOREBIT_ANDROID_KEYSTORE" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          mapfile -t apks < <(find apps/desktop/src-tauri/gen/android/app/build/outputs/apk -name '*release-unsigned.apk')
+          test "${#apks[@]}" -eq 1
+          mkdir -p release
+          apk="release/MoreBit_1.0.0_android.apk"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/zipalign" -P 16 -f 4 "${apks[0]}" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-key-alias morebit --ks-pass env:MOREBIT_ANDROID_STORE_PASSWORD --key-pass env:MOREBIT_ANDROID_STORE_PASSWORD --out "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt" dump badging "$apk" | sed -n '1,8p'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoreBit-android
+          path: release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    name: iOS sideload IPA
+    needs: web
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            apps/client/package-lock.json
+            apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - run: npm ci
+        working-directory: apps/client
+      - run: npm ci
+        working-directory: apps/desktop
+      - name: Initialize mobile project and icons
+        working-directory: apps/desktop
+        run: |
+          npm run tauri -- ios init --ci --skip-targets-install
+          npm run icons
+      - name: Build unsigned IPA for personal signing
+        working-directory: apps/desktop
+        run: npm run tauri -- ios build --target aarch64 --no-sign --ci
+      - name: Verify IPA layout and version
+        run: |
+          set -euo pipefail
+          ipa=$(find apps/desktop/src-tauri/gen/apple -name '*.ipa' -print -quit)
+          test -n "$ipa"
+          mkdir -p release "$RUNNER_TEMP/ipa-check"
+          cp "$ipa" release/MoreBit_1.0.0_ios_unsigned.ipa
+          unzip -q "$ipa" -d "$RUNNER_TEMP/ipa-check"
+          app=$(find "$RUNNER_TEMP/ipa-check/Payload" -maxdepth 1 -name '*.app' -type d -print -quit)
+          test -n "$app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = "1.0.0"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = "app.morebit.mobile"
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
+          lipo -verify_arch arm64 "$app/$executable"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoreBit-ios
+          path: release/*.ipa
+          if-no-files-found: error
+          retention-days: 14

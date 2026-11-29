@@ -6,12 +6,18 @@ fn set_window_theme(window: tauri::WebviewWindow, theme: String) -> Result<(), S
         "light" => Some(tauri::Theme::Light), "dark" => Some(tauri::Theme::Dark), "system" => None,
         _ => return Err("不支持的主题".into()),
     };
-    window.set_theme(theme).map_err(|_| "窗口主题暂时无法切换".into())
+    #[cfg(desktop)]
+    { window.set_theme(theme).map_err(|_| "窗口主题暂时无法切换".into()) }
+    #[cfg(mobile)]
+    { let _ = (window, theme); Ok(()) }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri::plugin::Builder::<tauri::Wry>::new("morebit-platform")
+            .js_init_script(format!("window.__MOREBIT_MOBILE__ = {};", cfg!(mobile)))
+            .build())
         .invoke_handler(tauri::generate_handler![webdav::webdav_request, webdav::webdav_password, set_window_theme])
         .run(tauri::generate_context!())
         .expect("Unable to start MoreBit");

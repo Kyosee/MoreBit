@@ -1,0 +1,5 @@
+{
+  "identifier": "app.morebit.mobile",
+  "app": { "windows": [{ "title": "MoreBit" }] },
+  "bundle": { "iOS": { "minimumSystemVersion": "15.0" } }
+}

@@ -1,17 +1,17 @@
 import { basicAuthorization, canonicalDavDirectory, DavError, davFile, maxDavBytes, utf8Bytes, type DavConnection, type DavRequest, type DavResponse } from './webdav.ts'
 
-type DesktopBridge = { core: { invoke<T>(command: string, args: Record<string, unknown>): Promise<T> } }
-function bridge(): DesktopBridge | undefined {
+type NativeBridge = { core: { invoke<T>(command: string, args: Record<string, unknown>): Promise<T> } }
+function bridge(): NativeBridge | undefined {
   // #ifdef H5
-  return (window as Window & { __TAURI__?: DesktopBridge }).__TAURI__
+  return (window as Window & { __TAURI__?: NativeBridge }).__TAURI__
   // #endif
 }
-export const isDesktop = () => !!bridge()
+export const isDesktop = () => !!bridge() && !(window as Window & { __MOREBIT_MOBILE__?: boolean }).__MOREBIT_MOBILE__
 const secretKey = 'morebit.webdav.secret.v1'
 let sessionSecret: { server: string; account: string; password: string } | undefined
 const same = (a: { server: string; account: string }, b: { server: string; account: string }) => a.server === b.server && a.account === b.account
 export async function rememberDav(connection: DavConnection, password: string) {
-  if (bridge()) {
+  if (isDesktop()) {
     await bridge()!.core.invoke('webdav_password', { server: connection.server, account: connection.account, password: connection.remember ? password : null })
   } else {
     try {
@@ -23,7 +23,7 @@ export async function rememberDav(connection: DavConnection, password: string) {
 }
 export async function forgetDav(connection: DavConnection) {
   sessionSecret = undefined
-  if (bridge()) await bridge()!.core.invoke('webdav_password', { server: connection.server, account: connection.account, password: null })
+  if (isDesktop()) await bridge()!.core.invoke('webdav_password', { server: connection.server, account: connection.account, password: null })
   else uni.removeStorageSync(secretKey)
 }
 export function hasDavPassword(connection: DavConnection) {
@@ -32,13 +32,14 @@ export function hasDavPassword(connection: DavConnection) {
 export async function requestDav(connection: DavConnection, request: DavRequest, explicitPassword?: string): Promise<DavResponse> {
   const server = canonicalDavDirectory(connection.server)
   let password = explicitPassword ?? (sessionSecret && same(sessionSecret, connection) ? sessionSecret.password : undefined)
+  if (!password && connection.remember && !isDesktop()) {
+    const saved = uni.getStorageSync(secretKey)
+    if (saved && same(saved, connection)) password = saved.password
+  }
+  if (!password && !isDesktop()) throw new DavError('请输入授权密码以继续同步')
   if (bridge()) {
     try { return await bridge()!.core.invoke<DavResponse>('webdav_request', { server, account: connection.account, password: password ?? null, ...request, body: request.body ?? null, etag: request.etag ?? null, create: !!request.create }) }
     catch (error) { throw new DavError(typeof error === 'string' ? error : 'WebDAV 连接失败，更改已保存在本机', typeof error === 'string' && error.includes('连接失败')) }
-  }
-  if (!password && connection.remember) {
-    const saved = uni.getStorageSync(secretKey)
-    if (saved && same(saved, connection)) password = saved.password
   }
   if (!password) throw new DavError('请输入授权密码以继续同步')
   const header: Record<string, string> = { Authorization: basicAuthorization(connection.account, password), 'Cache-Control': 'no-cache', Accept: 'application/json' }

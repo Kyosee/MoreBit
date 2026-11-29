@@ -4,6 +4,21 @@
 
 项目围绕记账、预算、资产收益、还款和心愿储蓄展开，数据默认保存在本机，可选 WebDAV 同步。
 
+## 下载 1.0.0
+
+从 [GitHub Releases](https://github.com/Kyosee/MoreBit/releases/tag/v1.0.0) 下载对应安装包。
+
+| 平台 | 文件与安装方式 |
+| --- | --- |
+| Android 7.0+ | `MoreBit_1.0.0_android.apk`，支持 ARM64、ARMv7 和 x86_64。下载后允许当前浏览器或文件管理器安装应用，再打开 APK；以后使用同一签名的新版覆盖安装 |
+| iOS / iPadOS 15+ | `MoreBit_1.0.0_ios_unsigned.ipa`，需要在电脑上用 [AltStore Classic](https://altstore.io/) 或 [Sideloadly](https://sideloadly.io/) 配合自己的 Apple ID 签名侧载。IPA 不能直接点击安装，不需要 DCloud 账号；签名和续期由所选工具完成 |
+| Windows x64 | 下载 `.exe` 安装程序。首次安装可能提示未知发布者；确认来源为本仓库后继续 |
+| macOS Intel / Apple Silicon | 下载通用 `.dmg`，将 MoreBit 拖入 Applications。当前为 ad-hoc 签名，未获 Apple 公证；若系统拦截，可在「系统设置 → 隐私与安全性」允许打开 |
+| Linux x64 | Ubuntu 24.04 或兼容发行版使用 `.deb`；也可给 `.AppImage` 添加执行权限后运行 |
+| 网页版 | `MoreBit_1.0.0_web.zip` 解压后部署到静态网站服务器，通过浏览器访问；不支持直接用 `file://` 打开 |
+
+iOS 安装时只需你在自己的电脑和侧载工具中登录 Apple ID、连接设备并按提示信任。免费 Apple ID 通常需要每 7 天续签，请以工具提示为准；不要把密码或验证码发给项目维护者。更新或重装前建议导出备份或完成 WebDAV 同步。
+
 ## 运行开发版
 
 使用 Node.js 22.18 或更新版本。正式客户端首次打开为空账本，以设备当天的日期记账。
@@ -34,8 +49,8 @@ npm run dev:h5
 | 平台 | 开发或构建入口 |
 | --- | --- |
 | 微信小程序 | 在 `apps/client` 运行 `npm run dev:mp-weixin`，用微信开发者工具导入 `dist/dev/mp-weixin`。真机或发布前在 `src/manifest.json` 填写自己的 `mp-weixin.appid`，并配置同步服务的 HTTPS 合法域名 |
-| iOS、Android | 运行 `npm run dev:app` 生成调试资源，与 DCloud 真机调试工具配合使用。正式原生包还需 DCloud AppID、平台签名和相应渠道配置 |
-| Windows、macOS | `apps/desktop` 使用 Tauri 2，开发时运行 `npm ci` 与 `npm run dev`。手动运行 GitHub 的 `Desktop packages` 工作流可在托管 Runner 构建 Windows x64 安装程序和 macOS 通用 DMG |
+| iOS、Android | 正式安装包复用 `apps/desktop` 的 Tauri 2 外壳和 H5 页面，无需 DCloud AppID。移动工程在 GitHub Runner 上通过 `tauri android init` / `tauri ios init` 生成；iOS 输出供用户自行签名的 IPA |
+| Windows、macOS、Linux | `apps/desktop` 使用 Tauri 2，开发时运行 `npm ci` 与 `npm run dev`。手动运行 GitHub 的 `Release packages` 工作流构建全部平台 |
 
 应用内 Logo、网页标签和桌面图标统一使用 `apps/client/src/static/art/icon.png`。桌面的 `npm run dev` 和 `npm run build` 会先从该源图生成各尺寸图标，Rust 构建跟踪图标目录以刷新程序内嵌资源；复用已启动的前端服务时也应保留 npm 启动入口，以执行图标生成步骤。
 
@@ -43,7 +58,7 @@ npm run dev:h5
 
 当前客户端直接使用 WebDAV，无需注册 MoreBit 账号。先在网盘创建专用文件夹，再在设置填写 HTTPS 文件夹地址、用户名与授权密码。应用使用 `morebit-ledger-v1.json`，账本中不保存密码与服务地址；更换网盘或账号前先断开连接，本机数据会保留。原账号服务连接不会自动迁移为 WebDAV。
 
-服务需支持 GET、条件 PUT（If-Match / If-None-Match）及强 ETag。网页版还需允许其来源、请求头、GET/PUT/OPTIONS，并暴露 ETag 响应头；微信小程序需配置 HTTPS 合法域名。桌面使用 Rust 原生请求通道及系统凭据库。其他端默认不记住密码，可选择保存在本机应用数据中；未记住时重启需重新填写。远端文件是 JSON，隐私依赖所选 WebDAV 服务和访问权限。
+服务需支持 GET、条件 PUT（If-Match / If-None-Match）及强 ETag。网页版还需允许其来源、请求头、GET/PUT/OPTIONS，并暴露 ETag 响应头；微信小程序需配置 HTTPS 合法域名。桌面和手机安装包使用 Rust 原生请求通道，不受浏览器跨域限制。桌面密码使用系统凭据库；手机及网页默认不记住密码，可明确选择保存在本机应用数据中，未记住时重启需重新填写。Android 使用随应用提供的公共根证书验证 HTTPS，暂不支持自签名网盘证书。远端文件是 JSON，隐私依赖所选 WebDAV 服务和访问权限。
 
 
 ### 验证
@@ -57,3 +72,9 @@ npm --prefix apps/client run typecheck
 测试覆盖记账、预算、资产收益、合同付息、还款、备份兼容与 WebDAV 同步。旧版本账本中的财务记录会保留，已移除功能的数据不再进入新备份和同步记录。
 
 正式构建、签名、打包及发布使用 GitHub 托管 Runner。本地测试不等同于 Android、iOS、微信真机、真实 WebDAV 服务或正式安装包验收。
+
+### 发布维护
+
+`Release packages` 工作流先运行测试和类型检查，再生成各端安装包及网页压缩包。Android 签名材料仅通过 GitHub Actions Secrets `MOREBIT_ANDROID_KEYSTORE`（Base64 PKCS#12）和 `MOREBIT_ANDROID_STORE_PASSWORD` 提供，密钥别名为 `morebit`；后续版本必须沿用同一密钥，才能覆盖升级。密钥、密码和本地配置不得提交或上传为构建附件。
+
+发布时将 `v1.0.0` 标签指向通过工作流的同一提交，使用该运行的安装包创建 Release。微信小程序保留开发入口，需要自己的 AppID 和服务域名配置，此版本不提供已上线的小程序。
