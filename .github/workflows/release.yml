@@ -2,6 +2,19 @@ name: Release packages
 
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        type: choice
+        default: all
+        options:
+          - all
+          - windows
+          - macos
+          - linux
+          - android
+          - ios
+          - web
 
 permissions:
   contents: read
@@ -10,6 +23,8 @@ jobs:
   web:
     name: Tests and web
     runs-on: ubuntu-24.04
+    outputs:
+      desktop-matrix: ${{ steps.platforms.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,6 +32,21 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: apps/client/package-lock.json
+      - name: Select desktop platforms
+        id: platforms
+        env:
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          const platforms = [
+            { platform: 'windows', name: 'Windows x64', os: 'windows-latest', bundle: 'nsis', target: 'x86_64-pc-windows-msvc', 'rust-targets': 'x86_64-pc-windows-msvc' },
+            { platform: 'macos', name: 'macOS Universal', os: 'macos-latest', bundle: 'dmg', target: 'universal-apple-darwin', 'rust-targets': 'aarch64-apple-darwin,x86_64-apple-darwin' },
+            { platform: 'linux', name: 'Linux x64', os: 'ubuntu-24.04', bundle: 'deb,appimage', target: 'x86_64-unknown-linux-gnu', 'rust-targets': 'x86_64-unknown-linux-gnu' },
+          ];
+          const selected = platforms.filter(({ platform }) => process.env.PLATFORM === 'all' || platform === process.env.PLATFORM);
+          appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(selected)}\n`);
+          JS
       - run: npm ci
         working-directory: apps/client
       - run: node --test apps/client/tests/*.test.mjs
@@ -37,25 +67,11 @@ jobs:
   desktop:
     name: ${{ matrix.name }}
     needs: web
+    if: needs.web.outputs.desktop-matrix != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Windows x64
-            os: windows-latest
-            bundle: nsis
-            target: x86_64-pc-windows-msvc
-            rust-targets: x86_64-pc-windows-msvc
-          - name: macOS Universal
-            os: macos-latest
-            bundle: dmg
-            target: universal-apple-darwin
-            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
-          - name: Linux x64
-            os: ubuntu-24.04
-            bundle: deb,appimage
-            target: x86_64-unknown-linux-gnu
-            rust-targets: x86_64-unknown-linux-gnu
+        include: ${{ fromJSON(needs.web.outputs.desktop-matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -69,6 +85,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.rust-targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          key: ${{ matrix.target }}
+          cache-bin: false
+          cache-on-failure: true
       - name: Install Linux libraries
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
@@ -95,6 +117,7 @@ jobs:
   android:
     name: Android APK
     needs: web
+    if: inputs.platform == 'all' || inputs.platform == 'android'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -120,6 +143,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          key: android-ndk-28.2.13676358
+          cache-bin: false
+          cache-on-failure: true
+      - uses: gradle/actions/setup-gradle@v6
       - run: npm ci
         working-directory: apps/client
       - run: npm ci
@@ -204,6 +234,7 @@ jobs:
   ios:
     name: iOS sideload IPA
     needs: web
+    if: inputs.platform == 'all' || inputs.platform == 'ios'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -217,6 +248,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          key: aarch64-apple-ios
+          cache-bin: false
+          cache-on-failure: true
       - run: npm ci
         working-directory: apps/client
       - run: npm ci

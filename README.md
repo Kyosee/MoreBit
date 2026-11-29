@@ -77,4 +77,8 @@ npm --prefix apps/client run typecheck
 
 `Release packages` 工作流先运行测试和类型检查，再生成各端安装包及网页压缩包。Android 签名材料仅通过 GitHub Actions Secrets `MOREBIT_ANDROID_KEYSTORE`（Base64 PKCS#12）和 `MOREBIT_ANDROID_STORE_PASSWORD` 提供，密钥别名为 `morebit`；后续版本必须沿用同一密钥，才能覆盖升级。密钥、密码和本地配置不得提交或上传为构建附件。
 
+手动运行时，`platform` 默认选择 `all`，也可只构建 Windows、macOS、Linux、Android、iOS 或网页；测试和类型检查始终执行。Rust 依赖编译缓存按平台保存，Android 另缓存 Gradle 依赖与包装器；缓存只来自 GitHub 托管 Runner。首次构建、工具链或依赖升级后仍可能较慢，后续命中缓存时可减少重复编译。
+
+Android 的 APK 构建和模拟器安装检查使用独立 Runner，先保存签名 APK，再验证启动。某个任务失败时，在该次运行选择「Re-run failed jobs」重跑失败任务即可，已成功的平台不必重新构建。
+
 发布时将 `v1.0.0` 标签指向通过工作流的同一提交，使用该运行的安装包创建 Release。微信小程序保留开发入口，需要自己的 AppID 和服务域名配置，此版本不提供已上线的小程序。
