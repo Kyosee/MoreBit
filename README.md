@@ -54,6 +54,8 @@ npm run dev:h5
 
 应用内 Logo、网页标签和桌面图标统一使用 `apps/client/src/static/art/icon.png`。桌面的 `npm run dev` 和 `npm run build` 会先从该源图生成各尺寸图标，Rust 构建跟踪图标目录以刷新程序内嵌资源；复用已启动的前端服务时也应保留 npm 启动入口，以执行图标生成步骤。
 
+Android 工程初始化后需将 `apps/desktop/src-tauri/android/MainActivity.kt` 覆盖到生成工程的 `app/src/main/java/app/morebit/mobile/MainActivity.kt`。工作流已自动处理；该入口为状态栏、导航栏、屏幕缺口与键盘保留安全区域。
+
 ### WebDAV 同步
 
 当前客户端直接使用 WebDAV，无需注册 MoreBit 账号。先在网盘创建专用文件夹，再在设置填写 HTTPS 文件夹地址、用户名与授权密码。应用使用 `morebit-ledger-v1.json`，账本中不保存密码与服务地址；更换网盘或账号前先断开连接，本机数据会保留。原账号服务连接不会自动迁移为 WebDAV。

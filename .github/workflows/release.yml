@@ -159,6 +159,7 @@ jobs:
         run: |
           npm run tauri -- android init --ci --skip-targets-install
           npm run icons
+          cp src-tauri/android/MainActivity.kt src-tauri/gen/android/app/src/main/java/app/morebit/mobile/MainActivity.kt
       - name: Build APK
         working-directory: apps/desktop
         run: npm run tauri -- android build --target aarch64 armv7 x86_64 --apk --ci

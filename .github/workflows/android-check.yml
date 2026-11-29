@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: MoreBit-android
@@ -39,17 +40,7 @@ jobs:
           disk-size: 2048M
           emulator-boot-timeout: 300
           disable-animations: true
-          script: |
-            adb install release/MoreBit_1.0.0_android.apk
-            adb logcat -c
-            adb shell am start -W -n app.morebit.mobile/.MainActivity
-            sleep 10
-            adb exec-out screencap -p > "$RUNNER_TEMP/morebit-android.png"
-            adb logcat -d > "$RUNNER_TEMP/morebit-logcat.txt"
-            adb shell uiautomator dump /sdcard/morebit-ui.xml
-            adb pull /sdcard/morebit-ui.xml "$RUNNER_TEMP/morebit-ui.xml"
-            adb shell pidof app.morebit.mobile
-            grep -Eq '总览|账本|记一笔|可花' "$RUNNER_TEMP/morebit-ui.xml"
+          script: bash .github/scripts/android-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
