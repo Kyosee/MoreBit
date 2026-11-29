@@ -154,6 +154,34 @@ jobs:
           "$tools/apksigner" verify --verbose "$apk"
           "$tools/zipalign" -c -P 16 4 "$apk"
           "$tools/aapt" dump badging "$apk" | sed -n '1,8p'
+      - name: Enable Android emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch signed APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install release/MoreBit_1.0.0_android.apk
+            adb shell am start -W -n app.morebit.mobile/.MainActivity
+            sleep 10
+            adb shell pidof app.morebit.mobile
+            adb shell uiautomator dump /sdcard/morebit-ui.xml
+            adb pull /sdcard/morebit-ui.xml "$RUNNER_TEMP/morebit-ui.xml"
+            grep -Eq '总览|账本|记一笔|可花' "$RUNNER_TEMP/morebit-ui.xml"
+            adb exec-out screencap -p > "$RUNNER_TEMP/morebit-android.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoreBit-android-startup-check
+          path: ${{ runner.temp }}/morebit-android.png
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: MoreBit-android
@@ -202,7 +230,7 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = "1.0.0"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = "app.morebit.mobile"
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
-          lipo -verify_arch arm64 "$app/$executable"
+          lipo "$app/$executable" -verify_arch arm64
       - uses: actions/upload-artifact@v4
         with:
           name: MoreBit-ios
