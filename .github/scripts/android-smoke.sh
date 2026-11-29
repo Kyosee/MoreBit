@@ -13,9 +13,9 @@ adb shell am start -W -n app.morebit.mobile/.MainActivity
 
 for attempt in {1..12}; do
   adb shell pidof app.morebit.mobile
-  adb shell uiautomator dump /sdcard/morebit-ui.xml
-  adb pull /sdcard/morebit-ui.xml "$RUNNER_TEMP/morebit-ui.xml"
-  if grep -Eq '总览|账本|记一笔|可花' "$RUNNER_TEMP/morebit-ui.xml"; then
+  if adb shell uiautomator dump /sdcard/morebit-ui.xml &&
+    adb pull /sdcard/morebit-ui.xml "$RUNNER_TEMP/morebit-ui.xml" &&
+    grep -Eq '总览|账本|记一笔|可花' "$RUNNER_TEMP/morebit-ui.xml"; then
     exit 0
   fi
   sleep 2
