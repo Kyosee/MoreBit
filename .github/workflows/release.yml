@@ -154,6 +154,23 @@ jobs:
           "$tools/apksigner" verify --verbose "$apk"
           "$tools/zipalign" -c -P 16 4 "$apk"
           "$tools/aapt" dump badging "$apk" | sed -n '1,8p'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoreBit-android
+          path: release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  android-smoke:
+    name: Android installation check
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MoreBit-android
+          path: release
       - name: Enable Android emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -166,6 +183,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          disk-size: 2048M
+          emulator-boot-timeout: 300
           disable-animations: true
           script: |
             adb install release/MoreBit_1.0.0_android.apk
@@ -182,13 +201,6 @@ jobs:
           path: ${{ runner.temp }}/morebit-android.png
           if-no-files-found: error
           retention-days: 14
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MoreBit-android
-          path: release/*.apk
-          if-no-files-found: error
-          retention-days: 14
-
   ios:
     name: iOS sideload IPA
     needs: web
