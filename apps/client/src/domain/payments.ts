@@ -21,7 +21,7 @@ export function makePaymentPlan(every: number, first: string, end: string): Paym
 }
 export function paymentPeriods(asset: Holding, from: string, through: string, today: string) {
   const rows: { from: string; due: string; expected: number; received: number; remaining: number; settled: boolean; receipts: Holding['receipts'] }[] = []
-  if (!asset.payment) return rows
+  if (!asset.payment || asset.status === 'matured') return rows
   try { validatePaymentPlan(asset) } catch { return rows }
   const plan = asset.payment, receipts = asset.receipts.filter(receipt => receipt.periodEnd && receipt.date <= today)
   let start = asset.start

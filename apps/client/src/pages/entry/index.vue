@@ -1,25 +1,105 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
+// #ifdef H5
+import { h } from 'vue'
+// #endif
 import { onLoad } from '@dcloudio/uni-app'
 import PageShell from '../../components/PageShell.vue'
 import DateField from '../../components/DateField.vue'
 import CategoryChooser from '../../components/CategoryChooser.vue'
-import { money, moveDays, parseMoney, type Flow } from '../../domain/finance'
-import { evaluateAmountExpression, saveEntry } from '../../domain/bookkeeping'
-import { edit, ledger, today, uuid } from '../../domain/store'
-import { back, notify } from '../../domain/navigation'
+import SwitchField from '../../components/SwitchField.vue'
+import AmountKeypad from '../../components/AmountKeypad.vue'
+import { moveDays, parseMoney, type Entry, type EntryTemplate, type Flow } from '../../domain/finance'
+import { evaluateAmountExpression, extractTagsFromNote, flowLabels, saveEntry } from '../../domain/bookkeeping'
+import { guessCategory } from '../../domain/categories'
+import { preferredAccountId } from '../../domain/accounts'
+import { saveDebt } from '../../domain/debts'
+import {
+  applyTemplate,
+  convertToBaseCents,
+  CURRENCIES,
+  currencySymbol,
+  deleteTemplate,
+  detectTemplateSuggestions,
+  frequentAmounts,
+  matchMerchantRule,
+  parseQuickSentence,
+  renameOrMergeCategory,
+  saveTemplate,
+  suggestDefaultCategory,
+} from '../../domain/convenience'
+import { edit, formatMoney, ledger, today, uuid } from '../../domain/store'
+import { back, go, notify } from '../../domain/navigation'
 
-const flows: { id: Flow; name: string }[] = [
+const primaryFlows: { id: Flow; name: string }[] = [
   { id: 'expense', name: '支出' },
   { id: 'income', name: '收入' },
   { id: 'refund', name: '退款' },
   { id: 'fixed', name: '固定账单' },
 ]
-const id = ref(''), flow = ref<Flow>('expense'), amount = ref('')
-const category = ref([...ledger.value.entries].reverse().find(item => item.flow === 'expense')?.category || '午餐')
+const extraFlows: { id: Flow; name: string }[] = [
+  { id: 'transfer', name: '转账' },
+  { id: 'borrow', name: '借入' },
+  { id: 'lend', name: '借出' },
+  { id: 'collect', name: '收回' },
+]
+
+const id = ref(''), flow = ref<Flow>(ledger.value.preferences.defaultFlow ?? 'expense'), amount = ref('')
+const category = ref(suggestDefaultCategory(ledger.value, flow.value))
 const date = ref(today.value), note = ref(''), error = ref(''), removing = ref(false)
 const amountFocus = ref(false), saved = ref(false), missing = ref(false)
+const showExtraFlows = ref(false)
+const keypadOpen = ref(true)
+const quickSentence = ref('')
+const saveAsTplOpen = ref(false)
+const editingTplId = ref('')
+const tplName = ref('')
+const baseCurrency = computed(() => ledger.value.preferences.currency || 'CNY')
+const entryCurrency = ref(baseCurrency.value)
+const attachment = ref('')
+const tagsText = ref('')
+const catMgrOpen = ref(false)
+const mergeTargetCat = ref('')
+const moreOpen = ref(false)
+const dMoney = (cents: number) => formatMoney(cents, false)
 
+const activeAccounts = computed(() => [...(ledger.value.accounts ?? [])].filter(item => !item.archived).sort((a, b) => a.order - b.order))
+const accountId = ref(ledger.value.preferences.defaultAccountId || preferredAccountId(ledger.value))
+const toAccountId = ref('')
+const reimbursePending = ref(false)
+const syncDebt = ref(true)
+const existingEntry = ref<Entry | null>(null)
+
+const allTemplates = computed(() => ledger.value.templates ?? [])
+const pinnedTemplates = computed(() => allTemplates.value.filter(item => item.pinned).slice(0, 6))
+const templateSuggestions = computed(() => detectTemplateSuggestions(ledger.value))
+const recentTags = computed(() => {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (let i = ledger.value.entries.length - 1; i >= 0 && out.length < 8; i--) {
+    for (const tag of ledger.value.entries[i].tags ?? []) {
+      if (tag && !seen.has(tag)) {
+        seen.add(tag)
+        out.push(tag)
+        if (out.length >= 8) break
+      }
+    }
+  }
+  return out
+})
+const parsedSentence = computed(() => parseQuickSentence(quickSentence.value, ledger.value, today.value))
+const topAmounts = computed(() => frequentAmounts(ledger.value, category.value, today.value, 3))
+const suggestedNoteCategory = computed(() => {
+  const raw = note.value.trim()
+  if (raw.length < 2 || flow.value === 'salary' || flow.value === 'adjust') return ''
+  const rule = matchMerchantRule(ledger.value, flow.value, raw)
+  const hit = rule?.category || guessCategory(flow.value, raw)
+  if (!hit || hit === category.value || hit.startsWith('其他')) return ''
+  return hit
+})
+
+const flowName = computed(() => [...primaryFlows, ...extraFlows].find(kind => kind.id === flow.value)?.name ?? flowLabels[flow.value])
+const flowTone = computed(() => ['income', 'salary', 'refund', 'collect', 'borrow'].includes(flow.value) ? 'tone-in' : ['transfer', 'adjust'].includes(flow.value) ? 'tone-neutral' : 'tone-out')
 const isExpression = computed(() => /[+\-−－＋]/.test(amount.value.trim().slice(1)))
 const expressionPreview = computed(() => isExpression.value ? evaluateAmountExpression(amount.value) : null)
 const recentNotes = computed(() => {
@@ -38,14 +118,121 @@ const recentNotes = computed(() => {
 function changeFlow(next: Flow) {
   if (next === flow.value) return
   flow.value = next
-  category.value = [...ledger.value.entries].reverse().find(item => item.flow === next)?.category || ({ expense: '午餐', income: '工资', refund: '退款', fixed: '房租', salary: '工资' }[next])
+  if (extraFlows.some(item => item.id === next) || next === 'adjust') showExtraFlows.value = true
+  category.value = suggestDefaultCategory(ledger.value, next)
+  if (next === 'transfer' && activeAccounts.value.length >= 2 && (!toAccountId.value || toAccountId.value === accountId.value)) {
+    toAccountId.value = activeAccounts.value.find(item => item.id !== accountId.value)?.id || ''
+  }
 }
-function appendOperator(op: '+' | '-') {
-  const trimmed = amount.value.trim()
-  if (!trimmed || /[+\-−－＋.]$/.test(trimmed)) return
-  amount.value = trimmed + op
-  amountFocus.value = true
+
+function applyParsedSentence(saveNow: boolean) {
+  const parsed = parsedSentence.value
+  if (!parsed) return
+  flow.value = parsed.flow
+  amount.value = String(parsed.cents / 100)
+  category.value = parsed.category
+  date.value = parsed.date
+  note.value = parsed.note
+  tagsText.value = (parsed.tags ?? []).join(' ')
+  if (parsed.accountId) accountId.value = parsed.accountId
+  if (parsed.toAccountId) toAccountId.value = parsed.toAccountId
+  quickSentence.value = ''
+  if (saveNow) void submit()
 }
+
+function parseTagsInput(raw: string, noteText: string): string[] {
+  const manual = raw
+    .split(/[\s,，;；]+/)
+    .map(item => item.replace(/^#/, '').trim())
+    .filter(item => item && item.length <= 24)
+  return [...new Set([...manual, ...extractTagsFromNote(noteText)])].slice(0, 10)
+}
+
+function appendTagChip(tag: string) {
+  const current = parseTagsInput(tagsText.value, '')
+  if (current.includes(tag)) {
+    tagsText.value = current.filter(item => item !== tag).join(' ')
+  } else {
+    tagsText.value = [...current, tag].slice(0, 10).join(' ')
+  }
+}
+
+function editTemplateItem(tpl: EntryTemplate) {
+  useTemplate(tpl, false)
+  editingTplId.value = tpl.id
+  tplName.value = tpl.name
+  saveAsTplOpen.value = true
+  error.value = ''
+}
+
+function cancelEditTemplate() {
+  editingTplId.value = ''
+  tplName.value = ''
+  saveAsTplOpen.value = false
+}
+
+function removeTemplateItem(tplId: string) {
+  if (editingTplId.value === tplId) cancelEditTemplate()
+  edit(data => deleteTemplate(data, tplId))
+  notify('已删除快捷模板')
+}
+
+function adoptTemplateSuggestion(s: Omit<EntryTemplate, 'id' | 'pinned'>) {
+  try {
+    edit(data => saveTemplate(data, { ...s, id: uuid(), pinned: true }))
+    notify(`已存为置顶模板：${s.name}`)
+  } catch (problem) {
+    error.value = (problem as Error).message
+  }
+}
+
+function useTemplate(tpl: EntryTemplate, saveNow = false) {
+  if (saveNow) {
+    try {
+      edit(data => { applyTemplate(data, tpl.id, today.value, uuid()) })
+      notify(`已一键记入：${tpl.name}`)
+      const target = ledger.value.preferences.afterSave
+      if (target === 'overview') go('overview')
+      else if (target !== 'stay') back('ledger')
+    } catch (problem) {
+      error.value = (problem as Error).message
+    }
+    return
+  }
+  flow.value = tpl.flow
+  amount.value = String(tpl.cents / 100)
+  category.value = tpl.category
+  note.value = tpl.note
+  if (tpl.accountId) accountId.value = tpl.accountId
+}
+
+function saveCurrentAsTemplate() {
+  try {
+    const cents = resolveCents(amount.value)
+    const name = tplName.value.trim() || note.value.trim() || category.value
+    const wasEdit = Boolean(editingTplId.value)
+    const targetId = editingTplId.value || uuid()
+    edit(data => {
+      saveTemplate(data, {
+        id: targetId,
+        name,
+        flow: flow.value,
+        cents,
+        category: category.value,
+        note: note.value.trim(),
+        accountId: accountId.value || undefined,
+        pinned: true,
+      })
+    })
+    saveAsTplOpen.value = false
+    editingTplId.value = ''
+    tplName.value = ''
+    notify(wasEdit ? '快捷模板已更新' : '已保存为置顶快捷模板')
+  } catch (problem) {
+    error.value = (problem as Error).message
+  }
+}
+
 function resolveCents(raw: string): number {
   if (/[+\-−－＋]/.test(raw.trim().slice(1))) {
     const evaluated = evaluateAmountExpression(raw)
@@ -56,27 +243,144 @@ function resolveCents(raw: string): number {
 }
 onLoad(options => {
   if (!options?.id) {
-    if (options?.flow && flows.some(item => item.id === options.flow)) changeFlow(options.flow as Flow)
+    if (options?.accountId) accountId.value = String(options.accountId)
+    if (options?.toAccountId) toAccountId.value = String(options.toAccountId)
+    if (options?.amount) amount.value = String(options.amount)
+    if (options?.note) note.value = String(options.note)
+    if (options?.category) category.value = String(options.category)
+    if (options?.flow && [...primaryFlows, ...extraFlows].some(item => item.id === options.flow)) {
+      changeFlow(options.flow as Flow)
+      if (options?.category) category.value = String(options.category)
+    }
     amountFocus.value = true
     return
   }
   const entry = ledger.value.entries.find(item => item.id === options.id)
   if (!entry) { missing.value = true; error.value = '该笔记录已移除'; return }
-  id.value = entry.id; flow.value = entry.flow; amount.value = String(entry.cents / 100); category.value = entry.category; date.value = entry.date; note.value = entry.note
+  existingEntry.value = entry
+  id.value = entry.id; flow.value = entry.flow
+  entryCurrency.value = entry.currency || baseCurrency.value
+  const initialDisplayCents = entry.currency && entry.originalCents !== undefined ? entry.originalCents : entry.cents
+  amount.value = String(initialDisplayCents / 100)
+  category.value = entry.category; date.value = entry.date; note.value = entry.note
+  tagsText.value = (entry.tags ?? []).join(' ')
+  accountId.value = entry.accountId || ''
+  toAccountId.value = entry.toAccountId || ''
+  reimbursePending.value = entry.reimburse === 'pending'
+  attachment.value = entry.attachment || ''
+  if (extraFlows.some(item => item.id === entry.flow) || entry.flow === 'adjust') showExtraFlows.value = true
 })
+
+// #ifdef H5
+function onReceiptFileChange(ev: Event) {
+  const file = (ev.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    const img = new Image()
+    img.onload = () => {
+      const scale = Math.min(1, 480 / Math.max(img.width, img.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(img.width * scale))
+      canvas.height = Math.max(1, Math.round(img.height * scale))
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.65)
+      if (dataUrl.length <= 50000) attachment.value = dataUrl
+      else notify('图片过大，未能压缩至 50KB 内')
+    }
+    img.src = String(reader.result)
+  }
+  reader.readAsDataURL(file)
+}
+const AttachmentPicker = () => h('input', {
+  id: 'morebit-receipt-img',
+  type: 'file',
+  accept: 'image/*',
+  style: 'display:none',
+  onChange: onReceiptFileChange,
+})
+function pickAttachment() {
+  (document.getElementById('morebit-receipt-img') as HTMLInputElement | null)?.click()
+}
+// #endif
+
+function mergeCurrentCategory() {
+  try {
+    let cnt = 0
+    edit(data => {
+      cnt = renameOrMergeCategory(data, category.value, mergeTargetCat.value).updatedCount
+    })
+    category.value = mergeTargetCat.value.trim()
+    catMgrOpen.value = false
+    mergeTargetCat.value = ''
+    notify(`已合并/重命名分类，同步更新 ${cnt} 条记录`)
+  } catch (err) {
+    notify((err as Error).message)
+  }
+}
+
 async function submit(another = false) {
   if (saved.value || missing.value) return
   try {
-    const cents = resolveCents(amount.value)
-    const record = { id: id.value || uuid(), flow: flow.value, cents, date: date.value, category: category.value, note: note.value.trim().slice(0, 120) }
+    const rawCents = resolveCents(amount.value)
+    const isForeign = entryCurrency.value !== baseCurrency.value
+    const cents = isForeign ? convertToBaseCents(rawCents, entryCurrency.value, ledger.value.preferences) : rawCents
     const wasUpdated = !!id.value
+    const entryId = id.value || uuid()
+    const trimmedNote = note.value.trim().slice(0, 120)
+    const parsedTags = parseTagsInput(tagsText.value, trimmedNote)
+    const record: Entry = {
+      ...(existingEntry.value ? { ...existingEntry.value } : {}),
+      id: entryId,
+      flow: flow.value,
+      cents,
+      ...(isForeign ? { currency: entryCurrency.value, originalCents: rawCents } : { currency: undefined, originalCents: undefined }),
+      ...(attachment.value ? { attachment: attachment.value } : { attachment: undefined }),
+      date: date.value,
+      category: category.value,
+      note: trimmedNote,
+      tags: parsedTags.length ? parsedTags : undefined,
+      accountId: accountId.value || undefined,
+      toAccountId: flow.value === 'transfer' ? (toAccountId.value || undefined) : undefined,
+      reimburse: flow.value === 'expense'
+        ? (reimbursePending.value ? 'pending' : (existingEntry.value?.reimburse === 'pending' || existingEntry.value?.reimburse === 'done' ? 'done' : undefined))
+        : undefined,
+    }
     saved.value = true
     edit(data => {
+      if (!wasUpdated && flow.value === 'borrow' && syncDebt.value) {
+        const debtId = 'debt-' + entryId
+        saveDebt(data, {
+          id: debtId,
+          name: record.note || record.category,
+          institution: record.note || '亲友',
+          kind: 'personal',
+          totalCents: cents,
+          remainingCents: cents,
+          monthlyCents: 0,
+          totalPeriods: 0,
+          paidPeriods: 0,
+          dueDay: Number(date.value.slice(8, 10)) || 10,
+          apr: 0,
+          note: '借入流水同步创建',
+          active: true,
+          records: [],
+          repayMethod: 'custom',
+        })
+        record.debtId = debtId
+      }
       saveEntry(data, record, today.value, wasUpdated)
     })
     notify(id.value ? '流水已更新' : '流水已保存')
-    if (!another) { back('ledger'); return }
-    amount.value = ''; note.value = ''; error.value = ''; amountFocus.value = false
+    const stayHere = another || (!wasUpdated && ledger.value.preferences.afterSave === 'stay')
+    if (!stayHere) {
+      if (!wasUpdated && ledger.value.preferences.afterSave === 'overview') go('overview')
+      else back('ledger')
+      return
+    }
+    amount.value = ''; note.value = ''; tagsText.value = ''; error.value = ''; amountFocus.value = false; reimbursePending.value = false; attachment.value = ''
     await nextTick()
     amountFocus.value = true; saved.value = false
   } catch (problem) {
@@ -92,41 +396,227 @@ function remove() {
   }
 }
 </script>
-<template><PageShell active="ledger" :title="id?'编辑流水':'记一笔'" parent="ledger" editing><view class="limited form-grid entry-surface">
-  <view v-if="flow!=='salary'" class="seg full"><button v-for="kind in flows" :key="kind.id" class="chip" :class="{on:flow===kind.id}" :aria-pressed="flow===kind.id" @click="changeFlow(kind.id)">{{kind.name}}</button></view>
-  <view class="field full entry-amount">
-    <view class="entry-amount-head">
-      <text class="field-label">金额（元，支持 28+15 算式）</text>
-      <view class="calc-ops">
-        <button class="calc-chip" type="button" aria-label="加号" @click="appendOperator('+')">＋</button>
-        <button class="calc-chip" type="button" aria-label="减号" @click="appendOperator('-')">−</button>
+<template>
+<PageShell active="ledger" :title="id?'编辑流水':'记一笔'" parent="ledger" editing><view class="entry-surface" :class="{'keypad-closed':!keypadOpen}">
+  <view class="entry-main">
+    <view v-if="flow!=='salary'&&flow!=='adjust'" class="entry-flows">
+      <view class="seg entry-flow-seg"><button v-for="kind in primaryFlows" :key="kind.id" class="chip" :class="{on:flow===kind.id}" :aria-pressed="flow===kind.id" @click="changeFlow(kind.id)">{{kind.name}}</button><button class="chip entry-more-flow" :class="{on:showExtraFlows||extraFlows.some(k=>k.id===flow)}" :aria-expanded="showExtraFlows" @click="showExtraFlows=!showExtraFlows">更多<AppIcon class="inline-chevron" :src="showExtraFlows?'/static/ui/chevron-up.svg':'/static/ui/chevron-down.svg'"/></button></view>
+      <view v-if="showExtraFlows" class="seg entry-flow-seg entry-extra-seg">
+        <button v-for="kind in extraFlows" :key="kind.id" class="chip" :class="{on:flow===kind.id}" :aria-pressed="flow===kind.id" @click="changeFlow(kind.id)">{{kind.name}}</button>
       </view>
     </view>
-    <input v-model="amount" type="text" inputmode="decimal" aria-label="金额（元）" placeholder="0.00" :focus="amountFocus" @blur="amountFocus=false" @confirm="submit()"/>
-    <text v-if="isExpression" class="calc-preview" :class="{invalid:expressionPreview===null}">{{expressionPreview!==null?'算式合计 = '+money(expressionPreview):'继续输入数字完成算式…'}}</text>
-  </view>
-  <CategoryChooser v-if="flow!=='salary'" :key="flow" v-model="category" :flow="flow"/>
-  <view class="field full"><text class="field-label">发生日期</text><view class="entry-date">
-    <button v-for="(label,i) in ['今天','昨天']" :key="label" class="chip" :class="{on:date===moveDays(today,-i)}" :aria-pressed="date===moveDays(today,-i)" @click="date=moveDays(today,-i)">{{label}}</button>
-    <DateField v-model="date" label="选择其他日期" compact :end="today"/>
-  </view></view>
-  <view class="field full">
-    <text class="field-label">备注（选填）</text>
-    <input v-model="note" maxlength="120" placeholder="例如，午饭吃火锅" @confirm="submit()"/>
-    <view v-if="recentNotes.length" class="recent-notes">
-      <text class="meta">常用：</text>
-      <button v-for="item in recentNotes" :key="item" class="chip note-chip" @click="note=item">{{item}}</button>
+
+    <view v-if="!id" class="quick-sentence-box">
+      <view class="quick-sentence-row">
+        <AppIcon class="quick-sentence-icon" src="/static/ui/wand-sparkles.svg"/>
+        <input v-model="quickSentence" placeholder="一句话记账：昨天打车32.5微信" @confirm="applyParsedSentence(true)" />
+        <button v-if="parsedSentence" class="primary quick-parse-btn" @click="applyParsedSentence(true)">保存</button>
+      </view>
+      <view v-if="parsedSentence" class="quick-parse-preview">
+        <text class="meta">{{flowLabels[parsedSentence.flow]}} · {{parsedSentence.category}} · {{dMoney(parsedSentence.cents)}} · {{parsedSentence.date}}<template v-if="parsedSentence.tags?.length"> · {{parsedSentence.tags.map(t=>'#'+t).join(' ')}}</template></text>
+        <button class="text-btn" @click="applyParsedSentence(false)">填入微调</button>
+      </view>
+    </view>
+
+    <scroll-view v-if="!id && pinnedTemplates.length" scroll-x class="entry-templates"><view class="entry-template-row">
+      <button v-for="tpl in pinnedTemplates" :key="tpl.id" class="tpl-chip" @click="useTemplate(tpl, true)"><text class="strong">{{tpl.name}}</text><text class="num">{{dMoney(tpl.cents)}}</text></button>
+    </view></scroll-view>
+
+    <CategoryChooser v-if="flow!=='salary'&&flow!=='adjust'" :key="flow" v-model="category" :flow="flow"/>
+
+    <view class="entry-details">
+      <view class="entry-detail-row">
+        <AppIcon class="entry-detail-icon" src="/static/ui/calendar.svg"/>
+        <view class="entry-date">
+          <button v-for="(label,i) in ['今天','昨天','前天']" :key="label" class="chip" :class="{on:date===moveDays(today,-i)}" :aria-pressed="date===moveDays(today,-i)" @click="date=moveDays(today,-i)">{{label}}</button>
+          <DateField v-model="date" label="选择其他日期" compact :end="today"/>
+        </view>
+      </view>
+      <view v-if="activeAccounts.length" class="entry-detail-row">
+        <AppIcon class="entry-detail-icon" src="/static/ui/wallet.svg"/>
+        <view class="grow">
+          <scroll-view scroll-x class="entry-chip-scroll"><view class="entry-chip-row">
+            <text v-if="flow==='transfer'" class="entry-chip-label">转出</text>
+            <button v-for="acct in activeAccounts" :key="'a-'+acct.id" class="chip" :class="{on:accountId===acct.id}" @click="accountId=accountId===acct.id?'':acct.id">{{acct.name}}</button>
+          </view></scroll-view>
+          <scroll-view v-if="flow==='transfer'" scroll-x class="entry-chip-scroll"><view class="entry-chip-row">
+            <text class="entry-chip-label">转入</text>
+            <button v-for="acct in activeAccounts" :key="'b-'+acct.id" class="chip" :class="{on:toAccountId===acct.id}" :disabled="acct.id===accountId" @click="toAccountId=toAccountId===acct.id?'':acct.id">{{acct.name}}</button>
+          </view></scroll-view>
+        </view>
+      </view>
+      <view class="entry-detail-row entry-note-row">
+        <AppIcon class="entry-detail-icon" src="/static/ui/pencil.svg"/>
+        <view class="grow">
+          <input v-model="note" class="entry-note-input" maxlength="120" placeholder="备注（也可直接写 #标签，如：#日本旅行）" @confirm="submit()"/>
+          <view v-if="suggestedNoteCategory||recentNotes.length" class="recent-notes">
+            <button v-if="suggestedNoteCategory" class="chip note-chip suggest" @click="category=suggestedNoteCategory">改为「{{suggestedNoteCategory}}」</button>
+            <button v-for="item in recentNotes" :key="item" class="chip note-chip" @click="note=item">{{item}}</button>
+          </view>
+        </view>
+      </view>
+      <view class="entry-detail-row entry-note-row">
+        <AppIcon class="entry-detail-icon" src="/static/ui/tag.svg"/>
+        <view class="grow">
+          <input v-model="tagsText" class="entry-note-input" maxlength="120" placeholder="专项标签（空格分隔，如：日本旅行 报销）" />
+          <view v-if="recentTags.length" class="recent-notes">
+            <button v-for="t in recentTags" :key="t" class="chip note-chip" :class="{suggest: parseTagsInput(tagsText, '').includes(t)}" @click="appendTagChip(t)">#{{t}}</button>
+          </view>
+        </view>
+      </view>
+      <SwitchField v-if="flow==='expense'" v-model="reimbursePending" label="待报销 / 代付（暂不计入个人消费）"/>
+      <SwitchField v-if="flow==='borrow'&&!id" v-model="syncDebt" label="同步加入还款计划"/>
+    </view>
+
+    <view class="entry-more">
+      <button class="text-btn entry-more-toggle" :aria-expanded="moreOpen" @click="moreOpen=!moreOpen"><AppIcon src="/static/ui/sliders-horizontal.svg"/>{{moreOpen?'收起更多选项':'币种、小票、模板与分类整理'}}</button>
+      <view v-if="moreOpen" class="entry-more-body">
+        <view class="field"><text class="field-label">币种</text><view class="choices">
+          <button v-for="c in CURRENCIES" :key="c.code" class="chip" :class="{on: entryCurrency === c.code}" @click="entryCurrency = c.code">{{ c.code }}</button>
+        </view></view>
+        <view class="choices">
+          <!-- #ifdef H5 -->
+          <AttachmentPicker />
+          <button class="secondary compact-btn" @click="pickAttachment">{{ attachment ? '更换小票附图' : '添加小票附图' }}</button>
+          <!-- #endif -->
+          <button v-if="attachment" class="text-btn" @click="attachment = ''">移除附图</button>
+          <button v-if="!id&&!missing" class="secondary compact-btn" @click="editingTplId='';saveAsTplOpen=!saveAsTplOpen">存为快捷模板</button>
+          <button class="secondary compact-btn" @click="catMgrOpen = !catMgrOpen">重命名 / 合并分类</button>
+        </view>
+        <image v-if="attachment" class="receipt-preview" :src="attachment" mode="aspectFit" />
+        <view v-if="saveAsTplOpen" class="quick-sentence-row tpl-save-box">
+          <input v-model="tplName" maxlength="60" :placeholder="editingTplId ? '修改模板名称后点更新' : '模板名称（留空用备注或分类）'" />
+          <button class="secondary" @click="saveCurrentAsTemplate">{{ editingTplId ? '更新模板' : '保存' }}</button>
+          <button v-if="editingTplId" class="text-btn" @click="cancelEditTemplate">取消</button>
+        </view>
+        <view v-if="allTemplates.length" class="field">
+          <text class="field-label">已保存快捷模板（点模板填入，点「改」原地编辑，点 × 删除）</text>
+          <view class="choices">
+            <view v-for="tpl in allTemplates" :key="'mgr-'+tpl.id" class="tpl-mgr-pill">
+              <button class="chip" :class="{on: editingTplId === tpl.id}" @click="useTemplate(tpl, false)">{{tpl.name}} · {{dMoney(tpl.cents)}}</button>
+              <button class="text-btn" @click="editTemplateItem(tpl)">改</button>
+              <button class="text-btn" @click="removeTemplateItem(tpl.id)">×</button>
+            </view>
+          </view>
+        </view>
+        <view v-if="!id && templateSuggestions.length" class="field">
+          <text class="field-label">常记组合推荐（一键存为模板）</text>
+          <view class="choices">
+            <button v-for="s in templateSuggestions" :key="s.category+'-'+s.cents" class="chip note-chip suggest" @click="adoptTemplateSuggestion(s)">+ {{s.name}} · {{dMoney(s.cents)}}</button>
+          </view>
+        </view>
+        <view v-if="catMgrOpen" class="quick-sentence-row tpl-save-box">
+          <input v-model="mergeTargetCat" maxlength="60" :placeholder="`把「${category}」改为或并入…`" />
+          <button class="secondary" @click="mergeCurrentCategory">批量更新</button>
+        </view>
+      </view>
+    </view>
+
+    <view v-if="id" class="entry-danger">
+      <button class="text-btn" @click="removing=!removing"><AppIcon src="/static/ui/trash-2.svg"/>删除这笔流水</button>
+      <button v-if="removing" class="danger" @click="remove">确认删除</button>
     </view>
   </view>
-  <text v-if="error" class="error full" role="alert">{{error}}</text><view class="toolbar full entry-submit"><button class="primary" :disabled="saved||missing" @click="submit()">保存流水</button><button v-if="!id&&!missing" class="secondary" :disabled="saved" @click="submit(true)">保存并再记一笔</button><button v-if="id" class="text-btn" @click="removing=!removing">删除</button><button v-if="removing" class="danger" @click="remove">确认删除这笔流水</button></view>
-</view></PageShell></template>
+
+  <view class="entry-dock">
+    <view class="entry-amount" :class="flowTone">
+      <view class="entry-amount-cat"><text class="entry-amount-flow">{{flowName}}</text><text class="entry-amount-name">{{flow==='salary'?'工资':flow==='adjust'?'余额校准':category}}</text></view>
+      <view class="entry-amount-value">
+        <text class="entry-currency">{{ currencySymbol(entryCurrency) }}</text>
+        <input v-model="amount" type="text" :inputmode="keypadOpen?'none':'decimal'" aria-label="金额（元）" placeholder="0.00" :style="{width:Math.max(4,(amount||'0.00').length)+1+'ch'}" :focus="amountFocus" @blur="amountFocus=false" @confirm="submit()"/>
+      </view>
+      <button class="icon-button entry-kb-toggle" :aria-label="keypadOpen?'收起键盘':'打开计算键盘'" @click="keypadOpen=!keypadOpen"><AppIcon :src="keypadOpen?'/static/ui/chevron-down.svg':'/static/ui/chevron-up.svg'"/></button>
+    </view>
+    <view v-if="isExpression||topAmounts.length" class="entry-amount-hints">
+      <text v-if="isExpression" class="calc-preview" :class="{invalid:expressionPreview===null}">{{expressionPreview!==null?'= '+dMoney(expressionPreview):'继续输入完成算式'}}</text>
+      <template v-else><button v-for="cents in topAmounts" :key="cents" class="chip note-chip" @click="amount=String(cents/100)">{{dMoney(cents)}}</button></template>
+    </view>
+    <text v-if="error" class="error" role="alert">{{error}}</text>
+    <AmountKeypad v-if="keypadOpen && !missing" v-model="amount" :confirm-label="id?'保存':'完成'" :show-another="!id" :disabled="saved||missing" @confirm="submit()" @another="submit(true)" />
+    <view v-else class="entry-submit">
+      <button v-if="!id&&!missing" class="secondary" :disabled="saved" @click="submit(true)">再记一笔</button>
+      <button class="primary" :disabled="saved||missing" @click="submit()">{{id?'保存修改':'保存'}}</button>
+    </view>
+  </view>
+</view></PageShell>
+</template>
 <style>
-.entry-surface{max-width:700px}.entry-surface>.seg{justify-content:space-between;max-width:440px;width:100%;margin:0 auto}.entry-surface>.seg>.chip{flex:1;font-size:13px}.entry-surface .entry-amount{background:var(--accent-soft);border:1px solid var(--border);border-radius:15px;padding:18px 21px 12px}
-.entry-amount-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.entry-amount .field-label{font-size:11px;color:var(--text-muted);margin:0}.calc-ops{display:flex;gap:6px}.calc-chip{min-width:34px;min-height:28px;padding:2px 9px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--accent);font-weight:700;font-size:15px}
-.entry-amount input{height:59px;min-height:59px;font-size:42px;line-height:1.3;font-variant-numeric:tabular-nums;font-family:"Aptos","Segoe UI",sans-serif;font-weight:600;padding:0;border:0;background:transparent;color:var(--accent);letter-spacing:-1px}.entry-amount input:focus-within{background:transparent}
-.calc-preview{display:block;font-size:12px;font-weight:600;color:var(--accent);margin-top:4px}.calc-preview.invalid{color:var(--text-muted);font-weight:400}
-.entry-date{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.entry-date .chip{min-height:42px;background:var(--surface-soft);color:var(--text-muted)}.entry-date .chip.on{background:var(--accent-soft);color:var(--accent);box-shadow:none}.entry-date>.field{width:190px}
-.recent-notes{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:9px}.recent-notes .meta{font-size:11px}.note-chip{min-height:30px;padding:3px 10px;font-size:11px!important;background:var(--surface-soft)!important;color:var(--text-main)!important;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.entry-submit{margin:6px 0 0;gap:10px}.entry-submit>.primary{flex:1;min-height:48px}.entry-submit>.secondary{min-height:48px;color:var(--text-muted);background:var(--surface-soft);border-color:var(--border)}
-@media(max-width:480px){.entry-surface .entry-amount{padding:15px 17px 9px}.entry-amount input{height:55px;min-height:55px;font-size:38px}.entry-surface>.seg>.chip{font-size:12px;padding-inline:10px}.entry-submit>.secondary{font-size:12px;padding-inline:11px}.entry-date>.field{width:159px}.entry-date{gap:5px}.entry-date>.chip{font-size:12px;padding-inline:10px}.entry-surface .form-grid{gap:17px}}
+.entry-surface{max-width:1000px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+.entry-main{display:grid;gap:14px;min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:20px;box-shadow:var(--card-shadow)}
+.entry-main>*{min-width:0}
+.entry-flows{display:grid;gap:6px}
+.entry-flow-seg{display:flex;width:100%}
+.entry-flow-seg>.chip{flex:1;min-height:38px;font-size:14px;padding-inline:6px}
+.entry-more-flow{gap:2px}
+.entry-more-flow .inline-chevron{width:14px;height:14px}
+.quick-sentence-box{background:var(--surface-soft);border-radius:16px;padding:6px 6px 6px 12px}
+.quick-sentence-row{display:flex;gap:8px;align-items:center}
+.quick-sentence-icon{width:18px;height:18px;color:var(--accent)}
+.quick-sentence-row input{flex:1;min-width:0;min-height:40px;height:40px;background:transparent;font-size:14px}
+.quick-parse-btn{min-height:36px!important;padding:6px 14px!important;font-size:13px!important;flex:none}
+.quick-parse-preview{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 2px 0}
+.entry-templates{width:100%;white-space:nowrap}
+.entry-template-row{display:inline-flex;gap:8px}
+.tpl-chip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 14px;border-radius:14px;background:var(--surface-soft);font-size:12px;line-height:1.3}
+.tpl-chip .num{color:var(--text-muted);font-size:11px}
+.entry-details{display:grid;gap:2px;border-top:1px solid var(--border);padding-top:8px}
+.entry-detail-row{display:flex;align-items:flex-start;gap:10px;padding:6px 0;min-width:0}
+.entry-detail-icon{width:18px;height:18px;margin-top:10px;color:var(--text-faint);flex:none}
+.entry-date{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.entry-date .chip{min-height:38px;background:var(--surface-soft);color:var(--text-muted);border-radius:12px}
+.entry-date .chip.on{background:var(--accent-soft);color:var(--accent-strong)}
+.entry-date>.field{width:170px}
+.entry-chip-scroll{width:100%;white-space:nowrap}
+.entry-chip-row{display:inline-flex;align-items:center;gap:6px;padding:2px 0}
+.entry-chip-row .chip{min-height:36px;background:var(--surface-soft);color:var(--text-muted);border-radius:12px}
+.entry-chip-row .chip.on{background:var(--accent-soft);color:var(--accent-strong)}
+.entry-chip-label{font-size:12px;font-weight:700;color:var(--text-muted);padding-right:2px}
+.entry-note-input{width:100%;height:40px;min-height:40px;padding:0 12px;border-radius:12px;background:var(--surface-soft);font-size:14px}
+.recent-notes{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+.note-chip{min-height:30px!important;padding:3px 11px!important;font-size:12px!important;background:var(--surface-soft);color:var(--text-main);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:999px}
+.note-chip.suggest{background:var(--accent-soft);color:var(--accent-strong)}
+.entry-more{border-top:1px solid var(--border);padding-top:6px}
+.entry-more-toggle{gap:6px;font-size:13px}
+.entry-more-toggle .app-icon{width:16px;height:16px}
+.entry-more-body{display:grid;gap:12px;padding-top:8px}
+.receipt-preview{max-height:140px;width:100%;border-radius:12px}
+.tpl-save-box{padding:8px 8px 8px 12px;background:var(--surface-soft);border-radius:14px}
+.tpl-save-box input{flex:1;min-width:0;height:40px;background:transparent}
+.tpl-mgr-pill{display:inline-flex;align-items:center;gap:2px}
+.entry-danger{display:flex;align-items:center;gap:10px;color:var(--negative)}
+.entry-danger .text-btn{color:var(--negative);gap:6px}
+.entry-danger .app-icon{width:16px;height:16px}
+
+.entry-dock{position:sticky;top:16px;display:grid;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:14px;box-shadow:var(--card-shadow)}
+.entry-amount{display:flex;align-items:center;gap:10px;padding:10px 6px 10px 14px;border-radius:18px;background:var(--surface-soft)}
+.entry-amount-cat{display:flex;flex-direction:column;min-width:0;max-width:40%}
+.entry-amount-flow{font-size:11px;font-weight:700;color:var(--text-muted)}
+.entry-amount-name{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.entry-amount-value{flex:1;min-width:0;display:flex;align-items:baseline;justify-content:flex-end;gap:2px}
+.entry-currency{font-size:18px;font-weight:800;color:var(--text-muted)}
+.entry-amount-value input{flex:none;min-width:0;max-width:100%;height:48px;min-height:48px;font-size:34px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;background:transparent;border:0;padding:0;letter-spacing:-1px}
+.entry-amount.tone-out .entry-amount-value input{color:var(--text-main)}
+.entry-amount.tone-in .entry-amount-value input{color:var(--positive)}
+.entry-amount.tone-neutral .entry-amount-value input{color:var(--blue-text)}
+.entry-kb-toggle{width:36px;height:36px;min-height:36px}
+.entry-amount-hints{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:0 4px}
+.calc-preview{font-size:13px;font-weight:800;color:var(--accent-strong)}
+.calc-preview.invalid{color:var(--text-muted);font-weight:500}
+.entry-dock .error{margin:0 4px}
+.entry-submit{display:flex;gap:10px}
+.entry-submit>.primary{flex:1;min-height:50px;font-size:16px}
+.entry-submit>.secondary{min-height:50px}
+
+@media(max-width:900px){
+  .entry-surface{grid-template-columns:minmax(0,1fr);gap:12px}
+  .entry-main{padding:16px;gap:12px}
+  .entry-dock{position:sticky;top:auto;bottom:0;z-index:8;margin:0 -16px;border-radius:24px 24px 0 0;border-bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px rgba(15,36,33,.1)}
+}
+@media(max-width:600px){
+  .entry-main{background:transparent;border:0;box-shadow:none;padding:0}
+  .entry-flow-seg>.chip{font-size:13px}
+  .entry-date>.field{width:150px}
+  .entry-amount-value input{font-size:30px;height:44px;min-height:44px}
+}
+@media(max-width:380px){.entry-date>.field{width:128px}.entry-flow-seg>.chip{font-size:12px;padding-inline:4px}}
 </style>

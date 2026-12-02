@@ -1,13 +1,13 @@
 {
   "name": "@morebit/desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "scripts": {
     "predev": "npm run icons",
     "dev": "tauri dev",
     "prebuild": "npm run icons",
     "build": "tauri build",
-    "icons": "tauri icon ../client/src/static/art/icon.png",
+    "icons": "tauri icon app-icon.png",
     "tauri": "tauri"
   },
   "devDependencies": {

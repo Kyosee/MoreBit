@@ -3,6 +3,7 @@
     { "path": "pages/overview/index", "style": { "navigationBarTitleText": "本月总览" } },
     { "path": "pages/ledger/index", "style": { "navigationBarTitleText": "账本" } },
     { "path": "pages/assets/index", "style": { "navigationBarTitleText": "我的资产" } },
+    { "path": "pages/accounts/index", "style": { "navigationBarTitleText": "资金账户" } },
     { "path": "pages/earnings/index", "style": { "navigationBarTitleText": "资产收益" } },
     { "path": "pages/payments/index", "style": { "navigationBarTitleText": "付息计划" } },
     { "path": "pages/debts/index", "style": { "navigationBarTitleText": "还款计划" } },
@@ -14,6 +15,7 @@
     { "path": "pages/holding-edit/index", "style": { "navigationBarTitleText": "登记资产" } },
     { "path": "pages/receipt/index", "style": { "navigationBarTitleText": "收益到账" } },
     { "path": "pages/wish-edit/index", "style": { "navigationBarTitleText": "心愿计划" } },
+    { "path": "pages/plan/index", "style": { "navigationBarTitleText": "财务计划" } },
     { "path": "pages/settings/index", "style": { "navigationBarTitleText": "账本设置" } }
   ],
   "globalStyle": {

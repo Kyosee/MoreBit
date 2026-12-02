@@ -1,19 +1,34 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import ListPager from '../../components/ListPager.vue'
 import PageShell from '../../components/PageShell.vue'
-import { kinds, money, valuation } from '../../domain/finance'
+import { kinds, valuation } from '../../domain/finance'
 import { debtSummary } from '../../domain/debts'
-import { ledger, today } from '../../domain/store'
+import { formatMoney, ledger, today } from '../../domain/store'
 import { go } from '../../domain/navigation'
 
-const filter = ref('全部'), page = ref(1)
-watch(filter, () => { page.value = 1 })
+const filter = ref('全部'), visibleLimit = ref(10)
+const dMoney = (cents: number) => formatMoney(cents)
+const hasInvestAccount = computed(() => (ledger.value.accounts ?? []).some(a => !a.archived && a.kind === 'invest'))
+watch(filter, () => { visibleLimit.value = 10 })
 const assets = computed(() => ledger.value.holdings.map(asset => ({ asset, info: valuation(asset, today.value) })))
 const debts = computed(() => debtSummary(ledger.value, today.value))
-const alerts = computed(() => assets.value.filter(row => row.info.alert).sort((left, right) => left.asset.end.localeCompare(right.asset.end)))
-const visible = computed(() => assets.value.filter(row => filter.value === '全部' || filter.value === '到期提醒' && row.info.alert || (row.asset.type === 'term' || row.asset.type === 'demand' ? '存款' : '理财与投资') === filter.value))
-const stats = computed(() => assets.value.reduce((out, { asset, info }) => {
+const activeAssets = computed(() => assets.value.filter(row => row.asset.status !== 'matured'))
+const maturedAssets = computed(() => assets.value.filter(row => row.asset.status === 'matured'))
+const alerts = computed(() => activeAssets.value.filter(row => row.info.alert).sort((left, right) => left.asset.end.localeCompare(right.asset.end)))
+const filterTabs = computed(() => [
+  '全部', '存款', '理财与投资',
+  ...(alerts.value.length ? ['到期提醒'] : []),
+  ...(maturedAssets.value.length ? ['已结清'] : []),
+])
+const visible = computed(() => {
+  if (filter.value === '已结清') return maturedAssets.value
+  return activeAssets.value.filter(row =>
+    filter.value === '全部'
+    || (filter.value === '到期提醒' && row.info.alert)
+    || ((row.asset.type === 'term' || row.asset.type === 'demand' ? '存款' : '理财与投资') === filter.value),
+  )
+})
+const stats = computed(() => activeAssets.value.reduce((out, { asset, info }) => {
   if (asset.start <= today.value) { out.value += info.value; out.pnl += info.pnl }
   if (info.reference) out.reference += info.daily
   else out.fixed += info.daily
@@ -21,14 +36,15 @@ const stats = computed(() => assets.value.reduce((out, { asset, info }) => {
   return out
 }, { value: 0, fixed: 0, reference: 0, pnl: 0, cash: 0 }))
 </script>
-<template><PageShell title="我的资产" active="assets"><template #action><view class="choices"><button class="secondary" @click="go('debts')">还款计划{{debts.activeCount?' · '+debts.activeCount:''}}</button><button class="secondary" @click="go('earnings')">收益明细</button><button class="primary" @click="go('holding-edit')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>新增资产</button></view></template>
-  <view class="panel assets-hero"><view class="assets-total" :class="{'long-value':money(stats.value).length>12}"><view class="asset-summary-icon"><AppIcon src="/static/ui/assets.svg"/></view><view><text class="meta">资产总额</text><text class="amount">{{money(stats.value)}}</text><text class="meta">已登记 {{assets.length}} 项存款与投资<template v-if="debts.totalRemaining>0"> · 净资产 {{money(debts.netWorth)}}</template></text></view><view class="assets-hero-links"><button class="text-btn" @click="go('payments')">付息计划 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><button v-if="debts.totalRemaining>0" class="text-btn" @click="go('debts')">待还 {{money(debts.totalRemaining)}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view></view>
-    <view class="assets-metrics" :class="{'wide-values':[stats.fixed,stats.reference,stats.cash,stats.pnl].some(value=>money(value).length>12)}"><view><text class="meta">今日固定收益估算</text><text class="value positive">{{money(stats.fixed)}}</text></view><view><text class="meta">理财参考日收益</text><text class="value">{{money(stats.reference)}}</text></view><view><text class="meta">今日已到账</text><text class="value positive">{{money(stats.cash)}}</text></view><view><text class="meta">持仓浮动盈亏</text><text class="value" :class="stats.pnl<0?'negative':''">{{money(stats.pnl)}}</text></view></view>
+<template><PageShell title="我的资产" active="assets"><template #action><view class="choices"><button class="secondary" @click="go('accounts')">资金账户</button><button class="secondary" @click="go('debts')">还款计划{{debts.activeCount?' · '+debts.activeCount:''}}</button><button class="secondary" @click="go('earnings')">收益明细</button><button class="primary" @click="go('holding-edit')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>新增资产</button></view></template>
+  <view class="panel assets-hero"><view class="assets-total" :class="{'long-value':dMoney(stats.value).length>12}"><view class="asset-summary-icon"><AppIcon src="/static/ui/assets.svg"/></view><view><text class="meta">持仓总额</text><text class="amount">{{dMoney(stats.value)}}</text><text class="meta">在持 {{activeAssets.length}} 项<template v-if="debts.accountAssets>0"> · 账户资金 {{dMoney(debts.accountAssets)}}</template><template v-if="debts.totalLiabilities>0||debts.accountAssets>0"> · 净资产 {{dMoney(debts.netWorth)}}</template></text></view><view class="assets-hero-links"><button class="text-btn" @click="go('accounts')">资金账户 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><button class="text-btn" @click="go('payments')">付息计划 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><button v-if="debts.totalRemaining>0" class="text-btn" @click="go('debts')">待还 {{dMoney(debts.totalRemaining)}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view></view>
+    <view class="assets-metrics" :class="{'wide-values':[stats.fixed,stats.reference,stats.cash,stats.pnl].some(value=>dMoney(value).length>12)}"><view><text class="meta">今日固定收益估算</text><text class="value positive">{{dMoney(stats.fixed)}}</text></view><view><text class="meta">理财参考日收益</text><text class="value">{{dMoney(stats.reference)}}</text></view><view><text class="meta">今日已到账</text><text class="value positive">{{dMoney(stats.cash)}}</text></view><view><text class="meta">持仓浮动盈亏</text><text class="value" :class="stats.pnl<0?'negative':''">{{dMoney(stats.pnl)}}</text></view></view>
+    <text v-if="hasInvestAccount && activeAssets.length" class="meta" style="display:block;margin-top:12px">提示：总资产由「持仓总额 + 资金账户」合并计算，请避免在理财账户与资产持仓中重复记录同一笔资金。</text>
   </view>
   <view v-if="alerts.length" class="notice asset-alerts"><view class="line"><text class="strong">到期提醒</text><button class="text-btn" @click="filter='到期提醒'">{{alerts.length}} 项 · 查看全部</button></view><button v-for="row in alerts.slice(0,1)" :key="row.asset.id" class="row" @click="go('holding',{id:row.asset.id})"><text>{{row.asset.name}}</text><text>{{row.asset.end}} {{row.info.daysLeft===0?'今天到期':row.info.daysLeft!<0?'已到期':'到期'}} ›</text></button></view>
-  <view class="toolbar asset-filter"><view class="seg"><button v-for="kind in ['全部','存款','理财与投资',...(alerts.length?['到期提醒']:[])]" :key="kind" class="chip" :class="{on:filter===kind}" @click="filter=kind">{{kind}}</button></view><text class="meta">{{visible.length}} 项资产</text></view>
-  <view class="asset-grid"><button v-for="row in visible.slice((page-1)*4,page*4)" :key="row.asset.id" class="asset-card" :class="{'long-value':money(row.info.value).length>12}" @click="go('holding',{id:row.asset.id})"><view class="asset-card-head"><view class="holding-icon" :class="{investment:row.info.floating}"><AppIcon :src="'/static/ui/'+(row.info.floating?'chart':'assets')+'.svg'"/></view><view class="grow"><text class="name" :title="row.asset.name">{{row.asset.name}}</text><text class="meta">{{row.asset.institution}}</text></view><text class="asset-tag">{{kinds[row.asset.type]}}</text></view><view class="asset-card-value"><text class="meta">{{row.info.floating?'持仓市值':'本金 / 余额'}}</text><text class="value">{{money(row.info.value)}}</text></view><view class="asset-card-foot"><view><text class="meta">{{row.info.floating?'持仓浮盈':row.info.reference?'参考日收益':'日均利息'}}</text><text class="strong num" :class="row.info.floating&&row.info.pnl<0?'negative':'positive'">{{money(row.info.floating?row.info.pnl:row.info.daily)}}</text></view><view class="asset-card-date"><text class="meta">{{row.info.floating?'估值日期':row.asset.end?'到期日':'起始日'}}</text><text>{{row.info.floating?row.asset.priceDate:row.asset.end||row.asset.start}}</text></view></view></button></view>
-  <ListPager v-model="page" :total="visible.length" :size="4"/>
+  <view class="toolbar asset-filter"><view class="seg"><button v-for="kind in filterTabs" :key="kind" class="chip" :class="{on:filter===kind}" @click="filter=kind">{{kind}}</button></view><text class="meta">{{visible.length}} 项资产</text></view>
+  <view class="asset-grid"><button v-for="row in visible.slice(0,visibleLimit)" :key="row.asset.id" class="asset-card" :class="{'long-value':dMoney(row.info.value).length>12}" @click="go('holding',{id:row.asset.id})"><view class="asset-card-head"><view class="holding-icon" :class="{investment:row.info.floating}"><AppIcon :src="'/static/ui/'+(row.info.floating?'chart':'assets')+'.svg'"/></view><view class="grow"><text class="name" :title="row.asset.name">{{row.asset.name}}</text><text class="meta">{{row.asset.institution}}</text></view><text class="asset-tag">{{row.asset.status==='matured'?'已结清':kinds[row.asset.type]}}</text></view><view class="asset-card-value"><text class="meta">{{row.asset.status==='matured'?'原存入本金':row.info.floating?'持仓市值':'本金 / 余额'}}</text><text class="value">{{dMoney(row.asset.status==='matured'?row.asset.principal:row.info.value)}}</text></view><view class="asset-card-foot"><view><text class="meta">{{row.info.floating?'持仓浮盈':row.info.reference?'参考日收益':'日均利息'}}</text><text class="strong num" :class="row.info.floating&&row.info.pnl<0?'negative':'positive'">{{dMoney(row.info.floating?row.info.pnl:row.info.daily)}}</text></view><view class="asset-card-date"><text class="meta">{{row.info.floating?'估值日期':row.asset.end?'到期日':'起始日'}}</text><text>{{row.info.floating?row.asset.priceDate:row.asset.end||row.asset.start}}</text></view></view></button></view>
+  <view v-if="visible.length>visibleLimit" class="toolbar"><button class="secondary" @click="visibleLimit+=10">继续展开剩余 {{visible.length-visibleLimit}} 项资产</button></view>
   <view v-if="!visible.length" class="panel empty asset-empty"><view class="asset-summary-icon"><AppIcon src="/static/ui/assets.svg"/></view><text class="h2">还没有{{filter==='全部'?'资产':filter}}记录</text><text class="meta">记录实际持有的存款和投资，收益慢慢积累。</text><button class="primary" @click="go('holding-edit')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>添加第一项资产</button></view>
 </PageShell></template>
 <style>

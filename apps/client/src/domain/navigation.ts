@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 // #ifdef H5
 import type { Router } from 'vue-router'
 let navigationInstalled = false
@@ -5,6 +6,7 @@ export function prepareNavigation(router: Router) {
   if (navigationInstalled) return
   navigationInstalled = true
   router.beforeResolve(async to => {
+    if (!to.matched.length) return { path: '/pages/overview/index', replace: true }
     try {
       await new Promise<void>((resolve, reject) => uni.preloadPage({
         url: to.matched[0]?.aliasOf?.path || to.path,
@@ -15,13 +17,26 @@ export function prepareNavigation(router: Router) {
       return false
     }
   })
+  // uni-app can finish the initial URL before App.onLaunch installs the navigation guard.
+  void router.isReady().then(() => {
+    if (!router.currentRoute.value.matched.length) return router.replace('/pages/overview/index')
+  })
 }
 // #endif
+export const commandPaletteOpen = ref(false)
+export function financeHomeModules(saved?: string[]): string[] {
+  const available = ['actions', 'pending', 'bottom']
+  if (!saved) return available
+  return saved.filter(id => available.includes(id))
+}
+export function toggleCommandPalette(next?: boolean) {
+  commandPaletteOpen.value = next ?? !commandPaletteOpen.value
+}
 export const menu = [
-  { id: 'overview', label: '总览', icon: 'overview' }, { id: 'ledger', label: '账本', icon: 'ledger' },
-  { id: 'statistics', label: '统计', icon: 'chart' }, { id: 'assets', label: '资产', icon: 'assets' },
-  { id: 'earnings', label: '收益', icon: 'hand-coins' }, { id: 'debts', label: '还款', icon: 'wallet' },
-  { id: 'wishes', label: '心愿', icon: 'wishes' }
+  { id: 'overview', label: '总览', icon: 'overview', group: '记账' }, { id: 'ledger', label: '账本', icon: 'ledger', group: '记账' },
+  { id: 'statistics', label: '统计', icon: 'chart-pie', group: '记账' }, { id: 'accounts', label: '账户', icon: 'wallet', group: '资产' },
+  { id: 'assets', label: '资产', icon: 'trending-up', group: '资产' }, { id: 'earnings', label: '收益', icon: 'hand-coins', group: '资产' },
+  { id: 'debts', label: '还款', icon: 'credit-card', group: '计划' }, { id: 'wishes', label: '心愿', icon: 'wishes', group: '计划' },
 ]
 function navigationFailed(error: { errMsg?: string }) {
   if (/Navigation (cancelled|aborted)|redundant navigation/i.test(error.errMsg || '')) return

@@ -1,18 +1,36 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { onLoad, onReady } from '@dcloudio/uni-app'
 import PageShell from '../../components/PageShell.vue'
 import Transactions from '../../components/Transactions.vue'
-import { budget, day, money, moveMonths, valuation } from '../../domain/finance'
+import SwitchField from '../../components/SwitchField.vue'
+import { budget, day, moveMonths, parseMoney, valuation } from '../../domain/finance'
 import { cashflow, saveMonthlyPlan, selectTransactions } from '../../domain/bookkeeping'
-import { bookRecurring, dueRecurring } from '../../domain/recurring'
+import { bookRecurring, dueRecurring, recurringCycleLabel } from '../../domain/recurring'
+import { creditCardStatement } from '../../domain/accounts'
 import { debtSummary } from '../../domain/debts'
 import { payments } from '../../domain/payments'
-import { edit, ledger, today, uuid } from '../../domain/store'
-import { go, notify } from '../../domain/navigation'
+import { applyOnboarding, applyTemplate, confirmAllInbox, confirmInboxDraft, dismissInboxDraft, PERSONAS } from '../../domain/convenience'
+import { uiArt } from '../../domain/finance-art'
+import { edit, formatMoney, ledger, masked, today, uuid } from '../../domain/store'
+import { financeHomeModules, go, notify } from '../../domain/navigation'
 
 const numbers = computed(() => budget(ledger.value, today.value))
 const mode = computed(() => ledger.value.preferences.mode)
-const total = computed(() => ledger.value.holdings.filter(asset => asset.start <= today.value).reduce((sum, asset) => sum + valuation(asset, today.value).value, 0))
+const showModeInfo = ref(false)
+const focusInbox = ref(false)
+onLoad(query => { focusInbox.value = query?.section === 'inbox' })
+onReady(() => {
+  if (focusInbox.value) uni.pageScrollTo({ selector: '#overview-inbox', duration: 0 })
+})
+const dMoney = (cents: number) => formatMoney(cents)
+const visibleModules = computed(() => financeHomeModules(ledger.value.preferences.homeModules))
+const moduleOrder = (key: string) => {
+  const idx = visibleModules.value.indexOf(key)
+  return idx >= 0 ? idx + 1 : 99
+}
+const hasModule = (key: string) => visibleModules.value.includes(key)
+
 const totals = computed(() => cashflow(selectTransactions(ledger.value, today.value.slice(0, 7), { through: today.value })))
 const due = computed(() => ledger.value.holdings.map(asset => ({ asset, info: valuation(asset, today.value) })).filter(row => row.info.alert).sort((a, b) => a.asset.end.localeCompare(b.asset.end)))
 const remainingDays = computed(() => Math.max(1, day(moveMonths(today.value.slice(0, 7) + '-01', 1)) - day(today.value)))
@@ -31,11 +49,93 @@ const spendRatio = computed(() => {
 const recurringDue = computed(() => dueRecurring(ledger.value, today.value))
 const debts = computed(() => debtSummary(ledger.value, today.value))
 const dueDebts = computed(() => debts.value.dueList.filter(item => item.daysLeft <= 7))
+const dueCreditAccounts = computed(() =>
+  (ledger.value.accounts ?? [])
+    .filter(acct => !acct.archived && acct.kind === 'credit')
+    .map(acct => ({ acct, stmt: creditCardStatement(ledger.value, acct, today.value) }))
+    .filter((row): row is { acct: typeof row.acct; stmt: NonNullable<typeof row.stmt> } => !!row.stmt && row.stmt.statementRemaining > 0 && row.stmt.daysUntilDue <= 7),
+)
 const duePayments = computed(() => payments(ledger.value, today.value, today.value).filter(row => row.due <= today.value && row.remaining > 0))
-const pendingCount = computed(() => recurringDue.value.items.length + (recurringDue.value.salary ? 1 : 0) + dueDebts.value.length + duePayments.value.length)
+const inboxDrafts = computed(() => ledger.value.inbox ?? [])
+const pinnedTemplates = computed(() => (ledger.value.templates ?? []).filter(item => item.pinned).slice(0, 6))
+const pendingCount = computed(() => recurringDue.value.items.length + (recurringDue.value.salary ? 1 : 0) + dueDebts.value.length + dueCreditAccounts.value.length + duePayments.value.length + inboxDrafts.value.length)
+
+const showOnboarding = computed(() =>
+  ledger.value.preferences.onboarded === false
+  || (ledger.value.preferences.onboarded === undefined && !ledger.value.entries.length && !ledger.value.plans.length),
+)
+const obStep = ref(0)
+const obPersonas = ref<string[]>(['renter'])
+const obAccounts = ref(true)
+const obSalary = ref('8000')
+const obPayday = ref('10')
+const obFixed = ref('2000')
+const obSaving = ref('1500')
+const obRecurring = ref<string[]>(['房租', '宽带与话费'])
+
+function toggleObPersona(pid: string) {
+  if (obPersonas.value.includes(pid)) obPersonas.value = obPersonas.value.filter(x => x !== pid)
+  else obPersonas.value = [...obPersonas.value, pid]
+}
+function toggleObRecurring(name: string) {
+  if (obRecurring.value.includes(name)) obRecurring.value = obRecurring.value.filter(x => x !== name)
+  else obRecurring.value = [...obRecurring.value, name]
+}
+function finishOnboarding() {
+  try {
+    const salaryCents = obSalary.value.trim() ? parseMoney(obSalary.value, true) : 0
+    const fixedCents = obFixed.value.trim() ? parseMoney(obFixed.value, true) : 0
+    const savingCents = obSaving.value.trim() ? parseMoney(obSaving.value, true) : 0
+    const payday = Math.min(31, Math.max(1, Number(obPayday.value || 10)))
+    edit(data => {
+      applyOnboarding(data, {
+        personaIds: obPersonas.value,
+        salaryCents,
+        payday,
+        fixedCents,
+        savingCents,
+        createAccounts: obAccounts.value,
+        recurringIds: obRecurring.value,
+      }, today.value, uuid)
+    })
+    notify('配置完成！已经为你算好本月预算')
+  } catch (problem) {
+    notify((problem as Error).message)
+  }
+}
+function skipOnboarding() {
+  edit(data => { data.preferences.onboarded = true })
+}
 
 function choose(value: 'cash' | 'spread') {
   edit(data => { data.preferences.mode = value })
+}
+function togglePrivacy() {
+  edit(data => { data.preferences.privacyMode = !data.preferences.privacyMode })
+}
+function quickBookTemplate(id: string, name: string) {
+  try {
+    edit(data => applyTemplate(data, id, today.value, uuid()))
+    notify(`已一键记入：${name}`)
+  } catch (problem) {
+    notify((problem as Error).message)
+  }
+}
+function confirmDraft(id: string) {
+  try {
+    edit(data => confirmInboxDraft(data, id, today.value, uuid()))
+    notify('草稿已确认入账')
+  } catch (problem) {
+    notify((problem as Error).message)
+  }
+}
+function confirmAllDrafts() {
+  let count = 0
+  edit(data => { count = confirmAllInbox(data, today.value, uuid).length })
+  notify(`已确认 ${count} 笔草稿入账`)
+}
+function dismissDraft(id: string) {
+  edit(data => dismissInboxDraft(data, id))
 }
 function confirmSalary() {
   try {
@@ -58,81 +158,216 @@ function confirmRecurring(id: string, name: string) {
   }
 }
 </script>
-<template><PageShell title="本月总览" active="overview"><template #action><button class="primary" @click="go('entry')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>记一笔</button></template>
+<template><PageShell title="本月总览" active="overview"><template #action><view class="choices"><button class="secondary" @click="togglePrivacy">{{masked?'显示金额':'隐私模式'}}</button><button class="primary" @click="go('entry')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>记一笔</button></view></template>
+  <view v-if="showOnboarding" class="panel onboarding-card">
+    <view class="ob-head">
+      <image class="onboarding-art" :src="uiArt('welcome')" mode="aspectFit"/>
+      <view class="grow"><text class="h2">1 分钟完成配置</text><view class="ob-dots"><view v-for="n in 3" :key="n" class="ob-dot" :class="{on: n <= obStep + 1}"/><text class="meta">第 {{obStep + 1}} / 3 步</text></view></view>
+      <button class="text-btn" @click="skipOnboarding">跳过</button>
+    </view>
+    <template v-if="obStep === 0">
+      <text class="meta">选择最贴近你的身份（可多选），为你整理常用分类与默认账户：</text>
+      <view class="choices ob-chips">
+        <button v-for="p in PERSONAS" :key="p.id" class="chip" :class="{on: obPersonas.includes(p.id)}" @click="toggleObPersona(p.id)">{{p.label}}</button>
+      </view>
+      <SwitchField v-model="obAccounts" label="一键创建常用账户（微信 / 支付宝 / 储蓄卡 / 现金）" />
+      <view class="toolbar"><button class="primary" @click="obStep = 1">下一步：工资与预算</button></view>
+    </template>
+    <template v-else-if="obStep === 1">
+      <view class="form-grid">
+        <label class="field"><text class="field-label">每月税后工资（元）</text><input v-model="obSalary" type="digit" /></label>
+        <label class="field"><text class="field-label">每月发薪日（1-31）</text><input v-model="obPayday" type="number" /></label>
+        <label class="field"><text class="field-label">每月固定支出估算（元）</text><input v-model="obFixed" type="digit" /></label>
+        <label class="field"><text class="field-label">每月计划储蓄（元）</text><input v-model="obSaving" type="digit" /></label>
+      </view>
+      <view class="toolbar"><button class="secondary" @click="obStep = 0">上一步</button><button class="primary" @click="obStep = 2">下一步：常用固定账单</button></view>
+    </template>
+    <template v-else>
+      <text class="meta">勾选你每月常有的固定账单，后续可一键入账：</text>
+      <view class="choices ob-chips">
+        <button v-for="name in ['房租','房贷月供','物业费','水电燃气','宽带与话费','视频会员']" :key="name" class="chip" :class="{on: obRecurring.includes(name)}" @click="toggleObRecurring(name)">{{name}}</button>
+      </view>
+      <view class="toolbar"><button class="secondary" @click="obStep = 1">上一步</button><button class="primary" @click="finishOnboarding">完成配置，开始记账</button></view>
+    </template>
+  </view>
+
   <view class="overview-top">
-    <view class="budget-card" :class="{'long-value':numbers.configured&&money(Math.abs(numbers[mode])).length>12}">
-      <view class="budget-top"><text class="budget-label">{{numbers.configured&&numbers[mode]<0?'本月已超出':'本月还能花'}}</text><view class="seg"><button class="chip" :class="{on:mode==='cash'}" :aria-pressed="mode==='cash'" @click="choose('cash')">按到账</button><button class="chip" :class="{on:mode==='spread'}" :aria-pressed="mode==='spread'" @click="choose('spread')">按日均摊</button></view></view>
-      <text class="amount" :class="{negative:numbers.configured&&numbers[mode]<0}">{{numbers.configured?money(Math.abs(numbers[mode])):'待设置'}}</text>
-      <text class="budget-explanation">{{!numbers.configured?'设置生活费和预留，让每一笔支出心里有数。':mode==='spread'?'含本月预计未到账 '+money(numbers.pending)+' · 日均可花 '+money(dailyAllowance):'日均可花 '+money(dailyAllowance)+' · 已为固定账单与心愿留好预算'}}</text>
+    <view class="budget-card" :class="{'long-value':numbers.configured&&dMoney(Math.abs(numbers[mode])).length>12}">
+      <view class="budget-top"><text class="budget-label">{{numbers.configured&&numbers[mode]<0?'本月已超出':'本月还能花'}}</text><button class="info-pill" aria-label="口径说明" @click="showModeInfo=!showModeInfo">ⓘ {{mode==='spread'?'按日均摊':'按到账'}}</button></view>
+      <text class="amount" :class="{negative:numbers.configured&&numbers[mode]<0}">{{numbers.configured?dMoney(Math.abs(numbers[mode])):'待设置'}}</text>
+      <text class="budget-explanation">{{!numbers.configured?'设置生活费和预留，让每一笔支出心里有数。':showModeInfo?'可在设置中切换默认口径（按到账含本月实收，按日均摊含估算收益）；当前已扣除固定预留与心愿。':mode==='spread'?'含本月预计未到账 '+dMoney(numbers.pending)+' · 日均可花 '+dMoney(dailyAllowance):'日均可花 '+dMoney(dailyAllowance)+' · 已为固定账单与心愿留好预算'}}</text>
       <view v-if="numbers.configured" class="budget-meter" role="progressbar" :aria-valuenow="spendRatio" aria-valuemin="0" aria-valuemax="100">
         <view class="budget-meter-fill" :class="{warn:numbers[mode]<0||spendRatio>=85}" :style="{width:spendRatio+'%'}"/>
       </view>
-      <view v-if="numbers.configured" class="budget-breakdown"><view><text>固定账单</text><text>{{money(numbers.fixed)}}</text></view><view><text>专项与心愿</text><text>{{money(numbers.plan.reserve+numbers.reserved)}}</text></view><view><text>日常净支出</text><text>{{money(numbers.spent)}}</text></view></view>
-      <button class="budget-mobile-flow" :class="{'wide-values':[totals.income,totals.expense].some(value=>money(value).length>12)}" aria-label="收支统计" @click="go('statistics')"><view><text>本月收入</text><text class="num">{{money(totals.income)}}</text></view><view><text>本月净支出</text><text class="num">{{money(totals.expense)}}</text></view><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><view class="budget-footer"><text>{{mode==='spread'&&numbers.configured?'按到账 '+money(numbers.cash):'本月还剩 '+remainingDays+' 天'}}</text><button class="text-btn" @click="go('budget')">{{numbers.configured?'查看预算明细':'设置本月预算'}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
+      <view v-if="numbers.configured" class="budget-breakdown"><view><text>固定账单</text><text>{{dMoney(numbers.fixed)}}</text></view><view><text>专项与心愿</text><text>{{dMoney(numbers.plan.reserve+numbers.reserved)}}</text></view><view><text>日常净支出</text><text>{{dMoney(numbers.spent)}}</text></view></view>
+      <button class="budget-mobile-flow" :class="{'wide-values':[totals.income,totals.expense].some(value=>dMoney(value).length>12)}" aria-label="收支统计" @click="go('statistics')"><view><text>本月收入</text><text class="num">{{dMoney(totals.income)}}</text></view><view><text>本月净支出</text><text class="num">{{dMoney(totals.expense)}}</text></view></button><view class="budget-footer"><text>{{mode==='spread'&&numbers.configured?'按到账 '+dMoney(numbers.cash):'本月还剩 '+remainingDays+' 天'}}</text><button class="text-btn" @click="go('budget')">{{numbers.configured?'查看预算明细':'设置本月预算'}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
     </view>
     <view class="panel overview-cashflow"><view class="section-title"><text>这个月的收支</text><button class="text-btn" @click="go('statistics')">统计 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
-      <view class="cashflow-item"><view class="cashflow-symbol income-symbol"><AppIcon src="/static/ui/arrow-down-left.svg"/></view><view class="grow"><text class="meta">已到账收入</text><text class="value positive">{{money(totals.income)}}</text></view><AppIcon src="/static/ui/overview.svg"/></view>
-      <view class="cashflow-item"><view class="cashflow-symbol expense-symbol"><AppIcon src="/static/ui/arrow-up-right.svg"/></view><view class="grow"><text class="meta">净支出</text><text class="value">{{money(totals.expense)}}</text></view><AppIcon src="/static/ui/ledger.svg"/></view>
-      <view class="cashflow-balance"><text>收支结余</text><text class="strong num" :class="totals.net<0?'negative':''">{{money(totals.net)}}</text></view>
-      <text v-if="totals.refunds" class="meta refund-note">已退回支出 {{money(totals.refunds)}}</text>
+      <view class="cashflow-item"><view class="cashflow-symbol income-symbol"><AppIcon src="/static/ui/arrow-down-left.svg"/></view><view class="grow"><text class="meta">已到账收入</text><text class="value positive">{{dMoney(totals.income)}}</text></view></view>
+      <view class="cashflow-item"><view class="cashflow-symbol expense-symbol"><AppIcon src="/static/ui/arrow-up-right.svg"/></view><view class="grow"><text class="meta">净支出</text><text class="value">{{dMoney(totals.expense)}}</text></view></view>
+      <view class="cashflow-balance"><text>收支结余</text><text class="strong num" :class="totals.net<0?'negative':''">{{dMoney(totals.net)}}</text></view>
+      <text v-if="totals.refunds" class="meta refund-note">已退回支出 {{dMoney(totals.refunds)}}</text>
     </view>
   </view>
-  <view class="quick-actions">
-    <button aria-label="记支出" @click="go('entry',{flow:'expense'})"><view class="quick-icon warm"><AppIcon src="/static/ui/ledger.svg"/></view><view><text>记支出</text><text class="quick-caption">日常花销</text></view></button>
+  <view class="overview-flow-stack">
+  <view v-if="hasModule('actions')" class="quick-actions" :style="{order: moduleOrder('actions')}">
+    <button aria-label="记支出" @click="go('entry',{flow:'expense'})"><view class="quick-icon warm"><AppIcon src="/static/ui/receipt.svg"/></view><view><text>记支出</text><text class="quick-caption">日常花销</text></view></button>
     <button aria-label="记收入" @click="go('entry',{flow:'income'})"><view class="quick-icon green"><AppIcon src="/static/ui/wallet.svg"/></view><view><text>记收入</text><text class="quick-caption">每一份进账</text></view></button>
-    <button aria-label="还款计划" @click="go('debts')"><view class="quick-icon violet"><AppIcon src="/static/ui/rotate-ccw.svg"/></view><view><text>还款计划</text><text class="quick-caption">{{debts.activeCount?debts.activeCount+' 项进行中':'信用卡与分期'}}</text></view></button>
+    <button aria-label="还款计划" @click="go('debts')"><view class="quick-icon violet"><AppIcon src="/static/ui/credit-card.svg"/></view><view><text>还款计划</text><text class="quick-caption">{{debts.activeCount?debts.activeCount+' 项进行中':'信用卡与分期'}}</text></view></button>
     <button aria-label="查看收益" @click="go('earnings')"><view class="quick-icon blue"><AppIcon src="/static/ui/hand-coins.svg"/></view><view><text>查看收益</text><text class="quick-caption">存款与投资</text></view></button>
   </view>
-  <view v-if="pendingCount" class="panel pending-banner">
-    <view class="section-title"><text>本月待办核对 <text class="count-label">{{pendingCount}} 项</text></text><button class="text-btn" @click="go('budget')">管理周期项 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
+  <view v-if="pinnedTemplates.length" class="panel pinned-tpl-bar">
+    <view class="section-title"><text>快捷一键记</text><button class="text-btn" @click="go('entry')">管理</button></view>
+    <view class="choices">
+      <button v-for="tpl in pinnedTemplates" :key="tpl.id" class="chip" @click="quickBookTemplate(tpl.id, tpl.name)">
+        {{tpl.name}} · {{dMoney(tpl.cents)}}
+      </button>
+    </view>
+  </view>
+  <view v-if="focusInbox || (pendingCount && hasModule('pending'))" id="overview-inbox" class="panel pending-banner" :style="{order: focusInbox ? 0 : moduleOrder('pending')}">
+    <view class="section-title"><text>本月待办与草稿 <text class="count-label">{{pendingCount}} 项</text></text><view class="choices"><button v-if="inboxDrafts.length > 1" class="text-btn" @click="confirmAllDrafts">全部确认</button><button class="text-btn" @click="go('budget')">管理周期项 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view></view>
     <view class="pending-list">
+      <text v-if="focusInbox && !inboxDrafts.length" class="meta">收件箱已清空。</text>
+      <view v-for="draft in inboxDrafts.slice(0,3)" :key="draft.id" class="pending-item">
+        <view class="grow"><text class="strong">草稿：{{draft.note || draft.category}}</text><text class="meta">{{draft.date}} · {{draft.category}} · {{dMoney(draft.cents)}}</text></view>
+        <view class="choices"><button class="secondary compact-btn" @click="confirmDraft(draft.id)">确认</button><button class="text-btn" @click="dismissDraft(draft.id)">忽略</button></view>
+      </view>
       <view v-if="recurringDue.salary" class="pending-item">
-        <view class="grow"><text class="strong">本月工资待确认到账</text><text class="meta">计划发薪日 {{recurringDue.salary.date}} · {{money(recurringDue.salary.cents)}}</text></view>
+        <view class="grow"><text class="strong">本月工资待确认到账</text><text class="meta">计划发薪日 {{recurringDue.salary.date}} · {{dMoney(recurringDue.salary.cents)}}</text></view>
         <button class="secondary compact-btn" @click="confirmSalary">确认到账</button>
       </view>
       <view v-for="item in recurringDue.items.slice(0,3)" :key="item.id" class="pending-item">
-        <view class="grow"><text class="strong">{{item.name}}</text><text class="meta">每月 {{item.dayOfMonth}} 日 · {{item.category}} · {{money(item.cents)}}</text></view>
+        <view class="grow"><text class="strong">{{item.name}}</text><text class="meta">{{recurringCycleLabel(item)}} · {{item.category}} · {{dMoney(item.cents)}}</text></view>
         <button class="secondary compact-btn" @click="confirmRecurring(item.id,item.name)">一键入账</button>
       </view>
       <view v-for="row in dueDebts.slice(0,2)" :key="row.debt.id" class="pending-item">
-        <view class="grow"><text class="strong">{{row.debt.name}} · 待还 {{money(row.remaining)}}</text><text class="meta">{{row.daysLeft<0?'已逾期 '+Math.abs(row.daysLeft)+' 天':row.daysLeft===0?'今天还款日':row.daysLeft+' 天后到期'}}（{{row.due}}）</text></view>
+        <view class="grow"><text class="strong">{{row.debt.name}} · 待还 {{dMoney(row.remaining)}}</text><text class="meta">{{row.daysLeft<0?'已逾期 '+Math.abs(row.daysLeft)+' 天':row.daysLeft===0?'今天还款日':row.daysLeft+' 天后到期'}}（{{row.due}}）</text></view>
         <button class="secondary compact-btn" @click="go('debts')">去登记</button>
       </view>
+      <view v-for="row in dueCreditAccounts.slice(0,2)" :key="row.acct.id" class="pending-item">
+        <view class="grow"><text class="strong">{{row.acct.name}} · 账单待还 {{dMoney(row.stmt.statementRemaining)}}</text><text class="meta">{{row.stmt.daysUntilDue<0?'已逾期 '+Math.abs(row.stmt.daysUntilDue)+' 天':row.stmt.daysUntilDue===0?'今天还款日':row.stmt.daysUntilDue+' 天后到期'}}（{{row.stmt.dueDate}}）</text></view>
+        <button class="secondary compact-btn" @click="go('accounts')">去还款</button>
+      </view>
       <view v-for="row in duePayments.slice(0,2)" :key="row.asset.id+'/'+row.due" class="pending-item">
-        <view class="grow"><text class="strong">{{row.asset.name}} · 付息待核对</text><text class="meta">计划付息 {{row.due}} · 预计 {{money(row.remaining)}}</text></view>
+        <view class="grow"><text class="strong">{{row.asset.name}} · 付息待核对</text><text class="meta">计划付息 {{row.due}} · 预计 {{dMoney(row.remaining)}}</text></view>
         <button class="secondary compact-btn" @click="go('receipt',{id:row.asset.id,from:row.from,to:row.due})">核对到账</button>
       </view>
     </view>
   </view>
-  <view class="overview-bottom">
-    <view class="panel overview-ledger"><view class="section-title"><text>最近流水 <text class="count-label">{{totals.count}} 笔</text></text><button class="text-btn" @click="go('ledger')">全部流水 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view><Transactions :month="today.slice(0,7)" :limit="3"/><view v-if="!totals.count" class="overview-first"><view class="empty-symbol"><AppIcon src="/static/ui/ledger.svg"/></view><text class="strong">从今天的第一笔开始</text><text class="meta">午饭、通勤，或者刚收到的工资。</text><button class="primary" @click="go('entry')">记下第一笔</button></view></view>
+  <view v-if="hasModule('bottom')" class="overview-bottom" :style="{order: moduleOrder('bottom')}">
+    <view class="panel overview-ledger"><view class="section-title"><text>最近流水 <text class="count-label">{{totals.count}} 笔</text></text><button class="text-btn" @click="go('ledger')">全部流水 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view><Transactions :month="today.slice(0,7)" :limit="3" hide-empty/><view v-if="!totals.count" class="overview-first empty-state"><image class="empty-art" :src="uiArt('empty-ledger')" mode="aspectFit"/><text class="strong">从今天的第一笔开始</text><text class="meta">午饭、通勤，或者刚收到的工资。</text><button class="primary" @click="go('entry')">记下第一笔</button></view></view>
     <view class="overview-side">
-      <view class="panel asset-glance"><view class="section-title"><text>资产与净值</text><button class="text-btn" @click="go('assets')">管理 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view><button class="asset-total-link" @click="go('assets')"><text class="meta">已登记资产 <text>{{ledger.holdings.length}} 项</text></text><text class="value">{{money(total)}}</text></button>
-        <view v-if="debts.totalRemaining>0||(ledger.debts?.length??0)>0" class="networth-line">
-          <view><text class="meta">净资产（扣除待还）</text><text class="strong num" :class="debts.netWorth<0?'negative':''">{{money(debts.netWorth)}}</text></view>
-          <button class="text-btn" @click="go('debts')">待还 {{money(debts.totalRemaining)}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button>
+      <view class="panel asset-glance"><view class="section-title"><text>资产与净值</text><button class="text-btn" @click="go('assets')">管理 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view><button class="asset-total-link" @click="go('assets')"><text class="meta">已登记资产 {{ledger.holdings.length}} 项<template v-if="debts.accountAssets>0"> · 账户 {{dMoney(debts.accountAssets)}}</template></text><text class="value">{{dMoney(debts.assets)}}</text></button>
+        <view v-if="debts.totalLiabilities>0||(ledger.debts?.length??0)>0||(ledger.accounts?.length??0)>0" class="networth-line">
+          <view><text class="meta">净资产（扣除待还）</text><text class="strong num" :class="debts.netWorth<0?'negative':''">{{dMoney(debts.netWorth)}}</text></view>
+          <button class="text-btn" @click="debts.totalRemaining>0?go('debts'):go('accounts')">{{debts.totalLiabilities>0?'待还 '+dMoney(debts.totalLiabilities):'资金账户'}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button>
         </view>
-        <view class="asset-income-line"><view><text class="meta">本月收益到账</text><text class="strong num positive">{{money(totals.yieldIncome)}}</text></view><button class="text-btn" @click="go('payments')">付息计划 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
+        <view class="asset-income-line"><view><text class="meta">本月收益到账</text><text class="strong num positive">{{dMoney(totals.yieldIncome)}}</text></view><button class="text-btn" @click="go('payments')">付息计划 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
         <button v-for="row in due.slice(0,2)" :key="row.asset.id" class="row maturity-row" @click="go('holding',{id:row.asset.id})"><view class="maturity-dot"/><view class="grow"><text>{{row.asset.name}}</text><text class="meta">{{row.info.daysLeft!<0?'已到期，请核对':row.info.daysLeft===0?'今天到期':row.info.daysLeft+' 天后到期'}}</text></view><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button>
       </view>
     </view>
   </view>
+  </view>
 </PageShell></template>
 <style>
-.overview-top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px}.budget-card{padding:26px 28px 17px;background:#173f4a;border-radius:22px;color:#fff;min-width:0;display:flex;flex-direction:column}.budget-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.budget-label{font-size:14px;color:#d3e3e5}.budget-card .seg{background:#ffffff0f;padding:3px;border:1px solid #ffffff15;border-radius:8px}.shell .budget-card .chip{color:#a9c7cd;font-size:11px;padding:4px 9px;min-height:29px}.shell .budget-card .chip.on{background:#d6ede4;color:#24514e;box-shadow:none;border-radius:5px}.budget-card .amount{color:#fff;font-size:48px;letter-spacing:-1.4px;margin:18px 0 6px}.budget-card .amount.negative{color:#ffb7a0}.budget-explanation{color:#9fbbc1;font-size:11px;line-height:1.6}
-.budget-meter{height:6px;border-radius:99px;background:#ffffff1c;overflow:hidden;margin:14px 0 2px}.budget-meter-fill{height:100%;border-radius:99px;background:#7fe0c4;transition:width .25s ease}.budget-meter-fill.warn{background:#ff9f84}
-.budget-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 18px}.budget-breakdown text{display:block;color:#9dbcc1;font-size:10px}.budget-breakdown text+text{font-family:"Aptos","Segoe UI",sans-serif;font-size:16px;color:#e9f2f2;margin-top:5px;overflow-wrap:anywhere}.budget-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #ffffff17;padding-top:9px;margin-top:auto}.budget-footer>text{font-size:11px;color:#9fbdc4}.shell .budget-footer .text-btn{font-size:11px;color:#d7ebe8;font-weight:500;min-height:30px}
-.overview-cashflow{padding:23px 24px}.overview-cashflow .section-title{margin-bottom:15px}.cashflow-item{display:flex;align-items:center;gap:12px;padding:9px 0}.cashflow-symbol{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;font-size:20px;flex:none}.income-symbol{color:var(--accent);background:var(--accent-soft)}.expense-symbol{color:var(--warm-text);background:var(--warm-soft)}.cashflow-item .value{font-size:25px;font-weight:650;line-height:1.3}.cashflow-item .meta{font-size:11px;margin-bottom:2px}.cashflow-item>image,.cashflow-item>.app-icon{width:25px;height:25px;opacity:.2}.cashflow-balance{border-top:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;margin-top:17px;padding-top:14px;font-size:12px;color:var(--text-muted)}.cashflow-balance .strong{font-size:17px;color:var(--text-main)}.refund-note{font-size:10px;text-align:right}
-.quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:17px 10px;margin:20px 0 22px}.quick-actions button{display:flex;gap:12px;align-items:center;justify-content:center;font-size:13px;font-weight:600;min-width:0;background:transparent}.quick-actions button+button{border-left:1px solid var(--border)}.quick-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;flex:none}.quick-icon image,.quick-icon .app-icon{width:21px;height:21px;opacity:.8}.quick-icon.warm{background:var(--warm-soft)}.quick-icon.green{background:var(--accent-soft)}.quick-icon.blue{background:var(--blue-soft)}.quick-icon.violet{background:var(--violet-soft)}.quick-caption{display:block;font-size:10px;font-weight:400;color:var(--text-muted);margin-top:3px}
-.pending-banner{margin:0 0 22px;padding:18px 22px;border-color:var(--accent-soft)}.pending-banner .section-title{margin-bottom:8px}.pending-list{display:grid;gap:2px}.pending-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--border)}.pending-item:first-child{border-top:0;padding-top:4px}.compact-btn{min-height:36px;padding:6px 13px;font-size:12px!important;flex:none}
-.overview-bottom{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px;align-items:start}.overview-side{display:grid;gap:20px}.count-label{font-size:11px;color:var(--text-muted);font-weight:400;margin-left:7px}.overview-ledger{min-height:0}.overview-ledger .transactions .day-heading{background:transparent}.asset-total-link{display:block;text-align:left;width:100%;background:transparent}.asset-total-link .meta{display:flex;gap:9px;align-items:center}.asset-total-link .meta text{background:var(--surface-soft);color:var(--text-muted);font-size:10px;padding:1px 6px;border-radius:4px}.asset-total-link>.value{display:block;font-size:30px;letter-spacing:-1px;font-weight:650;margin:7px 0 15px}.networth-line,.asset-income-line{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding:12px 0}.asset-income-line{padding-bottom:0}.asset-income-line .strong,.networth-line .strong{font-size:18px}.asset-income-line .text-btn,.networth-line .text-btn{font-size:11px}.maturity-row{font-size:12px;margin-top:12px;border-top:1px solid var(--border);min-height:52px;padding:12px 0}.maturity-dot{height:7px;width:7px;background:var(--warm-text);border-radius:50%;flex:none}.maturity-row .meta{font-size:10px}.overview-first{padding:17px 0 30px;display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center}.empty-symbol{display:grid;place-items:center;width:62px;height:62px;background:var(--accent-soft);border-radius:21px;margin-bottom:8px}.empty-symbol image,.empty-symbol .app-icon{width:27px;height:27px;opacity:.55}.overview-first .primary{margin-top:10px}.overview-ledger .transactions>.empty{display:none}
-@media(max-width:1100px){.overview-top,.overview-bottom{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px}.budget-card{padding:23px 22px 15px}.budget-card .amount{font-size:43px}.quick-actions{padding-inline:5px}.quick-actions button{gap:8px}.quick-icon{width:35px;height:35px}.quick-caption{font-size:9px}.overview-cashflow{padding:21px}}
-@media(max-width:900px){.overview-top,.overview-bottom{grid-template-columns:minmax(0,1fr)}.overview-top{gap:18px}.budget-card{padding:25px 26px 15px}.budget-card .amount{font-size:44px}.overview-cashflow{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}.overview-cashflow .section-title,.cashflow-balance,.refund-note{grid-column:1/-1}.cashflow-item{padding:0}.cashflow-balance{margin-top:17px}.quick-actions{margin-top:18px}.quick-actions button{gap:9px}.quick-caption{font-size:10px}.overview-side{grid-template-columns:repeat(2,minmax(0,1fr))}.asset-glance{grid-column:1/-1}.overview-ledger{min-height:280px}.page-overview .page-actions{display:none}.overview-cashflow .section-title{margin-bottom:18px}}
-@media(max-width:480px){.budget-card{padding:22px 20px 13px;border-radius:20px}.budget-top{gap:8px}.budget-label{font-size:13px}.shell .budget-card .chip{font-size:10px;padding:4px 7px}.budget-card .amount{font-size:41px;margin-top:18px}.budget-breakdown{margin-top:16px;margin-bottom:15px}.budget-breakdown text+text{font-size:15px}.budget-footer>text{font-size:10px}.quick-actions{padding:15px 4px;border-radius:16px}.quick-actions button{flex-direction:column;gap:7px;font-size:11px}.quick-caption{display:none}.quick-icon{width:37px;height:37px;border-radius:12px}.quick-icon image,.quick-icon .app-icon{width:19px;height:19px}.quick-actions button+button{border:0}.pending-banner{padding:16px}.pending-item{flex-wrap:wrap}.overview-cashflow{padding:20px 18px;gap:0 14px}.cashflow-item{gap:9px}.cashflow-symbol{width:31px;height:33px;font-size:18px;border-radius:10px}.cashflow-item>image,.cashflow-item>.app-icon{display:none}.cashflow-item .value{font-size:22px}.overview-side{grid-template-columns:minmax(0,1fr)}.asset-glance{grid-column:auto}.asset-total-link>.value{font-size:29px}.cashflow-balance .strong{font-size:16px}}
-@media(max-width:375px){.budget-card{padding-inline:16px}.budget-card .amount{font-size:37px}.shell .budget-card .chip{padding-inline:5px;font-size:9px}.budget-label{font-size:12px}.budget-breakdown text+text{font-size:13px}.cashflow-item{gap:6px}.cashflow-item .value{font-size:19px}.cashflow-symbol{width:26px;height:29px;font-size:17px}.overview-cashflow{gap:0 10px}}
-.budget-mobile-flow{display:none}.overview-ledger .transaction-row:last-child{border-bottom:0}
-@media(max-width:900px){.overview-cashflow,.asset-glance,.budget-breakdown{display:none}.overview-side{display:none}.budget-mobile-flow{display:flex;align-items:center;gap:22px;text-align:left;margin:16px 0 13px;padding:0;background:transparent!important}.budget-mobile-flow>view{flex:1;min-width:0}.budget-mobile-flow text{display:block;font-size:11px;color:#b9d1d4}.budget-mobile-flow .num{font-size:19px;font-weight:600;color:#f2f8f7;margin-top:5px;overflow-wrap:anywhere}.budget-mobile-flow .flow-chevron{font-size:22px}.overview-ledger{min-height:0}.overview-ledger .section-title{margin-bottom:8px}.overview-ledger .transaction-row{min-height:65px;padding-block:12px}.overview-first{padding:12px 0}.overview-first .empty-symbol{display:none}.budget-card .amount{margin:13px 0 5px}.quick-actions{margin:16px 0}.budget-card{padding-top:21px}.budget-footer{padding-top:5px}}
-@media(max-width:600px){.page-overview .titlebar{display:none}.page-overview .main{padding-bottom:calc(86px + env(safe-area-inset-bottom))}.budget-card{padding:18px 19px 10px}.budget-card .amount{font-size:38px}.shell .budget-card .chip{font-size:11px;min-height:36px}.budget-mobile-flow{margin:14px 0 11px}.budget-mobile-flow .num{font-size:18px}.quick-actions{padding-block:12px}.overview-ledger{padding:16px}.overview-ledger .transaction-row{min-height:61px}.budget-footer>text{font-size:11px}}
-@media(max-width:375px){.budget-top{flex-wrap:wrap}.budget-card{padding-inline:15px}.budget-card .amount{font-size:34px}.budget-mobile-flow .num{font-size:16px}.budget-footer{flex-wrap:wrap;gap:0}.budget-footer .text-btn{margin-left:auto}}
-.budget-card.long-value .amount{font-size:clamp(20px,3.4vw,42px)}@media(max-width:900px){.budget-card.long-value .amount{font-size:clamp(20px,5.3vw,34px);white-space:nowrap}.budget-mobile-flow.wide-values{display:block;position:relative;padding-right:15px}.budget-mobile-flow.wide-values>view{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:8px}.budget-mobile-flow.wide-values .num{font-size:15px;margin:0;white-space:nowrap}.budget-mobile-flow.wide-values .flow-chevron{position:absolute;right:0;top:12px}}
+.onboarding-card{margin:0 0 18px}
+.ob-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.ob-head .h2{display:block}
+.onboarding-art{width:68px;height:68px;flex:none}
+.ob-dots{display:flex;align-items:center;gap:5px;margin-top:4px}
+.ob-dot{width:18px;height:5px;border-radius:999px;background:var(--border)}
+.ob-dot.on{background:var(--accent)}
+.ob-dots .meta{margin-left:4px}
+.ob-chips{margin:12px 0}
+.pinned-tpl-bar{margin:0 0 16px;padding:16px 20px}.pinned-tpl-bar .section-title{margin-bottom:10px}
+.overview-flow-stack{display:flex;flex-direction:column}
+.overview-top{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;align-items:stretch}
+
+/* Budget hero */
+.budget-card{position:relative;overflow:hidden;background:var(--hero-fill);color:#fff;border-radius:26px;padding:24px 26px 16px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 16px 34px rgba(11,125,108,.28);isolation:isolate}
+.budget-card::before{content:'';position:absolute;right:-60px;top:-80px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),rgba(255,255,255,0) 70%);z-index:-1}
+.budget-card::after{content:'';position:absolute;left:-40px;bottom:-90px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(242,181,58,.28),rgba(242,181,58,0) 70%);z-index:-1}
+.budget-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.budget-label{font-size:14px;font-weight:600;opacity:.9}
+.info-pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:1;background:rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:0 12px;font-size:12px;font-weight:600;height:28px}
+.budget-card .amount{color:#fff;margin:2px 0 6px;font-size:44px}
+.budget-card .amount.negative{color:#ffd2c7}
+.budget-explanation{font-size:12.5px;opacity:.88;line-height:1.55}
+.budget-meter{height:8px;background:rgba(255,255,255,.2);border-radius:999px;overflow:hidden;margin:16px 0 14px}
+.budget-meter-fill{height:100%;background:linear-gradient(90deg,#9ff3d7,#ffffff);border-radius:999px}
+.budget-meter-fill.warn{background:linear-gradient(90deg,#ffc3a6,#ff8f73)}
+.budget-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.budget-breakdown>view{min-width:0;background:rgba(255,255,255,.12);border-radius:14px;padding:10px 12px}
+.budget-breakdown text{display:block;font-size:11px;opacity:.8}
+.budget-breakdown text:last-child{font-size:15px;font-weight:700;opacity:1;margin-top:3px;font-variant-numeric:tabular-nums}
+.budget-mobile-flow{display:none;color:#fff;text-align:left}
+.budget-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding-top:10px;border-top:1px solid rgba(255,255,255,.16);font-size:12px;opacity:.95}
+.budget-footer .text-btn{color:#fff;font-size:12.5px;min-height:32px;padding:4px 0 4px 8px;font-weight:700}
+
+/* Cashflow side */
+.overview-cashflow{padding:22px 22px}
+.overview-cashflow .section-title{margin-bottom:12px}
+.cashflow-item{display:flex;align-items:center;gap:12px;padding:10px 0}
+.cashflow-symbol{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;flex:none}
+.cashflow-symbol .app-icon{width:20px;height:20px}
+.income-symbol{background:var(--accent-soft);color:var(--positive)}
+.expense-symbol{background:var(--coral-soft);color:var(--negative)}
+.cashflow-item .value{font-size:22px;font-weight:750;display:block}
+.cashflow-balance{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--surface-soft);font-size:13px}
+.refund-note{margin-top:8px;font-size:11px}
+
+/* Quick actions */
+.quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 18px}
+.quick-actions button{display:flex;align-items:center;gap:12px;padding:14px 14px;border-radius:20px;text-align:left;background:var(--surface);border:1px solid var(--border);box-shadow:var(--card-shadow);min-width:0}
+.quick-actions button>view:last-child{min-width:0}
+.quick-actions text{display:block;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quick-caption{font-weight:500!important;font-size:11.5px!important;color:var(--text-muted);margin-top:1px}
+.quick-icon{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;flex:none}
+.quick-icon .app-icon{width:21px;height:21px}
+.quick-icon.warm{background:var(--coral-soft);color:var(--negative)}
+.quick-icon.green{background:var(--accent-soft);color:var(--accent-strong)}
+.quick-icon.blue{background:var(--blue-soft);color:var(--blue-text)}
+.quick-icon.violet{background:var(--violet-soft);color:var(--violet-text)}
+
+/* Pending */
+.pending-banner{margin:0 0 18px;padding:18px 20px}
+.pending-banner .section-title{margin-bottom:6px;flex-wrap:wrap;row-gap:4px}
+.pending-banner .section-title>text:first-child{white-space:nowrap}
+.pending-list{display:grid;gap:2px}
+.pending-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--border)}
+.pending-item:last-child{border-bottom:0;padding-bottom:0}
+
+
+/* Bottom */
+.overview-bottom{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+.overview-side{display:grid;gap:18px}
+.count-label{font-size:11px;color:var(--text-muted);font-weight:500;margin-left:6px}
+.overview-first{padding-top:6px}
+.asset-total-link{display:block;width:100%;text-align:left;padding:14px 16px;border-radius:16px;background:var(--surface-soft)}
+.asset-total-link .value{display:block;font-size:28px;font-weight:750;margin-top:2px}
+.networth-line,.asset-income-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid var(--border)}
+.networth-line text,.asset-income-line text{display:block}
+.maturity-row{min-height:48px;padding:10px 0}
+.maturity-dot{width:8px;height:8px;border-radius:50%;background:var(--gold);flex:none}
+
+@media(max-width:900px){
+  .overview-top,.overview-bottom{grid-template-columns:minmax(0,1fr)}
+  .overview-cashflow,.asset-glance,.budget-breakdown,.overview-side{display:none}
+  .budget-mobile-flow{display:flex;align-items:center;gap:10px;text-align:left;margin-top:14px;width:100%;padding:0}
+  .budget-mobile-flow>view{flex:1;min-width:0;background:rgba(255,255,255,.14);border-radius:14px;padding:9px 12px}
+  .budget-mobile-flow text{display:block;font-size:11px;opacity:.85}
+  .budget-mobile-flow .num{font-size:16px;font-weight:750;opacity:1;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .budget-mobile-flow>.app-icon{flex:none;opacity:.8}
+}
+@media(max-width:600px){
+  .budget-card{padding:20px 18px 12px;border-radius:24px}
+  .budget-card .amount{font-size:38px}
+  .quick-actions{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+  .quick-actions button{flex-direction:column;gap:6px;padding:12px 2px 10px;text-align:center;align-items:center;border-radius:18px}
+  .quick-caption{display:none!important}
+  .quick-actions text{font-size:12px}
+  .pending-item{flex-wrap:wrap}
+}
+.budget-card.long-value .amount{font-size:clamp(20px,3.4vw,42px)}
+@media(max-width:900px){.budget-card.long-value .amount{font-size:clamp(20px,5.3vw,34px);white-space:nowrap}.budget-mobile-flow.wide-values{flex-wrap:wrap}}
 </style>

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { basicAuthorization, canonicalDavDirectory, DavError, emptyDav, exchangeDav, maxDavBytes, mergeDav, parseDav, utf8Bytes } from '../src/domain/webdav.ts'
+import { basicAuthorization, canonicalDavDirectory, DavError, emptyDav, exchangeDav, isHttpDav, maxDavBytes, mergeDav, parseDav, utf8Bytes } from '../src/domain/webdav.ts'
 import { reconcileDav } from '../src/domain/ledger-sync.ts'
 import { emptyLedger } from '../src/domain/finance.ts'
 
@@ -133,7 +133,12 @@ test('损坏记录、重复记录、超限 Unicode 账本拒绝解析', () => {
 
 test('URL 不泄漏凭据且 UTF-8 Basic Auth 编码正确', () => {
   assert.equal(canonicalDavDirectory(' https://DAV.Example.com/账本/ '), 'https://dav.example.com/账本/')
-  for (const url of ['https://name:password@dav.example.com/', 'http://dav.example.com/', 'https://dav.example.com/?key=secret', 'https://dav.example.com/%2e%2e/', 'https://dav.example.com/a\\b/', 'https://dav.example.com/data.json', 'https://dav.example.com:99999/']) assert.throws(() => canonicalDavDirectory(url))
+  assert.equal(canonicalDavDirectory('http://192.168.1.10:5244/dav'), 'http://192.168.1.10:5244/dav/')
+  assert.equal(canonicalDavDirectory('http://NAS.Local/MoreBit/'), 'http://nas.local/MoreBit/')
+  assert.equal(canonicalDavDirectory('http://dav.example.com/'), 'http://dav.example.com/')
+  assert.equal(isHttpDav('http://192.168.1.10:5244/dav/'), true)
+  assert.equal(isHttpDav('https://dav.example.com/'), false)
+  for (const url of ['https://name:password@dav.example.com/', 'ftp://dav.example.com/', 'https://dav.example.com/?key=secret', 'https://dav.example.com/%2e%2e/', 'https://dav.example.com/a\\b/', 'https://dav.example.com/data.json', 'https://dav.example.com:99999/']) assert.throws(() => canonicalDavDirectory(url))
   assert.equal(basicAuthorization('账号', '测试😀'), 'Basic ' + Buffer.from('账号:测试😀').toString('base64'))
   assert.throws(() => basicAuthorization('a:b', 'test'))
   const remote = JSON.stringify(mergeDav(emptyDav(), [change('a')]).document)

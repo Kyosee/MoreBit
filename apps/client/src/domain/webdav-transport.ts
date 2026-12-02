@@ -8,26 +8,66 @@ function bridge(): NativeBridge | undefined {
 }
 export const isDesktop = () => !!bridge() && !(window as Window & { __MOREBIT_MOBILE__?: boolean }).__MOREBIT_MOBILE__
 const secretKey = 'morebit.webdav.secret.v1'
+const passphraseKey = 'morebit.webdav.e2e.v1'
 let sessionSecret: { server: string; account: string; password: string } | undefined
+let sessionPassphrase: { server: string; account: string; passphrase: string } | undefined
 const same = (a: { server: string; account: string }, b: { server: string; account: string }) => a.server === b.server && a.account === b.account
-export async function rememberDav(connection: DavConnection, password: string) {
+export async function rememberDav(connection: DavConnection, password: string, passphrase?: string) {
   if (isDesktop()) {
     await bridge()!.core.invoke('webdav_password', { server: connection.server, account: connection.account, password: connection.remember ? password : null })
+    if (connection.encrypted) {
+      await bridge()!.core.invoke('webdav_password', { server: connection.server, account: connection.account + '#e2e', password: connection.remember && passphrase ? passphrase : null })
+    }
   } else {
     try {
       if (connection.remember) uni.setStorageSync(secretKey, { server: connection.server, account: connection.account, password })
       else uni.removeStorageSync(secretKey)
+      if (connection.encrypted && connection.remember && passphrase) uni.setStorageSync(passphraseKey, { server: connection.server, account: connection.account, passphrase })
+      else uni.removeStorageSync(passphraseKey)
     } catch { throw new DavError('授权密码无法保存，请检查设备空间') }
   }
   sessionSecret = { server: connection.server, account: connection.account, password }
+  sessionPassphrase = passphrase ? { server: connection.server, account: connection.account, passphrase } : undefined
 }
 export async function forgetDav(connection: DavConnection) {
   sessionSecret = undefined
-  if (isDesktop()) await bridge()!.core.invoke('webdav_password', { server: connection.server, account: connection.account, password: null })
-  else uni.removeStorageSync(secretKey)
+  sessionPassphrase = undefined
+  if (isDesktop()) {
+    await bridge()!.core.invoke('webdav_password', { server: connection.server, account: connection.account, password: null })
+    if (connection.encrypted) {
+      await bridge()!.core.invoke('webdav_password', { server: connection.server, account: connection.account + '#e2e', password: null }).catch(() => {})
+    }
+  } else {
+    uni.removeStorageSync(secretKey)
+    uni.removeStorageSync(passphraseKey)
+  }
 }
 export function hasDavPassword(connection: DavConnection) {
   return !!(sessionSecret && same(sessionSecret, connection) || connection.remember)
+}
+export function getSessionPassphrase(connection: DavConnection): string | undefined {
+  if (sessionPassphrase && same(sessionPassphrase, connection)) return sessionPassphrase.passphrase
+  if (connection.remember && !isDesktop()) {
+    try {
+      const saved = uni.getStorageSync(passphraseKey)
+      if (saved && same(saved, connection)) return saved.passphrase
+    } catch { /* ignore */ }
+  }
+  return undefined
+}
+export async function resolveDavPassphrase(connection: DavConnection): Promise<string | undefined> {
+  const local = getSessionPassphrase(connection)
+  if (local) return local
+  if (connection.encrypted && connection.remember && isDesktop()) {
+    try {
+      const value = await bridge()!.core.invoke<string | null>('webdav_get_passphrase', { server: connection.server, account: connection.account + '#e2e' })
+      if (value) {
+        sessionPassphrase = { server: connection.server, account: connection.account, passphrase: value }
+        return value
+      }
+    } catch { /* ignore */ }
+  }
+  return undefined
 }
 export async function requestDav(connection: DavConnection, request: DavRequest, explicitPassword?: string): Promise<DavResponse> {
   const server = canonicalDavDirectory(connection.server)
@@ -38,10 +78,11 @@ export async function requestDav(connection: DavConnection, request: DavRequest,
   }
   if (!password && !isDesktop()) throw new DavError('请输入授权密码以继续同步')
   if (bridge()) {
-    try { return await bridge()!.core.invoke<DavResponse>('webdav_request', { server, account: connection.account, password: password ?? null, ...request, body: request.body ?? null, etag: request.etag ?? null, create: !!request.create }) }
+    try { return await bridge()!.core.invoke<DavResponse>('webdav_request', { server, account: connection.account, password: password ?? null, ...request, body: request.body ?? null, etag: request.etag ?? null, create: !!request.create, file: request.file ?? null }) }
     catch (error) { throw new DavError(typeof error === 'string' ? error : 'WebDAV 连接失败，更改已保存在本机', typeof error === 'string' && error.includes('连接失败')) }
   }
   if (!password) throw new DavError('请输入授权密码以继续同步')
+  const targetFile = request.file || davFile
   const header: Record<string, string> = { Authorization: basicAuthorization(connection.account, password), 'Cache-Control': 'no-cache', Accept: 'application/json' }
   if (request.method === 'PUT') {
     header['Content-Type'] = 'application/json; charset=utf-8'
@@ -52,7 +93,7 @@ export async function requestDav(connection: DavConnection, request: DavRequest,
   // #ifdef H5
   const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 20000)
   try {
-    const response = await fetch(server + davFile, { method: request.method, headers: header, body: request.body, redirect: 'error', credentials: 'omit', cache: 'no-store', signal: controller.signal })
+    const response = await fetch(server + targetFile, { method: request.method, headers: header, body: request.body, redirect: 'error', credentials: 'omit', cache: 'no-store', signal: controller.signal })
     if (Number(response.headers.get('content-length')) > maxDavBytes) throw new DavError('云端账本过大，未改动本机数据')
     const reader = response.body?.getReader(), chunks: Uint8Array[] = []
     let size = 0
@@ -74,7 +115,7 @@ export async function requestDav(connection: DavConnection, request: DavRequest,
   // #endif
   // #ifndef H5
   return new Promise((resolve, reject) => uni.request({
-    url: server + davFile, method: request.method, data: request.body, header, timeout: 20000, dataType: 'text',
+    url: server + targetFile, method: request.method, data: request.body, header, timeout: 20000, dataType: 'text',
     success(response) {
       const body = typeof response.data === 'string' ? response.data : JSON.stringify(response.data)
       if (utf8Bytes(body) > maxDavBytes) { reject(new DavError('云端账本过大，未改动本机数据')); return }

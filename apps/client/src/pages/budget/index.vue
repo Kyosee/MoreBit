@@ -1,25 +1,50 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { computed, ref, watch } from 'vue'
 import PageShell from '../../components/PageShell.vue'
-import { budget, money, moveMonths, parseMoney, planFor, type Flow, type RecurringItem } from '../../domain/finance'
+import SwitchField from '../../components/SwitchField.vue'
+import { budget, moveMonths, parseMoney, planFor, type Flow, type RecurringItem } from '../../domain/finance'
 import { flowLabels, salaryEntries, saveMonthlyPlan } from '../../domain/bookkeeping'
 import { categoryIcon, commonExpenses, defaultFixed, incomeCategories } from '../../domain/categories'
-import { bookRecurring, deleteRecurring, saveRecurring, toggleRecurring } from '../../domain/recurring'
-import { edit, ledger, today, uuid } from '../../domain/store'
+import { bookRecurring, deleteRecurring, isBookedInCurrentCycle, recurringCycleLabel, saveRecurring, toggleRecurring } from '../../domain/recurring'
+import {
+  categoryBudgetStatus,
+  deleteCategoryBudget,
+  detectRecurringCandidates,
+  RECURRING_LIBRARY,
+  rolloverMonthSurplus,
+  saveCategoryBudget,
+  suggestCategoryBudgetsFromLastMonth,
+} from '../../domain/convenience'
+import { edit, formatMoney, ledger, today, uuid } from '../../domain/store'
 import { notify, go } from '../../domain/navigation'
 
-const tab = ref<'预算' | '周期' | '明细'>('预算')
-const current = planFor(ledger.value, today.value)
+const dMoney = (cents: number) => formatMoney(cents)
+const plainMoney = (cents: number) => formatMoney(cents, false)
+const tab = ref<'预算' | '分类预算' | '周期' | '明细'>('预算')
+onLoad(options => { if (options?.tab === 'recurring') tab.value = '周期'; else if (options?.tab === 'category') tab.value = '分类预算' })
+const current = computed(() => planFor(ledger.value, today.value))
 const numbers = computed(() => budget(ledger.value, today.value))
 const labels = { opening: '本月可用期初余额', fixed: '本月固定账单预留', reserve: '其他专项预留', salary: '每月税后工资', saving: '按计划每月可为心愿存下' }
 const keys = Object.keys(labels) as (keyof typeof labels)[]
-const values = ref(Object.fromEntries(keys.map(key => [key, String(current[key] / 100)])) as Record<keyof typeof labels, string>)
-const payday = ref(String(current.payday)), error = ref('')
+const values = ref(Object.fromEntries(keys.map(key => [key, String(current.value[key] / 100)])) as Record<keyof typeof labels, string>)
+const payday = ref(String(current.value.payday)), error = ref('')
+watch(current, nextPlan => {
+  for (const key of keys) values.value[key] = String(nextPlan[key] / 100)
+  payday.value = String(nextPlan.payday)
+})
+const activeAccounts = computed(() => [...(ledger.value.accounts ?? [])].filter(a => !a.archived).sort((a, b) => a.order - b.order))
+const activeWishes = computed(() => ledger.value.wishes.filter(w => w.status !== 'completed'))
+const rolloverWishId = ref(ledger.value.preferences.monthRolloverWishId || activeWishes.value[0]?.id || '')
+watch(activeWishes, list => {
+  if (!list.length) rolloverWishId.value = ''
+  else if (!list.some(w => w.id === rolloverWishId.value)) rolloverWishId.value = list[0].id
+})
 const salaries = computed(() => salaryEntries(ledger.value, today.value.slice(0, 7)))
 const paid = computed(() => salaries.value.length > 0)
 
 function readPlan() {
-  const p = { ...current }
+  const p = { ...current.value }
   for (const key of keys) p[key] = parseMoney(values.value[key] || '0', true)
   p.payday = Number(payday.value)
   if (!Number.isInteger(p.payday) || p.payday < 1 || p.payday > 31) throw Error('发薪日为 1 至 31')
@@ -47,27 +72,123 @@ const due = computed(() => {
 })
 
 const currentMonth = computed(() => today.value.slice(0, 7))
+const catBudgets = computed(() => categoryBudgetStatus(ledger.value, currentMonth.value, today.value))
+const catBudgetCategory = ref('餐饮')
+const catBudgetLimit = ref('')
+const catBudgetError = ref('')
+
+function addCatBudget() {
+  try {
+    catBudgetError.value = ''
+    const limitCents = parseMoney(catBudgetLimit.value)
+    edit(data => {
+      saveCategoryBudget(data, { id: uuid(), month: currentMonth.value, category: catBudgetCategory.value, limitCents })
+    })
+    catBudgetLimit.value = ''
+    notify('已保存分类预算')
+  } catch (problem) {
+    catBudgetError.value = (problem as Error).message
+  }
+}
+function removeCatBudget(id: string) {
+  edit(data => deleteCategoryBudget(data, id))
+  notify('已删除分类预算')
+}
+const prevMonth = computed(() => moveMonths(currentMonth.value + '-01', -1).slice(0, 7))
+const alreadyRolledPrev = computed(() => (ledger.value.preferences.monthRolloverHistory ?? []).includes(prevMonth.value))
+function applyRollover(target: 'next_month' | 'wish') {
+  try {
+    let msg = ''
+    edit(data => {
+      if (target === 'wish' && rolloverWishId.value) {
+        data.preferences.monthRolloverWishId = rolloverWishId.value
+      }
+      const res = rolloverMonthSurplus(data, prevMonth.value, currentMonth.value, target, today.value, {
+        wishId: target === 'wish' ? (rolloverWishId.value || undefined) : undefined,
+      })
+      msg = res.alreadyRolled
+        ? `${prevMonth.value} 结余此前已结转过`
+        : res.rolledCents > 0
+          ? `已将 ${prevMonth.value} 结余 ${plainMoney(res.rolledCents)} 转入${target === 'wish' ? '心愿进度（不扣减本月预算）' : '本月期初可用'}`
+          : `${prevMonth.value} 暂无可结转正结余`
+    })
+    notify(msg)
+  } catch (err) {
+    notify((err as Error).message)
+  }
+}
+function applyBudgetSuggestions() {
+  const suggestions = suggestCategoryBudgetsFromLastMonth(ledger.value, currentMonth.value)
+  if (!suggestions.length) {
+    notify('上月暂无足够消费数据')
+    return
+  }
+  edit(data => {
+    for (const s of suggestions) {
+      saveCategoryBudget(data, { id: uuid(), month: currentMonth.value, category: s.category, limitCents: s.limitCents })
+    }
+  })
+  notify(`已按上月消费生成 ${suggestions.length} 项分类预算`)
+}
+
 const recurringRows = computed(() => (ledger.value.recurring ?? []).map(item => {
-  const status = !item.enabled ? '已停用' : item.lastBookedMonth === currentMonth.value ? '本月已入账' : '待入账'
-  const canBook = item.enabled && item.lastBookedMonth !== currentMonth.value
+  const booked = isBookedInCurrentCycle(item, today.value)
+  const status = !item.enabled ? '已停用' : booked ? '本周期已入账' : '待入账'
+  const canBook = item.enabled && !booked
   return { item, status, canBook }
 }))
+const detectedCandidates = computed(() => detectRecurringCandidates(ledger.value))
 
 const recFlowOptions: { id: 'fixed' | 'expense' | 'income'; label: string }[] = [
   { id: 'fixed', label: '固定账单' },
   { id: 'expense', label: '日常支出' },
   { id: 'income', label: '固定收入' },
 ]
+const recEditingId = ref('')
 const recName = ref('')
 const recFlow = ref<'fixed' | 'expense' | 'income'>('fixed')
 const recCategory = ref('房租')
 const recAmount = ref('')
 const recDay = ref('1')
+const recMonth = ref(String(Number(today.value.slice(5, 7))))
+const recAccountId = ref('')
 const recNote = ref('')
+const recInterval = ref<'monthly' | 'weekly' | 'yearly'>('monthly')
+const recAutoBook = ref(false)
 const recError = ref('')
 
+function resetRecForm() {
+  recEditingId.value = ''
+  recName.value = ''
+  recFlow.value = 'fixed'
+  recCategory.value = '房租'
+  recAmount.value = ''
+  recDay.value = '1'
+  recMonth.value = String(Number(today.value.slice(5, 7)))
+  recAccountId.value = ''
+  recNote.value = ''
+  recInterval.value = 'monthly'
+  recAutoBook.value = false
+  recError.value = ''
+}
+
+function editRecurringItem(item: RecurringItem) {
+  recEditingId.value = item.id
+  recName.value = item.name
+  recFlow.value = (item.flow === 'income' || item.flow === 'expense' ? item.flow : 'fixed')
+  recCategory.value = item.category
+  recAmount.value = String(item.cents / 100)
+  recDay.value = String(item.dayOfMonth)
+  recMonth.value = String(item.monthOfYear ?? 1)
+  recAccountId.value = item.accountId || ''
+  recNote.value = item.note
+  recInterval.value = item.interval ?? 'monthly'
+  recAutoBook.value = Boolean(item.autoBook)
+  recError.value = ''
+}
+
 const categoryChips = computed(() =>
-  recFlow.value === 'fixed' ? defaultFixed : recFlow.value === 'income' ? incomeCategories.slice(0, 8) : commonExpenses
+  recFlow.value === 'fixed' ? defaultFixed : recFlow.value === 'income' ? incomeCategories.slice(0, 8) : commonExpenses,
 )
 
 function pickRecFlow(nextFlow: 'fixed' | 'expense' | 'income') {
@@ -78,26 +199,61 @@ function pickRecFlow(nextFlow: 'fixed' | 'expense' | 'income') {
   }
 }
 
+function prefillFromLibrary(tpl: typeof RECURRING_LIBRARY[number]) {
+  recEditingId.value = ''
+  recName.value = tpl.name
+  recFlow.value = tpl.flow as 'fixed' | 'expense' | 'income'
+  recCategory.value = tpl.category
+  recDay.value = String(tpl.dayOfMonth)
+  recMonth.value = String(tpl.monthOfYear ?? 1)
+  recNote.value = tpl.note
+  recInterval.value = tpl.interval ?? 'monthly'
+  recAutoBook.value = Boolean(tpl.autoBook)
+}
+
+function adoptCandidate(c: ReturnType<typeof detectRecurringCandidates>[number]) {
+  edit(data => {
+    saveRecurring(data, {
+      id: uuid(),
+      name: c.name,
+      flow: c.flow,
+      cents: c.cents,
+      category: c.category,
+      dayOfMonth: c.dayOfMonth,
+      note: '周期识别添加',
+      enabled: true,
+      interval: 'monthly',
+      autoBook: false,
+    })
+  })
+  notify(`已添加周期账单：${c.name}`)
+}
+
 function addRecurring() {
   try {
     recError.value = ''
     const cents = parseMoney(recAmount.value)
     const dayOfMonth = Number(recDay.value)
+    const monthOfYear = recInterval.value === 'yearly' ? Number(recMonth.value) : undefined
+    const existing = recEditingId.value ? (ledger.value.recurring ?? []).find(r => r.id === recEditingId.value) : undefined
     const item: RecurringItem = {
-      id: uuid(),
+      id: recEditingId.value || uuid(),
       name: recName.value,
       flow: recFlow.value as Flow,
       cents,
       category: recCategory.value,
       dayOfMonth,
+      ...(monthOfYear !== undefined ? { monthOfYear } : {}),
+      ...(recAccountId.value ? { accountId: recAccountId.value } : {}),
       note: recNote.value,
-      enabled: true,
+      enabled: existing ? existing.enabled : true,
+      interval: recInterval.value,
+      autoBook: recAutoBook.value,
     }
+    const wasEdit = Boolean(recEditingId.value)
     edit(data => saveRecurring(data, item))
-    recName.value = ''
-    recAmount.value = ''
-    recNote.value = ''
-    notify('已添加周期账单模板')
+    resetRecForm()
+    notify(wasEdit ? '周期账单模板已更新' : '已添加周期账单模板')
   } catch (problem) {
     recError.value = (problem as Error).message
   }
@@ -137,19 +293,19 @@ function removeTemplate(id: string) {
     <view class="toolbar budget-tabs">
       <view class="seg">
         <button
-          v-for="name in (['预算', '周期', '明细'] as const)"
+          v-for="name in (['预算', '分类预算', '周期', '明细'] as const)"
           :key="name"
           class="chip"
           :class="{ on: tab === name }"
           :aria-pressed="tab === name"
           @click="tab = name"
         >
-          {{ name === '预算' ? '安排预算' : name === '周期' ? '周期账单' : '计算明细' }}
+          {{ name === '预算' ? '安排预算' : name === '分类预算' ? '分类限额' : name === '周期' ? '周期账单' : '计算明细' }}
         </button>
       </view>
     </view>
 
-    <view class="budget-layout" :class="{ 'show-recurring': tab === '周期', 'show-details': tab === '明细' }">
+    <view class="budget-layout" :class="{ 'show-cat-budget': tab === '分类预算', 'show-recurring': tab === '周期', 'show-details': tab === '明细' }">
       <view class="panel budget-panel">
         <view class="section-title"><text>安排这个月</text></view>
         <text class="meta budget-intro">填写可用余额和预留，工资实际到账后再确认收入。</text>
@@ -168,26 +324,79 @@ function removeTemplate(id: string) {
             <button class="secondary" :disabled="paid" @click="confirm(true)">{{ paid ? '工资已到账' : '确认工资到账' }}</button>
           </view>
           <view v-if="paid" class="full">
-            <text class="meta">本月已记工资 {{ money(salaries.reduce((sum, item) => sum + item.cents, 0)) }}，修改金额或日期请编辑对应流水。</text>
+            <text class="meta">本月已记工资 {{ dMoney(salaries.reduce((sum, item) => sum + item.cents, 0)) }}，修改金额或日期请编辑对应流水。</text>
             <button class="text-btn" @click="go('ledger', { filter: '收入', category: '工资' })">
               查看工资流水 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg" />
             </button>
+          </view>
+          <view class="field full rollover-box">
+            <text class="field-label">上月（{{ prevMonth }}）结余滚存{{ alreadyRolledPrev ? ' · 已完成结转' : '' }}</text>
+            <view v-if="activeWishes.length > 1 && !alreadyRolledPrev" class="choices rec-cat-chips">
+              <button v-for="w in activeWishes" :key="'rw-'+w.id" class="chip" :class="{ on: rolloverWishId === w.id }" @click="rolloverWishId = w.id">转入心愿：{{ w.name }}</button>
+            </view>
+            <view class="choices">
+              <button class="secondary compact-btn" :disabled="alreadyRolledPrev" @click="applyRollover('next_month')">结余滚入本月可用</button>
+              <button class="secondary compact-btn" :disabled="alreadyRolledPrev || !activeWishes.length" @click="applyRollover('wish')">结余全部投入心愿</button>
+            </view>
           </view>
         </view>
       </view>
 
       <view class="panel metric-list">
         <text class="h2">本月明细</text>
-        <view class="pair"><text>已到账收入</text><text>{{ money(numbers.earned) }}</text></view>
-        <view class="pair"><text>已到账资产收益</text><text>{{ money(numbers.receipts) }}</text></view>
-        <view class="pair"><text>固定账单已付 / 预留</text><text>{{ money(numbers.fixedPaid) }} / {{ money(numbers.fixed) }}</text></view>
-        <view class="pair"><text>心愿拨款</text><text>{{ money(numbers.reserved) }}</text></view>
-        <view class="pair"><text>按到账可花</text><text>{{ money(numbers.cash) }}</text></view>
-        <view class="pair"><text>按日均摊可花</text><text>{{ money(numbers.spread) }}</text></view>
+        <view class="pair"><text>已到账收入</text><text>{{ dMoney(numbers.earned) }}</text></view>
+        <view class="pair"><text>已到账资产收益</text><text>{{ dMoney(numbers.receipts) }}</text></view>
+        <view class="pair"><text>固定账单已付</text><text>{{ dMoney(numbers.fixedPaid) }}</text></view>
+        <view v-if="numbers.debtTransferPaid > 0" class="pair"><text>本月已还贷款本金</text><text>{{ dMoney(numbers.debtTransferPaid) }}</text></view>
+        <view v-if="numbers.autoReserved > 0" class="pair"><text>自动预留待付（未入账周期+待还）</text><text>{{ dMoney(numbers.autoReserved) }}</text></view>
+        <view class="pair"><text>固定与还款总预留</text><text>{{ dMoney(numbers.fixed) }}</text></view>
+        <view class="pair"><text>心愿拨款</text><text>{{ dMoney(numbers.reserved) }}</text></view>
+        <view class="pair"><text>按到账可花</text><text>{{ dMoney(numbers.cash) }}</text></view>
+        <view class="pair"><text>按日均摊可花</text><text>{{ dMoney(numbers.spread) }}</text></view>
         <text class="meta">本月计划发薪日 {{ due }} 日</text>
         <button class="text-btn" @click="go('assets')">
           查看存款与理财 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg" />
         </button>
+      </view>
+
+      <view class="panel cat-budget-panel">
+        <view class="section-title">
+          <text>分类限额预算（{{ currentMonth }}）</text>
+          <button class="text-btn" @click="applyBudgetSuggestions">按上月消费生成建议</button>
+        </view>
+        <view v-if="catBudgets.length" class="cat-budget-list">
+          <view v-for="row in catBudgets" :key="row.budget.id" class="cat-budget-item">
+            <view class="line">
+              <text class="strong">{{ row.budget.category }}</text>
+              <text class="meta" :class="{ negative: row.status === 'over100' }">
+                已花 {{ dMoney(row.spentCents) }} / {{ dMoney(row.budget.limitCents) }}（{{ row.ratio }}%{{ row.status === 'over100' ? ' · 已超支' : row.status === 'warn80' ? ' · 接近上限' : '' }}）
+              </text>
+              <button class="text-btn" @click="removeCatBudget(row.budget.id)">删除</button>
+            </view>
+            <view class="bar"><view class="bar-fill" :class="{ warn: row.status !== 'ok' }" :style="{ width: Math.min(100, row.ratio) + '%' }" /></view>
+          </view>
+        </view>
+        <view v-else class="empty recurring-empty">可为餐饮、购物等分类单独设每月限额（满 80% 预警）</view>
+        <view class="form-grid cat-budget-form">
+          <view class="field full">
+            <text class="field-label">分类</text>
+            <view class="choices">
+              <button v-for="cat in commonExpenses" :key="cat" class="chip" :class="{ on: catBudgetCategory === cat }" @click="catBudgetCategory = cat">{{ cat }}</button>
+            </view>
+          </view>
+          <label class="field">
+            <text class="field-label">分类名称</text>
+            <input v-model="catBudgetCategory" maxlength="60" placeholder="输入或点选上方分类" />
+          </label>
+          <label class="field">
+            <text class="field-label">本月限额（元）</text>
+            <input v-model="catBudgetLimit" type="digit" placeholder="1000" />
+          </label>
+          <text v-if="catBudgetError" class="error full">{{ catBudgetError }}</text>
+          <view class="toolbar full rec-submit-bar">
+            <button class="primary" @click="addCatBudget">保存分类预算</button>
+          </view>
+        </view>
       </view>
 
       <view class="panel recurring-panel">
@@ -195,7 +404,15 @@ function removeTemplate(id: string) {
           <text>固定 / 周期账单模板</text>
           <text class="meta">{{ recurringRows.length }} 项模板</text>
         </view>
-        <text class="meta budget-intro">登记房租、宽带、会员等每月固定收支，每月一键入账且不重复记账。</text>
+        <text class="meta budget-intro">支持每月、每周、每年固定收支，开启自动入账后将在到期打开应用时自动记账。</text>
+
+        <view v-if="detectedCandidates.length" class="notice">
+          <text class="strong">智能识别到 {{ detectedCandidates.length }} 项周期消费规律</text>
+          <view v-for="cand in detectedCandidates.slice(0, 3)" :key="cand.category + cand.cents" class="line cand-row">
+            <text class="meta">{{ cand.name }}（{{ cand.category }} · 约 {{ dMoney(cand.cents) }} · 每月 {{ cand.dayOfMonth }} 日附近，已连续 {{ cand.months }} 个月）</text>
+            <button class="secondary rec-btn" @click="adoptCandidate(cand)">加入周期</button>
+          </view>
+        </view>
 
         <view v-if="recurringRows.length" class="recurring-list">
           <view v-for="row in recurringRows" :key="row.item.id" class="recurring-item" :class="{ disabled: !row.item.enabled }">
@@ -205,20 +422,21 @@ function removeTemplate(id: string) {
             <view class="grow stack">
               <view class="recurring-title-line">
                 <text class="strong">{{ row.item.name }}</text>
-                <text class="recurring-status" :class="row.status === '本月已入账' ? 'is-booked' : row.status === '待入账' ? 'is-pending' : 'is-off'">
+                <text class="recurring-status" :class="row.status === '本周期已入账' ? 'is-booked' : row.status === '待入账' ? 'is-pending' : 'is-off'">
                   {{ row.status }}
                 </text>
               </view>
               <text class="meta">
-                {{ row.item.category }} · {{ flowLabels[row.item.flow] }} · 每月 {{ row.item.dayOfMonth }} 日
+                {{ row.item.category }} · {{ flowLabels[row.item.flow] }} · {{ recurringCycleLabel(row.item) }}{{ row.item.autoBook ? ' · 自动入账' : '' }}
                 <template v-if="row.item.note"> · {{ row.item.note }}</template>
               </text>
             </view>
             <text class="recurring-amount num" :class="row.item.flow === 'income' ? 'positive' : ''">
-              {{ money(row.item.cents) }}
+              {{ dMoney(row.item.cents) }}
             </text>
             <view class="recurring-actions">
-              <button v-if="row.canBook" class="primary rec-btn" @click="bookTemplate(row.item.id)">本月入账</button>
+              <button v-if="row.canBook" class="primary rec-btn" @click="bookTemplate(row.item.id)">立即入账</button>
+              <button class="secondary rec-btn" @click="editRecurringItem(row.item)">编辑</button>
               <button class="secondary rec-btn" aria-label="启停" @click="toggleTemplate(row.item.id)">
                 {{ row.item.enabled ? '停用' : '启用' }}
               </button>
@@ -229,7 +447,16 @@ function removeTemplate(id: string) {
         <view v-else class="empty recurring-empty">还没有添加周期账单模板</view>
 
         <view class="block recurring-form-block">
-          <view class="section-title"><text>新增周期模板</text></view>
+          <view class="section-title">
+            <text>{{ recEditingId ? '编辑周期模板' : '新增周期模板' }}</text>
+            <button v-if="recEditingId" class="text-btn" @click="resetRecForm">取消编辑</button>
+          </view>
+          <view class="field full">
+            <text class="field-label">常用模板库（点一下自动填好）</text>
+            <view class="choices rec-cat-chips">
+              <button v-for="tpl in RECURRING_LIBRARY" :key="tpl.name" class="chip" @click="prefillFromLibrary(tpl)">{{ tpl.name }}</button>
+            </view>
+          </view>
           <view class="form-grid">
             <label class="field">
               <text class="field-label">名称</text>
@@ -247,6 +474,12 @@ function removeTemplate(id: string) {
                 >
                   {{ opt.label }}
                 </button>
+              </view>
+            </view>
+            <view class="field">
+              <text class="field-label">重复频率</text>
+              <view class="choices">
+                <button v-for="iv in ([['monthly','每月'],['weekly','每周'],['yearly','每年']] as const)" :key="iv[0]" class="chip" :class="{ on: recInterval === iv[0] }" @click="recInterval = iv[0]">{{ iv[1] }}</button>
               </view>
             </view>
             <view class="field full">
@@ -268,19 +501,31 @@ function removeTemplate(id: string) {
               <text class="field-label">金额（元）</text>
               <input v-model="recAmount" type="digit" placeholder="0.00" />
             </label>
-            <label class="field">
-              <text class="field-label">每月几号（1-31）</text>
-              <input v-model="recDay" type="number" placeholder="1 - 31" />
+            <label v-if="recInterval === 'yearly'" class="field">
+              <text class="field-label">每年月份（1-12）</text>
+              <input v-model="recMonth" type="number" placeholder="1 - 12" />
             </label>
+            <label class="field">
+              <text class="field-label">{{ recInterval === 'weekly' ? '每周几（1周一-7周日）' : '扣款日（1-31）' }}</text>
+              <input v-model="recDay" type="number" :placeholder="recInterval === 'weekly' ? '1 - 7' : '1 - 31'" />
+            </label>
+            <view v-if="activeAccounts.length" class="field full">
+              <text class="field-label">入账账户（选填，默认沿用偏好）</text>
+              <view class="choices">
+                <button v-for="acct in activeAccounts" :key="'ra-'+acct.id" class="chip" :class="{ on: recAccountId === acct.id }" @click="recAccountId = recAccountId === acct.id ? '' : acct.id">{{ acct.name }}</button>
+              </view>
+            </view>
             <label class="field full">
               <text class="field-label">备注（选填）</text>
               <input v-model="recNote" maxlength="120" placeholder="自动续费说明、房东账户等" />
             </label>
+            <SwitchField v-model="recAutoBook" label="到期后打开应用自动入账（无需手动点击）" />
             <text v-if="recError" class="error full" role="alert">{{ recError }}</text>
             <view class="toolbar full rec-submit-bar">
               <button class="primary" @click="addRecurring">
-                <AppIcon class="button-icon" src="/static/ui/plus.svg" />添加周期模板
+                <AppIcon v-if="!recEditingId" class="button-icon" src="/static/ui/plus.svg" />{{ recEditingId ? '保存修改' : '添加周期模板' }}
               </button>
+              <button v-if="recEditingId" class="secondary" @click="resetRecForm">取消</button>
             </view>
           </view>
         </view>
@@ -296,7 +541,13 @@ function removeTemplate(id: string) {
 .budget-layout .metric-list > .meta { margin-top: 18px }
 .budget-layout .metric-list > .h2 { display: block; margin-bottom: 10px }
 .budget-tabs { display: none }
-.recurring-panel { grid-column: 1 / -1 }
+.cat-budget-panel, .recurring-panel { grid-column: 1 / -1 }
+.cat-budget-list { display: grid; gap: 12px; margin-bottom: 16px }
+.cat-budget-item { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft) }
+.cat-budget-item .bar { margin: 8px 0 0 }
+.cat-budget-item .bar-fill.warn { background: var(--negative) }
+.cat-budget-form { margin-top: 12px }
+.cand-row { margin-top: 8px }
 .recurring-list { display: grid; gap: 10px; margin-bottom: 22px }
 .recurring-item { display: flex; align-items: center; gap: 13px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-soft) }
 .recurring-item.disabled { opacity: .68 }
@@ -316,7 +567,10 @@ function removeTemplate(id: string) {
 @media (max-width: 1000px) {
   .budget-tabs { display: flex; margin-top: 0 }
   .budget-layout > .metric-list,
+  .budget-layout > .cat-budget-panel,
   .budget-layout > .recurring-panel { display: none }
+  .budget-layout.show-cat-budget > .budget-panel { display: none }
+  .budget-layout.show-cat-budget > .cat-budget-panel { display: block }
   .budget-layout.show-recurring > .budget-panel { display: none }
   .budget-layout.show-recurring > .recurring-panel { display: block }
   .budget-layout.show-details > .budget-panel { display: none }
@@ -329,7 +583,7 @@ function removeTemplate(id: string) {
 }
 @media (max-width: 480px) {
   .budget-tabs .seg { width: 100%; display: flex }
-  .budget-tabs .chip { flex: 1; min-width: 0; font-size: 13px; padding-inline: 8px }
+  .budget-tabs .chip { flex: 1; min-width: 0; font-size: 12px; padding-inline: 6px }
   .budget-layout .toolbar > .primary, .budget-layout .toolbar > .secondary { flex: 1; font-size: 13px; padding-inline: 12px }
   .budget-layout .metric-list .pair { font-size: 13px }
 }

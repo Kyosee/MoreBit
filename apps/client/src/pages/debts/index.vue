@@ -3,12 +3,28 @@ import { computed, ref, watch } from 'vue'
 import PageShell from '../../components/PageShell.vue'
 import DateField from '../../components/DateField.vue'
 import ChipField from '../../components/ChipField.vue'
-import SwitchField from '../../components/SwitchField.vue'
 import ListPager from '../../components/ListPager.vue'
-import { debtKinds, money, parseMoney, type DebtItem, type DebtKind } from '../../domain/finance'
-import { debtDueDate, debtSummary, deleteDebt, deleteRepayment, recordRepayment, saveDebt } from '../../domain/debts'
-import { edit, ledger, today, uuid } from '../../domain/store'
+import { debtKinds, parseMoney, repayMethods, type DebtItem, type DebtKind, type RepayMethod } from '../../domain/finance'
+import {
+  calculateInstallmentIrr,
+  calculateMonthlyPayment,
+  convertLegacyCreditRepayments,
+  debtDueDate,
+  debtInsights,
+  debtSummary,
+  deleteDebt,
+  deleteRepayment,
+  estimatePeriodSplit,
+  recordRepayment,
+  repayCategory,
+  saveDebt,
+} from '../../domain/debts'
+import { convertCreditDebtToAccount, preferredAccountId } from '../../domain/accounts'
+import { edit, formatMoney, ledger, today, uuid } from '../../domain/store'
 import { go, notify } from '../../domain/navigation'
+
+const dMoney = (cents: number) => formatMoney(cents)
+const plainMoney = (cents: number) => formatMoney(cents, false)
 
 type FilterTab = '进行中' | '已结清' | '全部'
 const filterTabs: FilterTab[] = ['进行中', '已结清', '全部']
@@ -18,12 +34,15 @@ watch(filter, () => { page.value = 1 })
 
 const kindKeys = Object.keys(debtKinds) as DebtKind[]
 const kindLabels = kindKeys.map(key => debtKinds[key])
+const methodKeys = Object.keys(repayMethods) as RepayMethod[]
+const methodLabels = methodKeys.map(key => repayMethods[key])
 
 const formOpen = ref(false)
 const editingId = ref('')
 const formError = ref('')
 const form = ref({
   kind: 'credit' as DebtKind,
+  repayMethod: 'custom' as RepayMethod,
   name: '',
   institution: '',
   total: '',
@@ -36,19 +55,52 @@ const form = ref({
   note: '',
 })
 
+const irrOpen = ref(false)
+const irrPrincipal = ref('')
+const irrFee = ref('')
+const irrPeriods = ref('12')
+
 const repayDebtId = ref('')
 const repayAmount = ref('')
 const repayDate = ref(today.value)
 const repayNote = ref('')
-const repayBookEntry = ref(true)
+const repayMode = ref<'transfer' | 'split' | 'fixed' | 'none'>('transfer')
+const repayPrincipal = ref('')
+const repayInterest = ref('')
+const repayAccountId = ref('')
 const repayError = ref('')
 
 const historyDebtId = ref('')
 const confirmDeleteId = ref('')
 
+const activeAccounts = computed(() => [...(ledger.value.accounts ?? [])].filter(item => !item.archived).sort((a, b) => a.order - b.order))
 const summary = computed(() => debtSummary(ledger.value, today.value))
+const insights = computed(() => debtInsights(ledger.value, today.value))
 const monthUnpaid = computed(() => Math.max(0, summary.value.monthDue - summary.value.monthPaid))
 const dueMap = computed(() => new Map(summary.value.dueList.map(row => [row.debt.id, row])))
+
+const legacyCreditRepayCount = computed(() => {
+  const creditIds = new Set(
+    (ledger.value.debts ?? [])
+      .filter(debt => debt.kind === 'credit' || debt.kind === 'credit_line')
+      .flatMap(debt => debt.records.map(r => r.entryId).filter(Boolean) as string[]),
+  )
+  return ledger.value.entries.filter(
+    entry => entry.flow === 'fixed' && (creditIds.has(entry.id) || (entry.category === repayCategory && /信用卡|花呗|白条/.test(entry.note))),
+  ).length
+})
+
+const irrResult = computed(() => {
+  if (!irrOpen.value || !irrPrincipal.value.trim()) return null
+  try {
+    const p = parseMoney(irrPrincipal.value)
+    const f = irrFee.value.trim() ? parseMoney(irrFee.value, true) : 0
+    const n = Number(irrPeriods.value)
+    return { result: calculateInstallmentIrr(p, f, n), error: '' }
+  } catch (problem) {
+    return { result: null, error: (problem as Error).message }
+  }
+})
 
 const allCards = computed(() => {
   const month = today.value.slice(0, 7)
@@ -99,7 +151,7 @@ const counts = computed(() => ({
 
 const visibleCards = computed(() => {
   const list = allCards.value.filter(card =>
-    filter.value === '全部' ? true : filter.value === '进行中' ? !card.isSettled : card.isSettled
+    filter.value === '全部' ? true : filter.value === '进行中' ? !card.isSettled : card.isSettled,
   )
   return [...list].sort((a, b) => {
     if (a.isSettled !== b.isSettled) return Number(a.isSettled) - Number(b.isSettled)
@@ -116,6 +168,7 @@ function resetForm() {
   formError.value = ''
   form.value = {
     kind: 'credit',
+    repayMethod: 'custom',
     name: '',
     institution: '',
     total: '',
@@ -144,6 +197,7 @@ function startEdit(debt: DebtItem) {
   formError.value = ''
   form.value = {
     kind: debt.kind,
+    repayMethod: debt.repayMethod ?? 'custom',
     name: debt.name,
     institution: debt.institution,
     total: String(debt.totalCents / 100),
@@ -164,6 +218,20 @@ function closeForm() {
   resetForm()
 }
 
+function fillCalculatedMonthly() {
+  try {
+    const total = parseMoney(form.value.total)
+    const periods = Number(form.value.totalPeriods)
+    const apr = form.value.apr.trim() ? Number(form.value.apr) : 0
+    if (!Number.isInteger(periods) || periods <= 0) throw Error('请先填写大于 0 的总期数')
+    const pmt = calculateMonthlyPayment(total, periods, apr, form.value.repayMethod)
+    form.value.monthly = (pmt / 100).toFixed(2)
+    formError.value = ''
+  } catch (problem) {
+    formError.value = (problem as Error).message
+  }
+}
+
 function submitDebt() {
   try {
     formError.value = ''
@@ -181,6 +249,7 @@ function submitDebt() {
     const item: DebtItem = {
       id: editingId.value || uuid(),
       kind: form.value.kind,
+      repayMethod: form.value.repayMethod,
       name: form.value.name,
       institution: form.value.institution,
       totalCents,
@@ -205,6 +274,15 @@ function submitDebt() {
   }
 }
 
+function syncRepaySplitPreview(debt: DebtItem) {
+  try {
+    const cents = parseMoney(repayAmount.value)
+    const split = estimatePeriodSplit(debt, cents)
+    repayPrincipal.value = (split.principalCents / 100).toFixed(2)
+    repayInterest.value = (split.interestCents / 100).toFixed(2)
+  } catch { /* wait for valid input */ }
+}
+
 function toggleRepay(debt: DebtItem) {
   if (repayDebtId.value === debt.id) {
     repayDebtId.value = ''
@@ -216,7 +294,11 @@ function toggleRepay(debt: DebtItem) {
   repayAmount.value = String(suggested / 100)
   repayDate.value = today.value
   repayNote.value = ''
-  repayBookEntry.value = true
+  repayAccountId.value = preferredAccountId(ledger.value)
+  if (debt.kind === 'credit' || debt.kind === 'credit_line') repayMode.value = 'transfer'
+  else if (debt.apr > 0 || (debt.repayMethod && debt.repayMethod !== 'custom')) repayMode.value = 'split'
+  else repayMode.value = 'transfer'
+  syncRepaySplitPreview(debt)
   repayError.value = ''
 }
 
@@ -224,21 +306,50 @@ function submitRepay(debt: DebtItem) {
   try {
     repayError.value = ''
     const cents = parseMoney(repayAmount.value)
+    let principalCents: number | undefined
+    let interestCents: number | undefined
+    if (repayMode.value === 'split') {
+      principalCents = parseMoney(repayPrincipal.value || '0', true)
+      interestCents = parseMoney(repayInterest.value || '0', true)
+    }
     let settled = false
     edit(data => {
-      const res = recordRepayment(data, debt.id, {
-        id: uuid(),
-        date: repayDate.value,
-        amount: cents,
-        note: repayNote.value,
-        bookEntry: repayBookEntry.value,
-      }, today.value)
+      const res = recordRepayment(
+        data,
+        debt.id,
+        {
+          id: uuid(),
+          date: repayDate.value,
+          amount: cents,
+          note: repayNote.value,
+          bookMode: repayMode.value,
+          principalCents,
+          interestCents,
+          accountId: repayMode.value !== 'none' ? (repayAccountId.value || undefined) : undefined,
+        },
+        today.value,
+      )
       settled = res.settled
     })
     repayDebtId.value = ''
     notify(settled ? '太棒了，这笔还款已全部结清！' : '已登记本期还款')
   } catch (problem) {
     repayError.value = (problem as Error).message
+  }
+}
+
+function fixLegacyCreditEntries() {
+  let count = 0
+  edit(data => { count = convertLegacyCreditRepayments(data) })
+  notify(`已将 ${count} 笔旧信用卡还款转为转账，消除重复支出`)
+}
+
+function moveToCreditAccount(debt: DebtItem) {
+  try {
+    edit(data => { convertCreditDebtToAccount(data, debt.id, today.value, uuid()) })
+    notify(`已将「${debt.name}」转为信用卡账户`)
+  } catch (problem) {
+    notify((problem as Error).message)
   }
 }
 
@@ -270,10 +381,13 @@ function removeDebt(id: string) {
 <template>
   <PageShell title="还款计划" active="debts" parent="assets">
     <template #action>
-      <button class="primary" @click="toggleAddPanel">
-        <AppIcon v-if="!(formOpen && !editingId)" class="button-icon" src="/static/ui/plus.svg" />
-        {{ formOpen && !editingId ? '收起表单' : '新增还款计划' }}
-      </button>
+      <view class="choices">
+        <button class="secondary" @click="irrOpen = !irrOpen">{{ irrOpen ? '收起 IRR 测算' : '分期真实年化' }}</button>
+        <button class="primary" @click="toggleAddPanel">
+          <AppIcon v-if="!(formOpen && !editingId)" class="button-icon" src="/static/ui/plus.svg" />
+          {{ formOpen && !editingId ? '收起表单' : '新增还款计划' }}
+        </button>
+      </view>
     </template>
 
     <view class="summary-band debts-hero">
@@ -281,29 +395,79 @@ function removeDebt(id: string) {
         <view class="debts-hero-icon"><AppIcon src="/static/ui/wallet.svg" /></view>
         <view class="grow">
           <text class="meta">待还总额</text>
-          <text class="amount" :class="{ 'long-amount': money(summary.totalRemaining).length > 12 }">{{ money(summary.totalRemaining) }}</text>
+          <text class="amount" :class="{ 'long-amount': dMoney(summary.totalRemaining).length > 12 }">{{ dMoney(summary.totalRemaining) }}</text>
           <text class="meta">
             进行中 {{ summary.activeCount }} 项
             <template v-if="summary.overdue.length"> · 逾期 {{ summary.overdue.length }} 项</template>
+            <template v-if="summary.creditAccountDebt > 0"> · 信用卡账户待还 {{ dMoney(summary.creditAccountDebt) }}</template>
           </text>
         </view>
-        <button class="text-btn debts-asset-btn" @click="go('assets')">
-          查看资产 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg" />
+        <button class="text-btn debts-asset-btn" @click="go('accounts')">
+          资金账户 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg" />
         </button>
       </view>
       <view class="stats debts-stats">
         <view class="stat">
           <text class="meta">本月仍需还</text>
-          <text class="value" :class="{ negative: summary.overdue.length > 0 && monthUnpaid > 0 }">{{ money(monthUnpaid) }}</text>
+          <text class="value" :class="{ negative: summary.overdue.length > 0 && monthUnpaid > 0 }">{{ dMoney(monthUnpaid) }}</text>
         </view>
         <view class="stat">
           <text class="meta">本月已还</text>
-          <text class="value positive">{{ money(summary.monthPaid) }}</text>
+          <text class="value positive">{{ dMoney(summary.monthPaid) }}</text>
         </view>
         <view class="stat">
           <text class="meta">净资产参考</text>
-          <text class="value" :class="summary.netWorth < 0 ? 'negative' : ''">{{ money(summary.netWorth) }}</text>
+          <text class="value" :class="summary.netWorth < 0 ? 'negative' : ''">{{ dMoney(summary.netWorth) }}</text>
         </view>
+      </view>
+    </view>
+
+    <view v-if="legacyCreditRepayCount > 0" class="notice debts-notice-bar">
+      <text class="strong">检测到 {{ legacyCreditRepayCount }} 笔旧版信用卡 / 花呗还款被记为了固定支出</text>
+      <text class="meta">刷卡消费时已记过一次支出，把还款改为「转账」可避免重复扣减本月消费统计。</text>
+      <view class="toolbar">
+        <button class="primary" @click="fixLegacyCreditEntries">一键改为转账</button>
+      </view>
+    </view>
+
+    <view v-if="irrOpen" class="panel debt-form-panel">
+      <view class="section-title">
+        <text>分期真实年化 (IRR) 测算</text>
+        <button class="text-btn" @click="irrOpen = false">收起</button>
+      </view>
+      <view class="form-grid">
+        <label class="field">
+          <text class="field-label">分期本金（元）</text>
+          <input v-model="irrPrincipal" type="digit" placeholder="12000" />
+        </label>
+        <label class="field">
+          <text class="field-label">每期手续费（元）</text>
+          <input v-model="irrFee" type="digit" placeholder="72" />
+        </label>
+        <label class="field">
+          <text class="field-label">总期数（月）</text>
+          <input v-model="irrPeriods" type="number" placeholder="12" />
+        </label>
+        <view v-if="irrResult?.result" class="field">
+          <text class="field-label">真实年化利率 (IRR)</text>
+          <text class="strong num">{{ irrResult.result.apr }}% · 每期 {{ plainMoney(irrResult.result.monthlyPaymentCents) }}（总手续费 {{ plainMoney(irrResult.result.totalFeeCents) }}）</text>
+        </view>
+        <text v-else-if="irrResult?.error" class="error full">{{ irrResult.error }}</text>
+      </view>
+    </view>
+
+    <view v-if="insights.suggestions.length || summary.activeCount >= 2" class="panel debt-insight-panel">
+      <view class="section-title">
+        <text>还款策略与省息建议</text>
+        <text v-if="insights.estimatedRemainingInterest > 0" class="meta">预计剩余利息 {{ dMoney(insights.estimatedRemainingInterest) }}</text>
+      </view>
+      <view v-if="summary.activeCount >= 2" class="insight-lines">
+        <text class="meta">雪崩法（高息优先，最省利息）：{{ insights.avalancheOrder.map(d => `${d.name}${d.apr ? `(${d.apr}%)` : ''}`).join(' → ') }}</text>
+        <text class="meta">雪球法（小额优先，快速减项）：{{ insights.snowballOrder.map(d => `${d.name}(${dMoney(d.remainingCents)})`).join(' → ') }}</text>
+      </view>
+      <view v-for="tip in insights.suggestions.slice(0, 2)" :key="tip.debtId" class="insight-tip">
+        <text class="strong">{{ tip.debtName }}（年化 {{ tip.debtApr }}%）高于「{{ tip.holdingName }}」（{{ tip.holdingRate }}%）</text>
+        <text class="meta">若优先用于提前还款，每年预计可净省利息约 {{ dMoney(tip.annualSpreadSavingsCents) }}。</text>
       </view>
     </view>
 
@@ -318,6 +482,13 @@ function removeDebt(id: string) {
           :options="kindLabels"
           :index="kindKeys.indexOf(form.kind)"
           @choose="idx => { form.kind = kindKeys[idx] }"
+        />
+        <ChipField
+          v-if="form.kind !== 'credit' && form.kind !== 'credit_line'"
+          label="计息 / 还款方式"
+          :options="methodLabels"
+          :index="methodKeys.indexOf(form.repayMethod)"
+          @choose="idx => { form.repayMethod = methodKeys[idx] }"
         />
         <label class="field">
           <text class="field-label">名称</text>
@@ -337,7 +508,10 @@ function removeDebt(id: string) {
         </label>
         <label class="field">
           <text class="field-label">每期应还（元，选填）</text>
-          <input v-model="form.monthly" type="digit" placeholder="不固定可填 0 或留空" />
+          <view class="monthly-calc-row">
+            <input v-model="form.monthly" type="digit" placeholder="不固定可填 0 或留空" />
+            <button v-if="form.total && form.totalPeriods" class="secondary calc-pmt-btn" type="button" @click="fillCalculatedMonthly">测算月供</button>
+          </view>
         </label>
         <label class="field">
           <text class="field-label">每月还款日（1-31）</text>
@@ -394,6 +568,7 @@ function removeDebt(id: string) {
             <text class="meta">
               {{ card.debt.institution }} · 每月 {{ card.debt.dueDay }} 日
               <template v-if="card.debt.apr > 0"> · 年化 {{ card.debt.apr }}%</template>
+              <template v-if="card.debt.repayMethod && card.debt.repayMethod !== 'custom'"> · {{ repayMethods[card.debt.repayMethod] }}</template>
             </text>
           </view>
           <text class="debt-due-badge" :class="'tone-' + card.dueTone">{{ card.dueLabel }}</text>
@@ -402,11 +577,11 @@ function removeDebt(id: string) {
         <view class="debt-amounts">
           <view>
             <text class="meta">当前剩余待还</text>
-            <text class="debt-remaining num">{{ money(card.debt.remainingCents) }}</text>
+            <text class="debt-remaining num">{{ dMoney(card.debt.remainingCents) }}</text>
           </view>
           <view class="debt-amounts-right">
-            <text class="meta">总额 {{ money(card.debt.totalCents) }}</text>
-            <text v-if="card.debt.monthlyCents > 0" class="meta">每期 {{ money(card.debt.monthlyCents) }}</text>
+            <text class="meta">总额 {{ dMoney(card.debt.totalCents) }}</text>
+            <text v-if="card.debt.monthlyCents > 0" class="meta">每期 {{ dMoney(card.debt.monthlyCents) }}</text>
           </view>
         </view>
 
@@ -414,9 +589,9 @@ function removeDebt(id: string) {
           <view class="bar-fill" :style="{ width: card.ratio + '%' }" />
         </view>
         <view class="debt-progress-foot">
-          <text class="meta">已还 {{ money(card.repaidCents) }}（{{ card.progress }}%）</text>
+          <text class="meta">已还 {{ dMoney(card.repaidCents) }}（{{ card.progress }}%）</text>
           <text v-if="card.debt.totalPeriods > 0" class="meta">已还 {{ card.debt.paidPeriods }} / {{ card.debt.totalPeriods }} 期</text>
-          <text v-else-if="card.dueRow" class="meta">本期应还 {{ money(card.dueRow.remaining) }}</text>
+          <text v-else-if="card.dueRow" class="meta">本期应还 {{ dMoney(card.dueRow.remaining) }}</text>
         </view>
         <text v-if="card.debt.note" class="meta debt-note">{{ card.debt.note }}</text>
 
@@ -427,6 +602,7 @@ function removeDebt(id: string) {
           <button class="secondary" @click="toggleHistory(card.debt.id)">
             还款记录{{ card.debt.records.length ? ' · ' + card.debt.records.length : '' }}
           </button>
+          <button v-if="!card.isSettled && (card.debt.kind === 'credit' || card.debt.kind === 'credit_line') && !card.debt.accountId" class="text-btn" @click="moveToCreditAccount(card.debt)">转为信用账户</button>
           <button class="text-btn" @click="startEdit(card.debt)">编辑</button>
           <button class="text-btn" @click="confirmDeleteId = confirmDeleteId === card.debt.id ? '' : card.debt.id">删除</button>
         </view>
@@ -434,19 +610,43 @@ function removeDebt(id: string) {
         <view v-if="repayDebtId === card.debt.id && !card.isSettled" class="debt-subpanel">
           <view class="section-title">
             <text>登记本期还款</text>
-            <text class="meta">待还上限 {{ money(card.debt.remainingCents) }}</text>
+            <text class="meta">剩余本金 {{ plainMoney(card.debt.remainingCents) }}</text>
           </view>
           <view class="form-grid">
             <label class="field">
               <text class="field-label">还款金额（元）</text>
-              <input v-model="repayAmount" type="digit" placeholder="0.00" />
+              <input v-model="repayAmount" type="digit" placeholder="0.00" @input="syncRepaySplitPreview(card.debt)" />
             </label>
             <DateField v-model="repayDate" label="还款日期" :end="today" />
+            <view class="field full">
+              <text class="field-label">流水记账方式</text>
+              <view class="choices">
+                <button class="chip" :class="{ on: repayMode === 'transfer' }" @click="repayMode = 'transfer'">还款转账（推荐，不重复算消费）</button>
+                <button class="chip" :class="{ on: repayMode === 'split' }" @click="repayMode = 'split'; syncRepaySplitPreview(card.debt)">拆分本金 + 利息</button>
+                <button class="chip" :class="{ on: repayMode === 'fixed' }" @click="repayMode = 'fixed'">记为固定支出</button>
+                <button class="chip" :class="{ on: repayMode === 'none' }" @click="repayMode = 'none'">仅登记不记流水</button>
+              </view>
+            </view>
+            <template v-if="repayMode === 'split'">
+              <label class="field">
+                <text class="field-label">其中归还本金（元，减负债）</text>
+                <input v-model="repayPrincipal" type="digit" placeholder="0.00" />
+              </label>
+              <label class="field">
+                <text class="field-label">其中支付利息（元，计支出）</text>
+                <input v-model="repayInterest" type="digit" placeholder="0.00" />
+              </label>
+            </template>
+            <view v-if="activeAccounts.length && repayMode !== 'none'" class="field full">
+              <text class="field-label">付款账户（可选）</text>
+              <view class="choices">
+                <button v-for="acct in activeAccounts" :key="acct.id" class="chip" :class="{ on: repayAccountId === acct.id }" @click="repayAccountId = repayAccountId === acct.id ? '' : acct.id">{{ acct.name }}</button>
+              </view>
+            </view>
             <label class="field full">
               <text class="field-label">还款备注（选填）</text>
               <input v-model="repayNote" maxlength="120" placeholder="如：自动扣款 / 提前部分还款" />
             </label>
-            <SwitchField v-model="repayBookEntry" label="同步记入本月固定账单流水" />
             <text v-if="repayError" class="error full" role="alert">{{ repayError }}</text>
             <view class="toolbar full debt-subpanel-actions">
               <button class="primary" @click="submitRepay(card.debt)">确认还款</button>
@@ -473,12 +673,13 @@ function removeDebt(id: string) {
           <view v-for="rec in card.records" :key="rec.id" class="debt-record-row">
             <view class="grow stack">
               <text class="strong num">
-                {{ money(rec.amount) }}
+                {{ dMoney(rec.amount) }}
                 <text v-if="rec.period" class="debt-period-pill">第 {{ rec.period }} 期</text>
               </text>
               <text class="meta">
                 {{ rec.date }}
-                <template v-if="rec.entryId"> · 已记流水</template>
+                <template v-if="rec.principalCents !== undefined"> · 本金 {{ dMoney(rec.principalCents) }} / 利息 {{ dMoney(rec.interestCents || 0) }}</template>
+                <template v-else-if="rec.entryId"> · 已记流水</template>
                 <template v-if="rec.note"> · {{ rec.note }}</template>
               </text>
             </view>
@@ -511,6 +712,12 @@ function removeDebt(id: string) {
 .debts-hero-head .amount { margin: 4px 0 }
 .debts-hero-head .amount.long-amount { font-size: clamp(22px, 3.6vw, 34px) }
 .debts-asset-btn { flex: none; font-size: 12px }
+.debts-notice-bar .toolbar { margin: 10px 0 0 }
+.debt-insight-panel { margin-bottom: 20px }
+.insight-lines { display: grid; gap: 6px; margin-bottom: 10px }
+.insight-tip { padding: 12px 14px; background: var(--surface-soft); border-radius: 12px; margin-top: 8px }
+.monthly-calc-row { display: flex; align-items: center; gap: 8px }
+.calc-pmt-btn { flex: none; min-height: 44px; padding: 8px 12px; font-size: 12px }
 .debt-form-panel { margin-bottom: 22px }
 .debt-form-actions { margin-bottom: 0 }
 .debt-filter-bar { justify-content: space-between; margin: 20px 0 16px }

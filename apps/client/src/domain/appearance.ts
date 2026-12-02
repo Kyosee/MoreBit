@@ -7,7 +7,7 @@ const systemDark = ref(false)
 export const appearance = computed(() => themeMode.value === 'system' ? systemDark.value ? 'dark' : 'light' : themeMode.value)
 export function applyPageAppearance() {
   // #ifndef H5
-  const dark = appearance.value === 'dark', backgroundColor = dark ? '#111922' : '#f4f6f8'
+  const dark = appearance.value === 'dark', backgroundColor = dark ? '#0c1513' : '#f3f7f6'
   uni.setBackgroundColor({ backgroundColor })
   uni.setNavigationBarColor({ frontColor: dark ? '#ffffff' : '#000000', backgroundColor })
   // #endif

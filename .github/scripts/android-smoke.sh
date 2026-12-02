@@ -7,7 +7,9 @@ capture() {
 }
 trap capture EXIT
 
-adb install release/MoreBit_1.0.0_android.apk
+apks=(release/*_android.apk)
+test "${#apks[@]}" -eq 1
+adb install "${apks[0]}"
 adb logcat -c
 adb shell am start -W -n app.morebit.mobile/.MainActivity
 

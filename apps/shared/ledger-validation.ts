@@ -11,29 +11,87 @@ const text=(value:unknown,max=120,min=1)=>typeof value==='string'&&value.length>
 const id=(value:unknown)=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(value)
 const range=(value:unknown,min:number,max:number):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=min&&value<=max
 const cash=(value:unknown,min=0)=>range(value,min,1e13)
+const signedCash=(value:unknown)=>range(value,-1e13,1e13)
 const decimal=(value:unknown,min=0,max=1e12)=>typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max
-const flows=['expense','income','salary','fixed','refund']
+const flows=['expense','income','salary','fixed','refund','transfer','borrow','lend','collect','adjust']
+function validChangeHeader(change: any) {
+  return object(change) && text(change.key, 100) && id(change.opId) && range(change.base, 0, Number.MAX_SAFE_INTEGER)
+}
+
+/** Keep dormant preview rows intact when uploading edits to an existing financial document. */
+export const isPausedGameRecord = (key: unknown): boolean => typeof key === 'string'
+  && /^(?:game\/(?:profile|grants|season_\d{4}-\d{2})|prefs\/gameEnabled)$/.test(key)
+
 export function validateChange(change:any) {
-  if(!object(change)||!text(change.key,100)||!id(change.opId)||!range(change.base,0,Number.MAX_SAFE_INTEGER))return false
+  if(!validChangeHeader(change))return false
   const key=String(change.key),[group,item,extra]=key.split('/'),value=change.value
-  if(extra!==undefined||!id(item)||!['entries','holdings','plans','wishes','prefs','days','recurring','debts'].includes(group))return false
-  if(group==='prefs')return item==='mode'&&['cash','spread'].includes(value)
+  if(extra!==undefined||!id(item)||!['entries','holdings','plans','wishes','prefs','days','recurring','debts','accounts','snapshots','templates','rules','inbox','budgets'].includes(group))return false
+  if(group==='prefs'){
+    if(item==='mode')return ['cash','spread'].includes(value)
+    if(item==='afterSave')return value===null||['back','stay','overview'].includes(value)
+    if(item==='colorScheme')return value===null||['green_in','red_in'].includes(value)
+    if(item==='privacyMode'||item==='onboarded')return value===null||typeof value==='boolean'
+    if(item==='persona')return value===null||(Array.isArray(value)&&value.length<=12&&value.every((s:any)=>text(s,30)))
+    if(item==='hiddenGroups')return value===null||(Array.isArray(value)&&value.length<=20&&value.every((s:any)=>text(s,30)))
+    if(item==='pinnedCategories')return value===null||(Array.isArray(value)&&value.length<=30&&value.every((s:any)=>text(s,60)))
+    if(item==='defaultAccountId'||item==='monthRolloverWishId')return value===null||id(value)
+    if(item==='defaultFlow')return value===null||flows.includes(value)
+    if(item==='startPage')return value===null||['overview','entry'].includes(value)
+    if(item==='homeModules')return value===null||(Array.isArray(value)&&value.length<=12&&value.every((s:any)=>text(s,30)))
+    if(item==='currency')return value===null||text(value,8)
+    if(item==='exchangeRates')return value===null||(object(value)&&Object.keys(value).length<=20&&Object.entries(value).every(([k,v])=>text(k,8)&&decimal(v,0.0001,100000)))
+    if(item==='monthRolloverTarget')return value===null||['none','next_month','wish'].includes(value)
+    if(item==='monthRolloverHistory')return value===null||(Array.isArray(value)&&value.length<=240&&value.every((m:any)=>dates(m+'-01')))
+    return false
+  }
   if(group==='days')return dates(item)&&(value===null||value===item)
   if(group==='plans'&&!dates(item+'-01'))return false
+  if(group==='snapshots'&&!dates(item+'-01'))return false
   if(value===null)return true
   if(!object(value)||value.id!==item)return false
+  if(group==='accounts')return text(value.name,60)&&['ewallet','debit','credit','cash','invest','other'].includes(value.kind)&&text(value.icon,40)
+    &&range(value.order,0,1000)&&signedCash(value.openingCents)&&dates(value.openingDate)&&typeof value.archived==='boolean'
+    &&(value.creditLimit===undefined||cash(value.creditLimit))&&(value.billDay===undefined||range(value.billDay,1,31))
+    &&(value.dueDay===undefined||range(value.dueDay,1,31))&&(value.lastReconciledDate===undefined||dates(value.lastReconciledDate))
+  if(group==='snapshots')return dates(value.date)&&signedCash(value.accountsCents)&&signedCash(value.holdingsCents)&&signedCash(value.debtsCents)&&signedCash(value.netWorthCents)
   if(group==='debts')return text(value.name,60)&&text(value.institution,60)&&['credit','credit_line','installment','loan','personal'].includes(value.kind)
     &&cash(value.totalCents,1)&&cash(value.remainingCents)&&value.remainingCents<=value.totalCents&&cash(value.monthlyCents)&&range(value.totalPeriods,0,600)&&range(value.paidPeriods,0,value.totalPeriods)
-    &&range(value.dueDay,1,31)&&decimal(value.apr,0,100)&&text(value.note,120,0)&&typeof value.active==='boolean'&&Array.isArray(value.records)&&value.records.length<=1000
-    &&value.records.every((row:any)=>object(row)&&id(row.id)&&dates(row.date)&&cash(row.amount,1)&&text(row.note,120,0)&&(row.period===undefined||range(row.period,1,600))&&(row.entryId===undefined||id(row.entryId)))
+    &&range(value.dueDay,1,31)&&decimal(value.apr,0,100)&&text(value.note,120,0)&&typeof value.active==='boolean'
+    &&(value.repayMethod===undefined||['custom','equal_payment','equal_principal','interest_first','lump_sum'].includes(value.repayMethod))
+    &&(value.accountId===undefined||id(value.accountId))
+    &&Array.isArray(value.records)&&value.records.length<=1000
+    &&value.records.every((row:any)=>object(row)&&id(row.id)&&dates(row.date)&&cash(row.amount,1)&&text(row.note,120,0)&&(row.period===undefined||range(row.period,1,600))&&(row.entryId===undefined||id(row.entryId))
+      &&(row.principalCents===undefined||cash(row.principalCents))&&(row.interestCents===undefined||cash(row.interestCents))&&(row.interestEntryId===undefined||id(row.interestEntryId)))
     &&new Set(value.records.map((row:any)=>row.id)).size===value.records.length
-  if(group==='recurring')return text(value.name,60)&&cash(value.cents,1)&&flows.includes(value.flow)&&text(value.category,60)&&range(value.dayOfMonth,1,31)&&text(value.note,120,0)&&typeof value.enabled==='boolean'&&(value.lastBookedMonth===undefined||dates(value.lastBookedMonth+'-01'))
+  if(group==='recurring')return text(value.name,60)&&cash(value.cents,1)&&flows.includes(value.flow)&&text(value.category,60)&&range(value.dayOfMonth,1,31)&&text(value.note,120,0)&&typeof value.enabled==='boolean'&&(value.lastBookedMonth===undefined||dates(value.lastBookedMonth+'-01'))&&(value.interval===undefined||['monthly','weekly','yearly'].includes(value.interval))&&(value.monthOfYear===undefined||range(value.monthOfYear,1,12))&&(value.autoBook===undefined||typeof value.autoBook==='boolean')&&(value.lastBookedDate===undefined||dates(value.lastBookedDate))&&(value.accountId===undefined||id(value.accountId))
+  if(group==='templates')return text(value.name,60)&&flows.includes(value.flow)&&cash(value.cents,1)&&text(value.category,60)&&text(value.note,120,0)&&typeof value.pinned==='boolean'&&(value.accountId===undefined||id(value.accountId))
+  if(group==='rules')return text(value.keyword,60)&&flows.includes(value.flow)&&text(value.category,60)&&range(value.hits,0,1000000)&&(value.accountId===undefined||id(value.accountId))
+  if(group==='inbox')return dates(value.date)&&cash(value.cents,1)&&flows.includes(value.flow)&&text(value.category,60)&&text(value.note,120,0)&&['recurring','import','quick','shortcut'].includes(value.source)&&text(value.createdAt,40)&&(value.accountId===undefined||id(value.accountId))
+  if(group==='budgets')return dates(value.month+'-01')&&text(value.category,60)&&cash(value.limitCents,1)
   if(group==='entries')return dates(value.date)&&cash(value.cents,1)&&flows.includes(value.flow)&&text(value.category,60)&&text(value.note,120,0)
+    &&(value.accountId===undefined||id(value.accountId))&&(value.toAccountId===undefined||id(value.toAccountId))
+    &&!(value.flow==='transfer'&&value.accountId&&value.toAccountId&&value.accountId===value.toAccountId)
+    &&(value.adjustDirection===undefined||['in','out'].includes(value.adjustDirection))
+    &&(value.tags===undefined||Array.isArray(value.tags)&&value.tags.length<=10&&value.tags.every((tag:any)=>text(tag,24)))
+    &&(value.reimburse===undefined||['pending','done'].includes(value.reimburse))
+    &&(value.wishId===undefined||id(value.wishId))&&(value.debtId===undefined||id(value.debtId))
+    &&(value.currency===undefined||text(value.currency,8))
+    &&(value.originalCents===undefined||cash(value.originalCents,1))
+    &&(value.attachment===undefined||text(value.attachment,50000,1))
   if(group==='plans')return ['opening','fixed','reserve','salary','saving'].every(name=>cash(value[name]))&&range(value.payday,1,31)
-  if(group==='wishes')return text(value.name,60)&&cash(value.target,1)&&cash(value.initial)&&range(value.share,0,100)&&['headphones','computer','travel','heart'].includes(value.image)&&Array.isArray(value.allocations)&&value.allocations.every((row:any)=>object(row)&&id(row.id)&&dates(row.date)&&cash(Math.abs(row.cents),1)&&typeof row.cents==='number')
+  if(group==='wishes')return text(value.name,60)&&cash(value.target,1)&&cash(value.initial)&&range(value.share,0,100)&&['headphones','computer','travel','heart','home','study','gift','emergency'].includes(value.image)
+    &&(value.status===undefined||['active','completed'].includes(value.status))
+    &&(value.completedDate===undefined||dates(value.completedDate))
+    &&(value.completedEntryId===undefined||id(value.completedEntryId))
+    &&(value.completedSavedCents===undefined||cash(value.completedSavedCents))
+    &&(value.linkedHoldingId===undefined||id(value.linkedHoldingId))
+    &&(value.linkedSince===undefined||dates(value.linkedSince))
+    &&(value.deadline===undefined||dates(value.deadline))
+    &&Array.isArray(value.allocations)&&value.allocations.every((row:any)=>object(row)&&id(row.id)&&dates(row.date)&&cash(Math.abs(row.cents),1)&&typeof row.cents==='number'&&(row.excludeBudget===undefined||typeof row.excludeBudget==='boolean'))
   if(!['term','demand','bond','wealth','stock','fund'].includes(value.type)||!text(value.name,60)||!text(value.institution,60)||!cash(value.principal,1)||!dates(value.start))return false
   if(value.end!==''&&(!dates(value.end)||value.end<=value.start))return false
   if(['term','bond'].includes(value.type)&&!value.end)return false
+  if(value.status!==undefined&&!['active','matured'].includes(value.status))return false
   if(value.payment!==undefined){
     const plan=value.payment
     if(!['term','demand','bond'].includes(value.type)||!object(plan)||![0,1,3,6,12].includes(plan.every)
@@ -44,7 +102,9 @@ export function validateChange(change:any) {
   return decimal(value.rate,0,100)&&range(value.basis,0,2)&&range(value.renew,0,2)&&['存单','存折','银行卡 / 电子账户'].includes(value.certificate)
     &&(value.reminder===null||range(value.reminder,0,365))&&typeof value.include==='boolean'&&['reference','nav'].includes(value.method)
     &&cash(value.face)&&decimal(value.units)&&decimal(value.price)&&(value.previous===null||decimal(value.previous))&&dates(value.priceDate)
+    &&(value.priceHistory===undefined||(Array.isArray(value.priceHistory)&&value.priceHistory.length<=365&&value.priceHistory.every((pt:any)=>object(pt)&&dates(pt.date)&&decimal(pt.price))))
     &&Array.isArray(value.receipts)&&value.receipts.every((row:any)=>object(row)&&id(row.id)&&cash(row.amount,1)&&dates(row.date)&&dates(row.period)&&row.period>=value.start&&row.period<=row.date&&typeof row.settled==='boolean'
+      &&(row.accountId===undefined||id(row.accountId))
       &&(row.periodEnd===undefined||!floating&&dates(row.periodEnd)&&row.periodEnd>row.period&&row.periodEnd<=row.date&&(!value.end||row.periodEnd<=value.end)))
     &&new Set(value.receipts.map((row:any)=>row.id)).size===value.receipts.length
 }

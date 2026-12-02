@@ -7,11 +7,11 @@ const FILE: &str = "morebit-ledger-v1.json";
 
 fn directory(server: &str) -> Result<Url, String> {
     let url = Url::parse(server).map_err(|_| "WebDAV 地址无效")?;
-    let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
-    if (url.scheme() != "https" && !(url.scheme() == "http" && local))
+    if !matches!(url.scheme(), "https" | "http")
+        || url.host_str().is_none()
         || !url.username().is_empty() || url.password().is_some() || url.query().is_some()
         || url.fragment().is_some() || !url.path().ends_with('/')
-    { return Err("请填写 WebDAV 的 HTTPS 文件夹地址".into()); }
+    { return Err("请填写 WebDAV 的 HTTP 或 HTTPS 文件夹地址".into()); }
     Ok(url)
 }
 #[cfg(desktop)]
@@ -45,12 +45,51 @@ pub fn webdav_password(server: String, account: String, password: Option<String>
     Err(String::from("移动端请在设置中选择是否记住授权密码"))
 }
 
+#[tauri::command]
+#[cfg(desktop)]
+pub fn webdav_get_passphrase(server: String, account: String) -> Result<Option<String>, String> {
+    if !account.ends_with("#e2e") {
+        return Err("仅允许读取端到端加密口令".into());
+    }
+    let entry = credential(&server, &account)?;
+    match entry.get_password() {
+        Ok(value) => Ok(Some(value)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(_) => Err("系统凭据暂时无法读取".into()),
+    }
+}
+
+#[tauri::command]
+#[cfg(mobile)]
+pub fn webdav_get_passphrase(server: String, account: String) -> Result<Option<String>, String> {
+    let _ = (server, account);
+    Ok(None)
+}
+
 #[derive(Serialize)]
 pub struct DavResponse { status: u16, body: String, etag: Option<String> }
 
+fn allowed_file(file: Option<String>) -> Result<String, String> {
+    match file {
+        None => Ok(FILE.to_string()),
+        Some(name) => {
+            let valid = name == FILE
+                || name == "morebit-v2-index.json"
+                || name == "morebit-v2-core.json"
+                || name == "morebit-v2-misc.json"
+                || (name.len() == 20
+                    && name.starts_with("morebit-v2-")
+                    && name.ends_with(".json")
+                    && name[11..15].bytes().all(|b| b.is_ascii_digit()));
+            if valid { Ok(name) } else { Err("不支持的 WebDAV 文件名".into()) }
+        }
+    }
+}
+
 #[tauri::command]
-pub async fn webdav_request(server: String, account: String, password: Option<String>, method: String, body: Option<String>, etag: Option<String>, create: bool) -> Result<DavResponse, String> {
-    let url = directory(&server)?.join(FILE).map_err(|_| "WebDAV 路径无效")?;
+pub async fn webdav_request(server: String, account: String, password: Option<String>, method: String, body: Option<String>, etag: Option<String>, create: bool, file: Option<String>) -> Result<DavResponse, String> {
+    let target = allowed_file(file)?;
+    let url = directory(&server)?.join(&target).map_err(|_| "WebDAV 路径无效")?;
     if account.trim().is_empty() || account.contains([':', '\r', '\n']) { return Err("WebDAV 用户名无效".into()); }
     let password = match password {
         Some(value) if !value.is_empty() => value,
@@ -99,8 +138,8 @@ mod tests {
     use std::{io::{Read, Write}, net::TcpListener, thread};
     #[test]
     fn rejects_unsafe_or_ambiguous_addresses() {
-        for address in ["http://example.com/dav/", "https://user:secret@example.com/", "file:///tmp/", "https://example.com/?token=private", "https://example.com/dav"] { assert!(directory(address).is_err()); }
-        assert!(directory("https://example.com/dav/").is_ok());
+        for address in ["ftp://example.com/dav/", "https://user:secret@example.com/", "file:///tmp/", "https://example.com/?token=private", "https://example.com/dav"] { assert!(directory(address).is_err()); }
+        for ok in ["https://example.com/dav/", "http://192.168.1.10:5244/dav/", "http://nas.local/MoreBit/"] { assert!(directory(ok).is_ok()); }
     }
     #[test]
     fn native_request_preserves_conditional_write_and_does_not_follow_redirects() {
@@ -123,9 +162,13 @@ mod tests {
         });
         tauri::async_runtime::block_on(async {
             for (method, expected) in [("GET", 302), ("PUT", 412)] {
-                let result = webdav_request(server.clone(), "test".into(), Some("test-only".into()), method.into(), Some("{}".into()), Some("\"version-1\"".into()), false).await.unwrap();
+                let result = webdav_request(server.clone(), "test".into(), Some("test-only".into()), method.into(), Some("{}".into()), Some("\"version-1\"".into()), false, None).await.unwrap();
                 assert_eq!(result.status, expected);
             }
+            assert!(allowed_file(Some("morebit-v2-index.json".into())).is_ok());
+            assert!(allowed_file(Some("morebit-v2-street.json".into())).is_err());
+            assert!(allowed_file(Some("morebit-v2-2026.json".into())).is_ok());
+            assert!(allowed_file(Some("../secret.json".into())).is_err());
         });
         handler.join().unwrap();
     }

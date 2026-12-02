@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { uiArt } from '../../domain/finance-art'
 import {computed,ref,watch} from 'vue'
 import {onLoad} from '@dcloudio/uni-app'
 import ListPager from '../../components/ListPager.vue'
 import PageShell from '../../components/PageShell.vue'
 import MonthSelector from '../../components/MonthSelector.vue'
-import {day,money,moveDays,moveMonths,receiptPeriod,receiptShare} from '../../domain/finance'
+import {day,moveDays,moveMonths,receiptPeriod,receiptShare} from '../../domain/finance'
 import {payments,paymentLabel} from '../../domain/payments'
-import {ledger,today} from '../../domain/store'
+import {formatMoney,ledger,today} from '../../domain/store'
 import {go} from '../../domain/navigation'
+const dMoney=(cents:number)=>formatMoney(cents)
 
 const page=ref(1),section=ref('本月'),expanded=ref(''),unmatchedPage=ref(1),unplannedPage=ref(1)
 const month=ref(today.value.slice(0,7)),assetId=ref(''),filter=ref('全部')
@@ -32,12 +34,12 @@ function receive(row:typeof rows.value[number]){go('receipt',{id:row.asset.id,fr
 <template><PageShell title="付息计划" active="earnings" parent="earnings"><template #action><button class="secondary" @click="go('earnings')">查看实际收益</button></template>
   <view v-if="assetId" class="toolbar"><text class="strong">{{selected?.name||'资产已移除'}}</text><button class="text-btn" @click="assetId=''">查看全部资产</button><button v-if="selected" class="text-btn" @click="go('holding-edit',{id:assetId})">修改付息设置</button></view>
   <MonthSelector v-model="month" end="2200-12"/>
-  <view class="summary-band payment-summary"><text class="meta">本月计划付息 · 合同估算</text><text class="amount">{{money(totals.expected)}}</text>
-    <view class="stats"><view class="stat"><text class="meta">已匹配到账</text><text class="value positive">{{money(totals.received)}}</text></view><view class="stat"><text class="meta">仍待核对 / 预计待收</text><text class="value">{{money(totals.remaining)}}</text></view></view>
+  <view class="summary-band payment-summary"><text class="meta">本月计划付息 · 合同估算</text><text class="amount">{{dMoney(totals.expected)}}</text>
+    <view class="stats"><view class="stat"><text class="meta">已匹配到账</text><text class="value positive">{{dMoney(totals.received)}}</text></view><view class="stat"><text class="meta">仍待核对 / 预计待收</text><text class="value">{{dMoney(totals.remaining)}}</text></view></view>
     <text class="meta payment-help">只计利息，以回单核对后登记；付息日不会自动生成收入。</text>
   </view>
   <view v-if="unmatched.length" class="notice"><button class="text-btn" :aria-expanded="section==='旧到账'" @click="section=section==='旧到账'?'本月':'旧到账'">查看待匹配记录 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><text class="strong">{{unmatched.length}} 笔旧到账需要匹配计息期间</text><text class="meta">这些记录仍在账本与预算中，暂未抵扣上方的计划待收。请打开原记录补充期间，无需重新记一笔。</text>
-    <template v-if="section==='旧到账'"><button v-for="item in unmatched.slice((unmatchedPage-1)*4,unmatchedPage*4)" :key="item.asset.id+'/'+item.receipt.id" class="row payment-unmatched" @click="go('receipt',{id:item.asset.id,receipt:item.receipt.id})"><view class="stack"><text>{{item.asset.name}}</text><text class="meta">{{item.receipt.date}} · 原归属 {{receiptPeriod(item.receipt)}}</text></view><text class="strong">{{money(item.receipt.amount)}}</text><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><ListPager v-model="unmatchedPage" :total="unmatched.length" :size="4"/></template>
+    <template v-if="section==='旧到账'"><button v-for="item in unmatched.slice((unmatchedPage-1)*4,unmatchedPage*4)" :key="item.asset.id+'/'+item.receipt.id" class="row payment-unmatched" @click="go('receipt',{id:item.asset.id,receipt:item.receipt.id})"><view class="stack"><text>{{item.asset.name}}</text><text class="meta">{{item.receipt.date}} · 原归属 {{receiptPeriod(item.receipt)}}</text></view><text class="strong">{{dMoney(item.receipt.amount)}}</text><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><ListPager v-model="unmatchedPage" :total="unmatched.length" :size="4"/></template>
   </view>
   <view v-if="overdue.length||unplanned.length||section!=='本月'" class="toolbar"><view class="seg"><button class="chip" :class="{on:section==='本月'}" @click="section='本月'">本月计划</button><button v-if="overdue.length" class="chip" :class="{on:section==='以前待核对'}" @click="section='以前待核对'">以前待核对 {{overdue.length}}</button><button v-if="unplanned.length" class="chip" :class="{on:section==='设置'}" @click="section='设置'">未设置 {{unplanned.length}}</button></view></view><template v-if="section==='本月'||section==='以前待核对'"><view v-if="section==='本月'" class="toolbar"><view class="seg"><button v-for="option in ['全部','待核对','已收齐']" :key="option" class="chip" :class="{on:filter===option}" @click="filter=option">{{option}}</button></view><text class="meta">仅筛选所选月份</text></view>
   <view v-for="group in groups" :key="group.title" class="section"><template v-if="group.rows.length"><view class="section-title"><text>{{group.title}}</text><text class="meta">{{group.rows.length}} 期</text></view>
@@ -45,13 +47,13 @@ function receive(row:typeof rows.value[number]){go('receipt',{id:row.asset.id,fr
       <view class="payment-heading"><button class="text-btn payment-name" @click="go('holding',{id:row.asset.id})">{{row.asset.name}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><text class="payment-status" :class="{pending:row.due<=today&&row.remaining>0}">{{status(row)}}</text></view>
       <text class="meta">{{row.asset.institution}} · {{paymentLabel(row.asset)}}付息</text>
       <view class="payment-date"><text class="strong">{{row.due}} 付息</text><text class="meta">计息 {{row.from}} 至 {{moveDays(row.due,-1)}}</text></view>
-      <view class="stats" :class="{'wide-values':[row.expected,row.received,row.remaining].some(value=>money(value).length>12)}"><view class="stat"><text class="meta">本期估算</text><text class="value">{{money(row.expected)}}</text></view><view class="stat"><text class="meta">已匹配</text><text class="value">{{money(row.received)}}</text></view><view class="stat"><text class="meta">{{row.settled?'剩余待收':'预计待收'}}</text><text class="value">{{money(row.remaining)}}</text></view></view>
-      <text v-if="row.settled&&row.received!==row.expected" class="meta payment-help">已按回单结清，实际与估算相差 {{money(row.received-row.expected)}}，不再预计差额到账。</text>
-      <button v-if="row.receipts.length" class="text-btn" :aria-expanded="expanded===row.asset.id+row.due" @click="expanded=expanded===row.asset.id+row.due?'':row.asset.id+row.due">{{expanded===row.asset.id+row.due?'收起到账记录':'查看 '+row.receipts.length+' 笔到账'}}</button><view v-if="row.receipts.length&&expanded===row.asset.id+row.due" class="payment-receipts"><button v-for="receipt in row.receipts" :key="receipt.id" class="row" @click="go('receipt',{id:row.asset.id,receipt:receipt.id})"><view class="stack"><text>{{receipt.date}} 到账</text><text class="meta">{{receiptPeriod(receipt)}}{{receipt.settled?' · 已结清':''}}</text><text v-if="receipt.period<row.from||receipt.periodEnd!>row.due" class="meta">本期分配 {{money(receiptShare(receipt,row.from,row.due))}} · 整笔 {{money(receipt.amount)}}</text></view><text>{{money(receiptShare(receipt,row.from,row.due))}}</text><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
+      <view class="stats" :class="{'wide-values':[row.expected,row.received,row.remaining].some(value=>dMoney(value).length>12)}"><view class="stat"><text class="meta">本期估算</text><text class="value">{{dMoney(row.expected)}}</text></view><view class="stat"><text class="meta">已匹配</text><text class="value">{{dMoney(row.received)}}</text></view><view class="stat"><text class="meta">{{row.settled?'剩余待收':'预计待收'}}</text><text class="value">{{dMoney(row.remaining)}}</text></view></view>
+      <text v-if="row.settled&&row.received!==row.expected" class="meta payment-help">已按回单结清，实际与估算相差 {{dMoney(row.received-row.expected)}}，不再预计差额到账。</text>
+      <button v-if="row.receipts.length" class="text-btn" :aria-expanded="expanded===row.asset.id+row.due" @click="expanded=expanded===row.asset.id+row.due?'':row.asset.id+row.due">{{expanded===row.asset.id+row.due?'收起到账记录':'查看 '+row.receipts.length+' 笔到账'}}</button><view v-if="row.receipts.length&&expanded===row.asset.id+row.due" class="payment-receipts"><button v-for="receipt in row.receipts" :key="receipt.id" class="row" @click="go('receipt',{id:row.asset.id,receipt:receipt.id})"><view class="stack"><text>{{receipt.date}} 到账</text><text class="meta">{{receiptPeriod(receipt)}}{{receipt.settled?' · 已结清':''}}</text><text v-if="receipt.period<row.from||receipt.periodEnd!>row.due" class="meta">本期分配 {{dMoney(receiptShare(receipt,row.from,row.due))}} · 整笔 {{dMoney(receipt.amount)}}</text></view><text>{{dMoney(receiptShare(receipt,row.from,row.due))}}</text><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
       <view class="toolbar"><button v-if="row.due<=today&&row.remaining>0" class="primary" @click="receive(row)">{{row.received?'登记剩余到账':'核对并登记到账'}}</button><text v-else-if="row.due>today" class="meta">到付息日后核对实际收款</text></view>
     </view></view>
   </template></view>
-  <ListPager v-model="page" :total="selectedRows.length" :size="2"/><text v-if="!selectedRows.length" class="empty">{{current.length?'本月没有符合筛选的期次':'本月没有计划付息，可切换月份查看。'}}</text></template>
+  <ListPager v-model="page" :total="selectedRows.length" :size="2"/><text v-if="!selectedRows.length" class="empty"><image class="empty-art" :src="uiArt('empty-plan')" mode="aspectFit"/>{{current.length?'本月没有符合筛选的期次':'本月没有计划付息，可切换月份查看。'}}</text></template>
   <view v-if="unplanned.length&&section==='设置'" class="section panel payment-unplanned"><view class="section-title"><text>补充付息设置</text></view><text class="meta">这些存款或债券仍按手动到账记录，可根据合同设置付息日。</text><button v-for="asset in unplanned.slice((unplannedPage-1)*5,unplannedPage*5)" :key="asset.id" class="row" @click="go('holding-edit',{id:asset.id})"><text>{{asset.name}}</text><text class="meta">设置周期</text><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><ListPager v-model="unplannedPage" :total="unplanned.length" :size="5"/></view>
   <button v-if="!assets.length&&!assetId" class="secondary" @click="go('holding-edit')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>新增资产</button>
 </PageShell></template>

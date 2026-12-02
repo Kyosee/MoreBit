@@ -4,16 +4,18 @@ import { onLoad } from '@dcloudio/uni-app'
 import PageShell from '../../components/PageShell.vue'
 import DateField from '../../components/DateField.vue'
 import SwitchField from '../../components/SwitchField.vue'
-import { interest, isNav, money, moveMonths, parseMoney, receiptShare } from '../../domain/finance'
+import { interest, isNav, moveMonths, parseMoney, receiptShare } from '../../domain/finance'
 import { saveReceipt } from '../../domain/bookkeeping'
-import { edit, ledger, today, uuid } from '../../domain/store'
+import { edit, formatMoney, ledger, today, uuid } from '../../domain/store'
 import { back, notify } from '../../domain/navigation'
+const dMoney = (cents: number) => formatMoney(cents, false)
 
 const id = ref(''), receiptId = ref(''), date = ref(today.value), period = ref(today.value), amount = ref(''), settled = ref(false), error = ref('')
-const ranged = ref(false), periodEnd = ref(today.value)
+const ranged = ref(false), periodEnd = ref(today.value), accountId = ref('')
 const saving = ref(false), missing = ref(false), removing = ref(false), draftId = uuid()
 
 const asset = computed(() => ledger.value.holdings.find(item => item.id === id.value))
+const activeAccounts = computed(() => [...(ledger.value.accounts ?? [])].filter(item => !item.archived && item.kind !== 'credit').sort((a, b) => a.order - b.order))
 
 onLoad(options => {
   id.value = String(options?.id || ''); receiptId.value = String(options?.receipt || '')
@@ -26,6 +28,7 @@ onLoad(options => {
   if (!receipt) { missing.value = true; error.value = '该笔到账记录已移除'; return }
   date.value = receipt.date; period.value = receipt.period; amount.value = String(receipt.amount / 100); settled.value = receipt.settled
   ranged.value = !!receipt.periodEnd; periodEnd.value = receipt.periodEnd || receipt.date
+  accountId.value = receipt.accountId || ''
 })
 
 function chooseRange(value: boolean) {
@@ -55,7 +58,7 @@ const attribution = computed(() => {
     if (!ranged.value) return ''
     const first = date.value.slice(0, 7) + '-01'
     const cents = receiptShare({ id: 'preview', amount: parseMoney(amount.value), date: date.value, period: period.value, periodEnd: periodEnd.value, settled: settled.value }, first, moveMonths(first, 1))
-    return Number.isFinite(cents) ? '其中归属 ' + date.value.slice(0, 7) + ' 的收益为 ' + money(cents) : ''
+    return Number.isFinite(cents) ? '其中归属 ' + date.value.slice(0, 7) + ' 的收益为 ' + dMoney(cents) : ''
   } catch { return '' }
 })
 
@@ -66,7 +69,7 @@ function fillSuggested() {
 function submit() {
   if (saving.value || missing.value) return
   try {
-    const receipt = { id: receiptId.value || draftId, amount: parseMoney(amount.value), date: date.value, period: period.value, settled: settled.value, ...(ranged.value ? { periodEnd: periodEnd.value } : {}) }
+    const receipt = { id: receiptId.value || draftId, amount: parseMoney(amount.value), date: date.value, period: period.value, settled: settled.value, ...(accountId.value ? { accountId: accountId.value } : {}), ...(ranged.value ? { periodEnd: periodEnd.value } : {}) }
     saving.value = true
     edit(data => {
       saveReceipt(data, id.value, receipt, today.value, !!receiptId.value)
@@ -96,7 +99,7 @@ function remove() {
     <view class="field full">
       <view class="receipt-amount-head">
         <text class="field-label">实收利息或分红（元）</text>
-        <button v-if="suggestedInterest>0" class="chip suggest-chip" type="button" @click="fillSuggested">填入合同估算 {{money(suggestedInterest)}}</button>
+        <button v-if="suggestedInterest>0" class="chip suggest-chip" type="button" @click="fillSuggested">填入合同估算 {{dMoney(suggestedInterest)}}</button>
       </view>
       <input v-model="amount" aria-label="实收利息或分红（元）" type="digit" placeholder="0.00" @confirm="submit"/>
     </view>
@@ -104,9 +107,15 @@ function remove() {
     <view v-if="!isNav(asset)" class="field full"><text class="field-label">收益归属</text><view class="choices"><button class="chip" :class="{on:!ranged}" @click="chooseRange(false)">归属某个月</button><button class="chip" :class="{on:ranged}" @click="chooseRange(true)">按计息期间</button></view></view>
     <template v-if="ranged"><DateField v-model="period" label="计息起始日" :start="asset.start" :end="periodEnd"/><DateField v-model="periodEnd" label="计息截止日（不含当天）" :start="period" :end="asset.end&&asset.end<date?asset.end:date"/>
       <text class="meta full">包含起始日，不包含截止日。跨月收益按实际天数分配到各月，实际收入仍记在到账日。{{attribution}}</text>
-      <text v-if="alreadyReceived" class="notice full">这个期间已有 {{money(alreadyReceived)}} 到账。请填写本次新增收到的利息；修改旧记录时不会重复累计本笔。</text>
+      <text v-if="alreadyReceived" class="notice full">这个期间已有 {{dMoney(alreadyReceived)}} 到账。请填写本次新增收到的利息；修改旧记录时不会重复累计本笔。</text>
     </template><DateField v-else v-model="period" label="收益归属日" :start="asset.start" :end="date"/>
     <SwitchField v-if="!isNav(asset)" v-model="settled" :label="ranged?'该计息期间已全部结清':'该归属月已全部结清'"/>
+    <view v-if="activeAccounts.length" class="field full">
+      <text class="field-label">收益入账账户（可选）</text>
+      <view class="choices">
+        <button v-for="acct in activeAccounts" :key="acct.id" class="chip" :class="{on:accountId===acct.id}" @click="accountId=accountId===acct.id?'':acct.id">{{acct.name}}</button>
+      </view>
+    </view>
     <text class="meta full">只登记实际收到的利息或分红，请勿包含返还的本金。保存后会同步更新流水、收益统计和预算。</text>
     <text v-if="error" class="error full" role="alert">{{error}}</text><view class="toolbar full"><button class="primary" :disabled="saving||missing" @click="submit">{{receiptId?'保存修改':'确认到账'}}</button><button v-if="receiptId&&!missing" class="text-btn" :disabled="saving" @click="removing=!removing">删除到账记录</button></view>
     <view v-if="removing" class="notice full"><text>删除后，将重新计算该月收入与预算。</text><button class="danger" :disabled="saving" @click="remove">确认删除这笔到账记录</button></view>

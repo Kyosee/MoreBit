@@ -1,11 +1,13 @@
-import { isRetiredRecord, validateChange } from '../../../shared/ledger-validation.ts'
+import { isPausedGameRecord, isRetiredRecord, validateChange } from '../../../shared/ledger-validation.ts'
+import { decryptDavPayload, encryptDavPayload, isEncryptedDav } from './webdav-crypto.ts'
 
 export type Change = { key: string; opId: string; base: number; value: any }
 export type Remote = { key: string; version: number; value: any; opId?: string }
 export type DavDocument = { format: 'morebit-webdav'; version: 1; revision: number; records: Remote[] }
-export type DavConnection = { provider: 'webdav'; server: string; account: string; enabled: boolean; remember: boolean }
+export type DavConnection = { provider: 'webdav'; server: string; account: string; enabled: boolean; remember: boolean; encrypted?: boolean; protocol?: 'v1' | 'v2' }
+export type DavCryptoOptions = { encrypted?: boolean; passphrase?: string; iterations?: number }
 export type DavResponse = { status: number; body: string; etag: string | null }
-export type DavRequest = { method: 'GET' | 'PUT'; body?: string; etag?: string; create?: boolean }
+export type DavRequest = { method: 'GET' | 'PUT'; body?: string; etag?: string; create?: boolean; file?: string }
 export type DavTransport = (request: DavRequest) => Promise<DavResponse>
 export type SyncResult = { document: DavDocument; accepted: { key: string; version: number; opId: string }[]; conflicts: Remote[]; changed: boolean }
 export const davFile = 'morebit-ledger-v1.json'
@@ -23,15 +25,17 @@ export class DavError extends Error {
   retryable: boolean
   constructor(message: string, retryable = false) { super(message); this.retryable = retryable }
 }
+export function isHttpDav(address: string) {
+  return /^\s*http:\/\//i.test(address)
+}
 export function canonicalDavDirectory(address: string) {
   const raw = address.trim()
   const match = /^(https?):\/\/([A-Za-z0-9.-]+|\[[\da-fA-F:]+\])(?::(\d{1,5}))?(\/[^?#]*)?$/.exec(raw)
-  if (!match || match[1] !== 'https' && !['localhost', '127.0.0.1', '[::1]'].includes(match[2].toLowerCase())
-    || match[3] && (Number(match[3]) < 1 || Number(match[3]) > 65535) || /[\s\\\u0000-\u001f]/.test(raw)) throw new DavError('请输入 WebDAV 的 HTTPS 文件夹地址')
+  if (!match || match[3] && (Number(match[3]) < 1 || Number(match[3]) > 65535) || /[\s\\\u0000-\u001f]/.test(raw)) throw new DavError('请输入 WebDAV 的 HTTP 或 HTTPS 文件夹地址')
   let path: string
   try { path = decodeURIComponent(match[4] || '/') } catch { throw new DavError('WebDAV 地址的路径编码无效') }
   if (/[\\\u0000-\u001f]/.test(path) || path.split('/').some(part => part === '..' || part === '.') || /\.json\/?$/i.test(path)) throw new DavError('请填写已有文件夹地址，不要填写账本文件名')
-  return `${match[1]}://${match[2].toLowerCase()}${match[3] ? ':' + match[3] : ''}${(match[4] || '').replace(/\/+$/, '')}/`
+  return `${match[1].toLowerCase()}://${match[2].toLowerCase()}${match[3] ? ':' + match[3] : ''}${(match[4] || '').replace(/\/+$/, '')}/`
 }
 export function basicAuthorization(account: string, password: string) {
   if (!account.trim() || /[:\r\n]/.test(account) || !password || /[\r\n]/.test(password)) throw new DavError('请填写 WebDAV 用户名和授权密码')
@@ -59,7 +63,7 @@ export function parseDav(body: string): DavDocument {
     if (!row || typeof row.key !== 'string' || !Number.isSafeInteger(row.version) || row.version < 1 || row.version > data.revision || seen.has(row.key)) throw new DavError('云端账本包含无效记录，未改动本机数据')
     seen.add(row.key)
     if (isRetiredRecord(row.key)) continue
-    if (!validateChange({ ...row, base: row.version, opId: row.opId ?? 'remote' })) throw new DavError('云端账本包含无效记录，未改动本机数据')
+    if (!isPausedGameRecord(row.key) && !validateChange({ ...row, base: row.version, opId: row.opId ?? 'remote' })) throw new DavError('云端账本包含无效记录，未改动本机数据')
     rows.set(row.key, row)
   }
   return { ...data, records: [...rows.values()] }
@@ -89,20 +93,26 @@ function responseError(status: number) {
   if (status >= 300 && status < 400) return new DavError('WebDAV 地址发生跳转，请填写最终文件夹地址')
   return new DavError(`WebDAV 返回 ${status}，更改已保存在本机`, status === 408 || status === 429 || status >= 500)
 }
-export async function readDav(request: DavTransport) {
+export async function readDav(request: DavTransport, crypto?: DavCryptoOptions) {
   const response = await request({ method: 'GET' })
   if (response.status === 404) return { document: emptyDav(), etag: null, missing: true }
   if (response.status !== 200) throw responseError(response.status)
-  return { document: parseDav(response.body), etag: response.etag, missing: false }
+  const raw = isEncryptedDav(response.body)
+    ? await decryptDavPayload(response.body, crypto?.passphrase ?? '')
+    : response.body
+  return { document: parseDav(raw), etag: response.etag, missing: false }
 }
-export async function exchangeDav(request: DavTransport, changes: Change[], cursor: number, versions: Record<string, number> = {}): Promise<SyncResult> {
+export async function exchangeDav(request: DavTransport, changes: Change[], cursor: number, versions: Record<string, number> = {}, crypto?: DavCryptoOptions): Promise<SyncResult> {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const remote = await readDav(request), remoteVersions = new Map(remote.document.records.map(row => [row.key, row.version]))
+    const remote = await readDav(request, crypto), remoteVersions = new Map(remote.document.records.map(row => [row.key, row.version]))
     if (remote.document.revision < cursor || Object.entries(versions).some(([key, version]) => !isRetiredRecord(key) && version > (remoteVersions.get(key) ?? 0))) throw new DavError('云端账本缺失或已回退到旧版本，请先恢复云端文件；本机账本已保留')
     const result = mergeDav(remote.document, changes)
     if (!result.changed) return result
     if (!remote.missing && (!remote.etag || !/^"[^"\r\n]+"$/.test(remote.etag))) throw new DavError('服务没有提供可用的文件版本标识，暂不上传以避免覆盖其他设备；网页版需开放 ETag 响应头')
-    const body = JSON.stringify(result.document)
+    const plaintext = JSON.stringify(result.document)
+    const body = crypto?.encrypted
+      ? await encryptDavPayload(plaintext, crypto.passphrase ?? '', crypto.iterations)
+      : plaintext
     if (utf8Bytes(body) > maxDavBytes) throw new DavError('账本超过同步大小限制，更改已保存在本机')
     const response = await request({ method: 'PUT', body, ...(remote.missing ? { create: true } : { etag: remote.etag! }) })
     if (response.status === 412) continue

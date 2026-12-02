@@ -1,37 +1,104 @@
 <script setup lang="ts">
+import { uiArt } from '../../domain/finance-art'
 import { computed, ref, watch } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import ListPager from '../../components/ListPager.vue'
 import PageShell from '../../components/PageShell.vue'
-import { bases, kinds, money, receiptPeriod, renewals, valuation } from '../../domain/finance'
-import { paymentLabel } from '../../domain/payments'
-import { edit, ledger, today } from '../../domain/store'
+import DateField from '../../components/DateField.vue'
+import { bases, interest, kinds, moveMonths, parseMoney, receiptPeriod, renewals, valuation } from '../../domain/finance'
+import { paymentLabel, payments } from '../../domain/payments'
+import { recordHoldingNav, settleMaturedHolding } from '../../domain/holdings'
+import { edit, formatMoney, ledger, today, uuid } from '../../domain/store'
 import { go, notify } from '../../domain/navigation'
+
+const dMoney = (cents: number) => formatMoney(cents)
 
 const id = ref(''), removing = ref(false), tab = ref('资料'), page = ref(1), details = ref(false)
 const updatingNav = ref(false), newPrice = ref(''), navError = ref('')
+
+const matureOpen = ref(false)
+const matureMode = ref<0 | 1 | 2>(0)
+const matureDate = ref(today.value)
+const matureInterest = ref('')
+const matureNewRate = ref('')
+const matureNewEnd = ref('')
+const matureAccountId = ref('')
+const matureWishId = ref('')
+const matureError = ref('')
+
 onLoad(options => { id.value = String(options?.id || '') })
 const asset = computed(() => ledger.value.holdings.find(item => item.id === id.value))
 const info = computed(() => asset.value ? valuation(asset.value, today.value) : null)
-watch(asset, item => { if (item) newPrice.value = String(item.price) }, { immediate: true })
+const activeAccounts = computed(() => [...(ledger.value.accounts ?? [])].filter(item => !item.archived && item.kind !== 'credit').sort((a, b) => a.order - b.order))
+const activeWishes = computed(() => ledger.value.wishes.filter(item => item.status !== 'completed'))
+
+const needsMature = computed(() => Boolean(asset.value && asset.value.end && asset.value.end <= today.value && asset.value.status !== 'matured'))
+
+watch(asset, item => {
+  if (!item) return
+  newPrice.value = String(item.price)
+  matureMode.value = (item.renew === 1 || item.renew === 2 ? item.renew : 0) as 0 | 1 | 2
+  matureDate.value = item.end && item.end <= today.value ? item.end : today.value
+  const paidBefore = item.receipts.reduce((sum, r) => sum + r.amount, 0)
+  const expectedAll = item.end ? interest(item, item.start, item.end) : 0
+  const est = Math.max(0, expectedAll - paidBefore)
+  matureInterest.value = est > 0 ? (est / 100).toFixed(2) : '0'
+  matureNewRate.value = String(item.rate)
+  matureNewEnd.value = item.end ? moveMonths(item.end, 12) : ''
+  if (!matureAccountId.value && activeAccounts.value.length) matureAccountId.value = activeAccounts.value[0].id
+}, { immediate: true })
+
 const receipts = computed(() => [...(asset.value?.receipts || [])].reverse().sort((a, b) => b.date.localeCompare(a.date)))
+const holdingSchedules = computed(() => asset.value ? payments(ledger.value, moveMonths(today.value, 6), today.value).filter(p => p.asset.id === asset.value!.id) : [])
 const rows = computed(() => {
   const item = asset.value, v = info.value
   if (!item || !v) return []
-  const fields = [['所属机构', item.institution], ['资产类型', kinds[item.type] + (['term', 'demand'].includes(item.type) ? ' · ' + item.certificate : '')], ['起始日', item.start], ['本金 / 成本', money(item.principal)]]
-  if (v.floating) fields.push(['持有份额', String(item.units)], ['单位价格', String(item.price)], ['估值日期', item.priceDate], ['持仓市值', money(v.value)], ['持仓浮盈', money(v.pnl)], ['较上次估值', v.change === null ? '待录入' : money(v.change)])
+  const fields = [['所属机构', item.institution], ['资产类型', kinds[item.type] + (['term', 'demand'].includes(item.type) ? ' · ' + item.certificate : '')], ['起始日', item.start], ['本金 / 成本', dMoney(item.principal)]]
+  if (v.floating) fields.push(['持有份额', String(item.units)], ['单位价格', String(item.price)], ['估值日期', item.priceDate], ['持仓市值', dMoney(v.value)], ['持仓浮盈', dMoney(v.pnl)], ['较上次估值', v.change === null ? '待录入' : dMoney(v.change)])
   else {
-    if (item.type === 'bond') fields.push(['债券面值', money(item.face)])
-    fields.push([v.reference ? '参考年化' : '合同年利率', item.rate + '%'], ['计息方式', bases[item.basis]], [v.reference ? '参考日收益' : '日均利息', money(v.daily)], ['本月预计', money(v.estimate)], ['均摊预算', item.include ? '计入' : '未计入'])
-    if (v.maturity !== null) { fields.push(['全期预计收益', money(v.maturity)]); if (item.type === 'term') fields.push(['预计到期本息', money(item.principal + v.maturity)]) }
+    if (item.type === 'bond') fields.push(['债券面值', dMoney(item.face)])
+    fields.push([v.reference ? '参考年化' : '合同年利率', item.rate + '%'], ['计息方式', bases[item.basis]], [v.reference ? '参考日收益' : '日均利息', dMoney(v.daily)], ['本月预计', dMoney(v.estimate)], ['均摊预算', item.include ? '计入' : '未计入'])
+    if (v.maturity !== null) { fields.push(['全期预计收益', dMoney(v.maturity)]); if (item.type === 'term') fields.push(['预计到期本息', dMoney(item.principal + v.maturity)]) }
   }
-  if (item.end) fields.push(['到期日', item.end], ['应用内到期提醒', item.reminder === null ? '关闭' : '提前 ' + item.reminder + ' 天'])
+  if (item.end) fields.push(['到期日', item.end], ['状态', item.status === 'matured' ? '已到期结清' : '持有中'], ['应用内到期提醒', item.reminder === null ? '关闭' : '提前 ' + item.reminder + ' 天'])
   if (item.type === 'term') fields.push(['续存方式', renewals[item.renew]])
   if (['term', 'demand', 'bond'].includes(item.type)) fields.push(['合同付息周期', paymentLabel(item)])
   if (item.payment) fields.push(['首次付息日', item.payment.first])
   return fields
 })
-const shownRows = computed(() => details.value ? rows.value : rows.value.filter(([label]) => ['所属机构', '资产类型', '本金 / 成本', '持仓市值', '日均利息', '参考日收益', '本月预计', '持仓浮盈', '估值日期', '到期日', '合同付息周期'].includes(label)))
+const shownRows = computed(() => details.value ? rows.value : rows.value.filter(([label]) => ['所属机构', '资产类型', '本金 / 成本', '持仓市值', '日均利息', '参考日收益', '本月预计', '持仓浮盈', '估值日期', '到期日', '状态', '合同付息周期'].includes(label)))
+
+const navPoints = computed(() => {
+  const item = asset.value
+  if (!item || !info.value?.floating) return []
+  if (item.priceHistory?.length) return item.priceHistory.slice(-14)
+  const pts: { date: string; price: number }[] = []
+  if (item.previous !== null && item.previous > 0) pts.push({ date: '上次', price: item.previous })
+  if (item.price > 0) pts.push({ date: item.priceDate, price: item.price })
+  return pts
+})
+const navChart = computed(() => {
+  const pts = navPoints.value
+  if (pts.length < 2) return null
+  const prices = pts.map(p => p.price)
+  const min = Math.min(...prices)
+  const max = Math.max(...prices)
+  const span = max - min
+  const first = pts[0].price
+  const latest = pts[pts.length - 1].price
+  const pct = first > 0 ? ((latest - first) / first) * 100 : 0
+  return {
+    min,
+    max,
+    latest,
+    pct,
+    bars: pts.map(pt => ({
+      ...pt,
+      label: pt.date.length === 10 ? pt.date.slice(5) : pt.date,
+      height: span > 0 ? Math.round(20 + ((pt.price - min) / span) * 80) : 60,
+    })),
+  }
+})
 
 function quickUpdateNav() {
   navError.value = ''
@@ -42,17 +109,51 @@ function quickUpdateNav() {
     edit(data => {
       const target = data.holdings.find(item => item.id === id.value)
       if (!target) throw new Error('资产已移除')
-      if (!Number.isSafeInteger(Math.round(nextPrice * target.units * 100)) || nextPrice * target.units * 100 > 1e13) throw new Error('持仓市值超出可记录范围')
-      if (target.price !== nextPrice) target.previous = target.price
-      target.price = nextPrice
-      target.priceDate = today.value
+      recordHoldingNav(target, nextPrice, today.value)
     })
     updatingNav.value = false
-    notify('已更新最新净值并记录上次估值对比')
+    notify('已更新最新净值并记录历史走势')
   } catch (problem) {
     navError.value = (problem as Error).message
   }
 }
+
+function submitMature() {
+  if (!asset.value) return
+  try {
+    matureError.value = ''
+    const interestCents = matureInterest.value.trim() ? parseMoney(matureInterest.value, true) : 0
+    const newRate = matureNewRate.value.trim() ? Number(matureNewRate.value) : asset.value.rate
+    let nextId = ''
+    edit(data => {
+      const res = settleMaturedHolding(
+        data,
+        asset.value!.id,
+        {
+          mode: matureMode.value,
+          date: matureDate.value,
+          interestCents,
+          newRate,
+          newEnd: matureNewEnd.value || undefined,
+          targetAccountId: matureMode.value === 0 || matureMode.value === 1 ? (matureAccountId.value || undefined) : undefined,
+          targetWishId: matureMode.value === 0 ? (matureWishId.value || undefined) : undefined,
+          newHoldingId: uuid(),
+          receiptId: uuid(),
+          transferEntryId: uuid(),
+          allocId: uuid(),
+        },
+        today.value,
+      )
+      nextId = res.newHolding?.id || ''
+    })
+    matureOpen.value = false
+    notify(nextId ? '已完成到期续存，已生成新一期持仓' : '已完成到期转出处理')
+    if (nextId) go('holding', { id: nextId }, true)
+  } catch (problem) {
+    matureError.value = (problem as Error).message
+  }
+}
+
 function remove() {
   try {
     edit(data => { data.holdings = data.holdings.filter(item => item.id !== id.value) })
@@ -63,7 +164,64 @@ function remove() {
 }
 </script>
 <template><PageShell active="assets" :title="asset?.name||'资产详情'" parent="assets"><view v-if="asset" class="limited">
-  <view class="toolbar"><button class="primary" @click="go('receipt',{id})">{{info?.floating?'登记分红到账':'登记到账'}}</button><button v-if="info?.floating" class="secondary" @click="updatingNav=!updatingNav">{{updatingNav?'收起估值':'更新净值'}}</button><button v-if="asset.payment" class="secondary" @click="go('payments',{id})">付息计划</button><button class="secondary" @click="go('holding-edit',{id})">编辑资产</button></view>
+  <view v-if="needsMature" class="notice mature-banner">
+    <view class="line">
+      <view class="grow">
+        <text class="strong">该资产已于 {{ asset.end }} 到期（预设：{{ renewals[asset.renew] }}）</text>
+        <text class="meta">可按预设一键转出到账户，或生成新一期续存持仓。</text>
+      </view>
+      <button class="primary" @click="matureOpen = !matureOpen">{{ matureOpen ? '收起处理' : '立即到期处理' }}</button>
+    </view>
+  </view>
+
+  <view v-if="matureOpen && needsMature" class="panel mature-panel">
+    <view class="section-title"><text>到期处理向导</text><button class="text-btn" @click="matureOpen = false">取消</button></view>
+    <view class="form-grid">
+      <view class="field full">
+        <text class="field-label">处理方式</text>
+        <view class="choices">
+          <button v-for="(label, idx) in renewals" :key="label" class="chip" :class="{ on: matureMode === idx }" @click="matureMode = idx as 0 | 1 | 2">{{ label }}</button>
+        </view>
+      </view>
+      <DateField v-model="matureDate" label="处理 / 到账日期" :start="asset.start" :end="today" />
+      <label class="field">
+        <text class="field-label">实收到期利息（元，无新增填 0）</text>
+        <input v-model="matureInterest" type="digit" placeholder="0.00" />
+      </label>
+      <view v-if="(matureMode === 0 || matureMode === 1) && activeAccounts.length" class="field full">
+        <text class="field-label">{{ matureMode === 0 ? '本息转入账户（可选）' : '利息入账账户（可选，本金继续续存）' }}</text>
+        <view class="choices">
+          <button v-for="acct in activeAccounts" :key="acct.id" class="chip" :class="{ on: matureAccountId === acct.id }" @click="matureAccountId = matureAccountId === acct.id ? '' : acct.id">{{ acct.name }}</button>
+        </view>
+      </view>
+      <template v-if="matureMode === 0">
+        <view v-if="activeWishes.length" class="field full">
+          <text class="field-label">同步拨入心愿（可选，不重复扣减本月预算）</text>
+          <view class="choices">
+            <button v-for="w in activeWishes" :key="w.id" class="chip" :class="{ on: matureWishId === w.id }" @click="matureWishId = matureWishId === w.id ? '' : w.id">{{ w.name }}</button>
+          </view>
+        </view>
+      </template>
+      <template v-else>
+        <label class="field">
+          <text class="field-label">新一期年利率（%）</text>
+          <input v-model="matureNewRate" type="digit" placeholder="2.5" />
+        </label>
+        <DateField v-model="matureNewEnd" label="新一期到期日" :start="asset.end" />
+      </template>
+      <text v-if="matureError" class="error full" role="alert">{{ matureError }}</text>
+      <view class="toolbar full">
+        <button class="primary" @click="submitMature">{{ matureMode === 0 ? '确认转出并归档原资产' : '确认续存并生成新持仓' }}</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="toolbar">
+    <button v-if="asset.status !== 'matured'" class="primary" @click="go('receipt',{id})">{{info?.floating?'登记分红到账':'登记到账'}}</button>
+    <button v-if="info?.floating && asset.status !== 'matured'" class="secondary" @click="updatingNav=!updatingNav">{{updatingNav?'收起估值':'更新净值'}}</button>
+    <button v-if="asset.payment && asset.status !== 'matured'" class="secondary" @click="go('payments',{id})">付息计划</button>
+    <button class="secondary" @click="go('holding-edit',{id})">编辑资产</button>
+  </view>
   <view v-if="updatingNav&&info?.floating" class="quick-nav-box">
     <view class="quick-nav-row">
       <label class="field grow"><text class="field-label">最新单位净值 / 股价（当前 {{asset.price}}，自动保留上次对比）</text><input v-model="newPrice" type="digit" placeholder="输入最新净值" @confirm="quickUpdateNav"/></label>
@@ -71,12 +229,46 @@ function remove() {
     </view>
     <text v-if="navError" class="error">{{navError}}</text>
   </view>
-  <view class="seg holding-tabs"><button v-for="name in ['资料','到账']" :key="name" class="chip" :class="{on:tab===name}" :aria-pressed="tab===name" @click="tab=name">{{name==='资料'?'资产资料':'收益到账（'+receipts.length+'）'}}</button></view>
-  <template v-if="tab==='资料'"><view class="metric-list"><view v-for="field in shownRows" :key="field[0]" class="pair" :class="{'wide-value':field[1].startsWith('¥')&&field[1].length>12}"><text>{{field[0]}}</text><text>{{field[1]}}</text></view></view><button class="text-btn" :aria-expanded="details" @click="details=!details">{{details?'收起详细资料':'更多合同与计息资料'}}</button></template>
-  <view v-if="tab==='到账'" class="section"><view class="section-title"><text>已到账收益</text><text class="meta">点击可修改或删除</text></view><button v-for="receipt in receipts.slice((page-1)*5,page*5)" :key="receipt.id" class="row" @click="go('receipt',{id,receipt:receipt.id})"><view class="stack"><text>{{receipt.date}}</text><text class="meta">归属 {{receiptPeriod(receipt)}}{{receipt.settled?' · 已结清':''}}</text></view><text class="strong num positive">+{{money(receipt.amount)}}</text><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><ListPager v-model="page" :total="receipts.length" :size="5"/><text v-if="!receipts.length" class="empty">暂未登记收益到账</text></view>
+  <view class="seg holding-tabs"><button v-for="name in ['资料','到账','付息']" :key="name" class="chip" :class="{on:tab===name}" :aria-pressed="tab===name" @click="tab=name">{{name==='资料'?'资产资料':name==='到账'?'收益到账（'+receipts.length+'）':'付息计划（'+holdingSchedules.length+'）'}}</button></view>
+  <template v-if="tab==='资料'">
+    <view v-if="navChart" class="panel nav-history-panel">
+      <view class="section-title">
+        <text>历史净值走势（近 {{ navChart.bars.length }} 次）</text>
+        <text class="strong num" :class="navChart.pct < 0 ? 'negative' : 'positive'">{{ navChart.pct >= 0 ? '+' : '' }}{{ navChart.pct.toFixed(2) }}%</text>
+      </view>
+      <view class="nav-bars" role="group" aria-label="历史净值走势">
+        <view v-for="pt in navChart.bars" :key="pt.date + pt.price" class="nav-bar-col">
+          <text class="nav-bar-val">{{ pt.price }}</text>
+          <view class="nav-bar-track"><view class="nav-bar-fill" :class="{ down: navChart.pct < 0 }" :style="{ height: pt.height + '%' }" /></view>
+          <text class="nav-bar-date">{{ pt.label }}</text>
+        </view>
+      </view>
+      <text class="meta">区间最低 {{ navChart.min }} · 最高 {{ navChart.max }} · 最新 {{ navChart.latest }}</text>
+    </view>
+    <view class="metric-list"><view v-for="field in shownRows" :key="field[0]" class="pair" :class="{'wide-value':field[1].startsWith('¥')&&field[1].length>12}"><text>{{field[0]}}</text><text>{{field[1]}}</text></view></view><button class="text-btn" :aria-expanded="details" @click="details=!details">{{details?'收起详细资料':'更多合同与计息资料'}}</button>
+  </template>
+  <view v-if="tab==='到账'" class="section"><view class="section-title"><text>已到账收益</text><text class="meta">点击可修改或删除</text></view><button v-for="receipt in receipts.slice((page-1)*5,page*5)" :key="receipt.id" class="row" @click="go('receipt',{id,receipt:receipt.id})"><view class="stack"><text>{{receipt.date}}</text><text class="meta">归属 {{receiptPeriod(receipt)}}{{receipt.settled?' · 已结清':''}}</text></view><text class="strong num positive">+{{dMoney(receipt.amount)}}</text><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><ListPager v-model="page" :total="receipts.length" :size="5"/><text v-if="!receipts.length" class="empty"><image class="empty-art" :src="uiArt('empty-assets')" mode="aspectFit"/>暂未登记收益到账</text></view>
+  <view v-if="tab==='付息'" class="section">
+    <view class="section-title"><text>近半年合同付息计划</text><button class="text-btn" @click="go('payments',{id})">完整付息台账</button></view>
+    <button v-for="p in holdingSchedules" :key="p.due" class="row" @click="go('receipt',{id,from:p.from,to:p.due})">
+      <view class="stack"><text>{{ p.due }}</text><text class="meta">计息区间 {{ p.from }} 至 {{ p.due }} · {{ p.settled ? '已结清' : p.received > 0 ? '部分到账' : '待核对' }}</text></view>
+      <text class="strong num">{{ dMoney(p.remaining || p.expected) }}</text>
+      <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/>
+    </button>
+    <text v-if="!holdingSchedules.length" class="empty">当前持仓未配置周期付息计划或近期无付息节点</text>
+  </view>
   <button class="text-btn" @click="removing=!removing">删除资产</button><view v-if="removing" class="notice"><text>同时删除该项资产的 {{asset.receipts.length}} 笔到账记录，并重新计算预算。</text><button class="danger" @click="remove">确认删除</button></view>
 </view><text v-else class="empty">该项资产已移除</text></PageShell></template>
 <style>
+.mature-banner{margin-top:0}.mature-panel{margin:0 0 18px;background:var(--surface-soft)}
 .holding-tabs{width:100%;margin:2px 0 12px}.holding-tabs .chip{flex:1}.page-content .metric-list .pair>text{flex:1}.page-content .metric-list .pair>text:first-child{max-width:46%}.metric-list .pair.wide-value{flex-direction:column;align-items:stretch;gap:5px}.metric-list .pair.wide-value>text:last-child{white-space:nowrap}
 .quick-nav-box{padding:16px;margin:0 0 16px;background:var(--surface-soft);border:1px solid var(--border);border-radius:14px}.quick-nav-row{display:flex;align-items:flex-end;gap:10px}@media(max-width:480px){.quick-nav-row{flex-direction:column;align-items:stretch}}
+.nav-history-panel{margin:0 0 14px;padding:16px;display:grid;gap:10px}
+.nav-bars{display:flex;align-items:flex-end;gap:6px;height:126px;padding-top:4px;overflow-x:auto}
+.nav-bar-col{flex:1;min-width:34px;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+.nav-bar-val{font-size:10px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.nav-bar-track{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--border)}
+.nav-bar-fill{width:14px;max-width:70%;border-radius:5px 5px 0 0;background:var(--accent-fill)}
+.nav-bar-fill.down{background:var(--negative)}
+.nav-bar-date{font-size:10px;color:var(--text-muted);white-space:nowrap}
 </style>

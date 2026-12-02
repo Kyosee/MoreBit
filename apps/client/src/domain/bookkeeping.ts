@@ -2,18 +2,27 @@ import { day, isNav, moveDays, moveMonths, valuation, type Entry, type Flow, typ
 
 export type Transaction = {
   key: string; id: string; assetId?: string; date: string; name: string; note: string;
-  category: string; flow: Flow | 'yield'; cents: number
+  category: string; flow: Flow | 'yield'; cents: number;
+  accountId?: string; toAccountId?: string; adjustDirection?: 'in' | 'out'; reimburse?: 'pending' | 'done'; tags?: string[];
+  currency?: string; originalCents?: number
 }
-export const flowLabels = { expense: '支出', fixed: '固定账单', income: '收入', salary: '工资', refund: '退款', yield: '资产收益' } as const
+export const flowLabels: Record<Flow | 'yield', string> = {
+  expense: '支出', fixed: '固定账单', income: '收入', salary: '工资', refund: '退款', yield: '资产收益',
+  transfer: '转账', borrow: '借入', lend: '借出', collect: '收回', adjust: '余额校准',
+}
 export const isExpense = (row: Transaction) => row.flow === 'expense' || row.flow === 'fixed'
 export const isIncome = (row: Transaction) => row.flow === 'income' || row.flow === 'salary' || row.flow === 'yield'
+export const isNeutralFlow = (row: Pick<Transaction, 'flow'>) => ['transfer', 'borrow', 'lend', 'collect', 'adjust'].includes(row.flow)
 
 /** Asset receipts appear once in cashflow; valuations and principal are never income. */
 export function transactions(data: Ledger): Transaction[] {
   const rows: Transaction[] = data.entries.map(entry => ({ ...entry, key: 'entry/' + entry.id, name: entry.note || entry.category }))
   for (const asset of data.holdings) for (const receipt of asset.receipts) {
-    rows.push({ key: `receipt/${asset.id}/${receipt.id}`, id: receipt.id, assetId: asset.id, date: receipt.date,
-      name: asset.name + ' · 收益到账', note: asset.institution, category: '资产收益', flow: 'yield', cents: receipt.amount })
+    rows.push({
+      key: `receipt/${asset.id}/${receipt.id}`, id: receipt.id, assetId: asset.id, date: receipt.date,
+      name: asset.name + ' · 收益到账', note: asset.institution, category: '资产收益', flow: 'yield', cents: receipt.amount,
+      accountId: receipt.accountId,
+    })
   }
   return rows.reverse().sort((a, b) => b.date.localeCompare(a.date))
 }
@@ -23,8 +32,11 @@ function monthTransactions(data: Ledger, month: string): Transaction[] {
   const rows: Transaction[] = data.entries.filter(entry => entry.date.startsWith(month)).map(entry => ({ ...entry, key: 'entry/' + entry.id, name: entry.note || entry.category }))
   for (const asset of data.holdings) for (const receipt of asset.receipts) {
     if (!receipt.date.startsWith(month)) continue
-    rows.push({ key: `receipt/${asset.id}/${receipt.id}`, id: receipt.id, assetId: asset.id, date: receipt.date,
-      name: asset.name + ' · 收益到账', note: asset.institution, category: '资产收益', flow: 'yield', cents: receipt.amount })
+    rows.push({
+      key: `receipt/${asset.id}/${receipt.id}`, id: receipt.id, assetId: asset.id, date: receipt.date,
+      name: asset.name + ' · 收益到账', note: asset.institution, category: '资产收益', flow: 'yield', cents: receipt.amount,
+      accountId: receipt.accountId,
+    })
   }
   return rows.reverse().sort((a, b) => b.date.localeCompare(a.date))
 }
@@ -45,28 +57,47 @@ export function evaluateAmountExpression(raw: string): number | null {
   return Number.isSafeInteger(total) && total > 0 && total < 1e13 ? total : null
 }
 
-export function selectTransactions(data: Ledger, month: string, options: { flow?: string; query?: string; category?: string; through?: string } = {}) {
+export function selectTransactions(data: Ledger, month: string, options: { flow?: string; query?: string; category?: string; through?: string; accountId?: string } = {}) {
   const query = options.query?.trim().toLocaleLowerCase() || ''
   return monthTransactions(data, month).filter(row => (!options.through || row.date <= options.through)
     && (!options.category || row.category === options.category)
-    && (!query || [row.name, row.category, row.note, row.date, (row.cents / 100).toFixed(2)].some(value => value.toLocaleLowerCase().includes(query)))
-    && (!options.flow || options.flow === '全部' || (options.flow === '收入' ? isIncome(row) : options.flow === '支出' ? isExpense(row) : options.flow === '退款' ? row.flow === 'refund' : row.flow === options.flow)))
+    && (!options.accountId || row.accountId === options.accountId || row.toAccountId === options.accountId)
+    && (!query || [row.name, row.category, row.note, row.date, (row.cents / 100).toFixed(2), ...(row.tags ?? [])].some(value => value.toLocaleLowerCase().includes(query)))
+    && (!options.flow || options.flow === '全部'
+      || (options.flow === '收入'
+        ? isIncome(row)
+        : options.flow === '支出'
+          ? isExpense(row)
+          : options.flow === '退款'
+            ? row.flow === 'refund'
+            : options.flow === '转账/借贷'
+              ? isNeutralFlow(row)
+              : row.flow === options.flow)))
 }
 
 export function cashflow(rows: Transaction[]) {
   let income = 0, grossExpense = 0, refunds = 0, yieldIncome = 0, fixed = 0
+  let reimbursePending = 0, transfers = 0, adjustments = 0
   for (const row of rows) {
-    if (isExpense(row)) { grossExpense += row.cents; if (row.flow === 'fixed') fixed += row.cents }
-    else if (row.flow === 'refund') refunds += row.cents
+    if (isNeutralFlow(row)) {
+      if (row.flow === 'transfer') transfers += row.cents
+      else if (row.flow === 'adjust') adjustments += row.adjustDirection === 'out' ? -row.cents : row.cents
+      continue
+    }
+    if (isExpense(row)) {
+      if (row.reimburse === 'pending') { reimbursePending += row.cents; continue }
+      grossExpense += row.cents
+      if (row.flow === 'fixed') fixed += row.cents
+    } else if (row.flow === 'refund') refunds += row.cents
     else { income += row.cents; if (row.flow === 'yield') yieldIncome += row.cents }
   }
   const expense = grossExpense - refunds
-  return { income, grossExpense, refunds, expense, yieldIncome, fixed, net: income - expense, count: rows.length }
+  return { income, grossExpense, refunds, expense, yieldIncome, fixed, reimbursePending, transfers, adjustments, net: income - expense, count: rows.length }
 }
 
 export function categoryTotals(rows: Transaction[], direction: 'expense' | 'income') {
   const categories = new Map<string, { name: string; cents: number; count: number }>()
-  for (const row of rows.filter(direction === 'expense' ? isExpense : isIncome)) {
+  for (const row of rows.filter(row => direction === 'expense' ? isExpense(row) && row.reimburse !== 'pending' : isIncome(row))) {
     const category = categories.get(row.category) || { name: row.category, cents: 0, count: 0 }
     category.cents += row.cents; category.count++; categories.set(row.category, category)
   }
@@ -97,11 +128,16 @@ export function confirmZeroDay(data: Ledger, today: string) {
   if (data.entries.some(entry => entry.date === today && ['expense', 'fixed'].includes(entry.flow))) throw Error('今天已有支出记录')
   if (!data.zeroDays.includes(today)) data.zeroDays.push(today)
 }
+const allowedFlows: Flow[] = ['expense', 'income', 'salary', 'refund', 'fixed', 'transfer', 'borrow', 'lend', 'collect', 'adjust']
 export function saveEntry(data: Ledger, entry: Entry, today: string, editing = false) {
   if (!Number.isFinite(day(entry.date)) || entry.date > today) throw Error('请选择今天或之前的日期')
   if (!validAmount(entry.cents)) throw Error('请输入有效金额')
-  if (!['expense', 'income', 'salary', 'refund', 'fixed'].includes(entry.flow)) throw Error('请选择收支类型')
-  const record = { ...entry, category: entry.category.trim(), note: entry.note.trim() }
+  if (!allowedFlows.includes(entry.flow)) throw Error('请选择收支类型')
+  if (entry.flow === 'transfer' && entry.accountId && entry.toAccountId && entry.accountId === entry.toAccountId) {
+    throw Error('转出和转入账户不能相同')
+  }
+  const category = (entry.category || (entry.flow === 'transfer' ? '转账' : '')).trim()
+  const record: Entry = { ...entry, category, note: entry.note.trim() }
   if (!record.category || record.category.length > 60 || record.note.length > 120) throw Error('请填写有效的分类和备注')
   const index = data.entries.findIndex(item => item.id === record.id)
   if (editing && index < 0) throw Error('该笔记录已移除')
@@ -126,11 +162,25 @@ export function saveReceipt(data: Ledger, assetId: string, receipt: Receipt, tod
   else asset.receipts[index] = record
 }
 
+export function extractTagsFromNote(note: string): string[] {
+  const tags: string[] = []
+  const seen = new Set<string>()
+  for (const match of String(note || '').matchAll(/#([\u4e00-\u9fa5A-Za-z0-9_-]{1,24})/g)) {
+    const tag = match[1].trim()
+    if (tag && !seen.has(tag)) {
+      seen.add(tag)
+      tags.push(tag)
+      if (tags.length >= 10) break
+    }
+  }
+  return tags
+}
+
 export function salaryEntries(data: Ledger, month: string) {
   return data.entries.filter(entry => entry.date.startsWith(month) && (entry.flow === 'salary' || entry.flow === 'income' && entry.category === '工资'))
 }
 
-export function saveMonthlyPlan(data: Ledger, plan: Plan, today: string, receiveSalary = false) {
+export function saveMonthlyPlan(data: Ledger, plan: Plan, today: string, receiveSalary = false, accountId?: string) {
   if (plan.id !== today.slice(0, 7)) throw Error('月份已改变，请重新打开预算页')
   if (['opening', 'fixed', 'reserve', 'salary', 'saving'].some(key => {
     const value = plan[key as keyof Plan]; return typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value >= 1e13
@@ -138,7 +188,22 @@ export function saveMonthlyPlan(data: Ledger, plan: Plan, today: string, receive
   if (receiveSalary) {
     if (!plan.salary) throw Error('请先填写税后工资')
     if (salaryEntries(data, plan.id).length || data.entries.some(entry => entry.id === 'salary-' + plan.id)) throw Error('本月已有工资流水，请直接编辑已有记录')
-    saveEntry(data, { id: 'salary-' + plan.id, date: today, cents: plan.salary, flow: 'salary', category: '工资', note: '工资到账' }, today)
+    const activeNonCredit = [...(data.accounts ?? [])].filter(a => !a.archived && a.kind !== 'credit').sort((a, b) => a.order - b.order)
+    const activeIds = new Set(activeNonCredit.map(a => a.id))
+    const resolvedAccountId = (accountId && activeIds.has(accountId))
+      ? accountId
+      : (data.preferences.defaultAccountId && activeIds.has(data.preferences.defaultAccountId))
+        ? data.preferences.defaultAccountId
+        : (activeNonCredit.find(a => a.kind === 'debit')?.id ?? activeNonCredit[0]?.id)
+    saveEntry(data, {
+      id: 'salary-' + plan.id,
+      date: today,
+      cents: plan.salary,
+      flow: 'salary',
+      category: '工资',
+      note: '工资到账',
+      ...(resolvedAccountId ? { accountId: resolvedAccountId } : {}),
+    }, today)
   }
   data.plans = [...data.plans.filter(item => item.id !== plan.id), { ...plan }]
 }

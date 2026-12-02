@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { budget, emptyLedger } from '../src/domain/finance.ts'
+import { budget, emptyLedger, saved } from '../src/domain/finance.ts'
+import { achieveWish } from '../src/domain/wishes.ts'
+import { recordHoldingNav } from '../src/domain/holdings.ts'
+import { accountBalance, creditCardStatement, defaultCreditAccount, reconcileAccount } from '../src/domain/accounts.ts'
 import { confirmZeroDay, evaluateAmountExpression, saveEntry, selectTransactions } from '../src/domain/bookkeeping.ts'
 import { debtDueDate, debtSummary, deleteDebt, deleteRepayment, recordRepayment, saveDebt } from '../src/domain/debts.ts'
 import { bookRecurring, dueRecurring, saveRecurring, toggleRecurring } from '../src/domain/recurring.ts'
@@ -203,7 +206,8 @@ test('分期还款联动预算流水、结清状态及撤销回滚', () => {
     active: true,
     records: [],
   })
-  assert.equal(budget(data, today).cash, 900000)
+  // Unpaid non-credit installment (200000) is auto-reserved in budget before payment and stays consistent once paid.
+  assert.equal(budget(data, today).cash, 800000)
 
   const first = recordRepayment(data, 'phone-inst', {
     id: 'rep-2',
@@ -250,6 +254,79 @@ test('分期还款联动预算流水、结清状态及撤销回滚', () => {
   deleteDebt(data, 'phone-inst')
   assert.equal(data.debts.length, 0)
   assert.equal(data.entries.length, 0)
+})
+
+test('撤销较早的还款只减少对应一期，保留期初进度和后续还款', () => {
+  const data = emptyLedger()
+  saveDebt(data, {
+    id: 'loan', name: '分期', institution: '银行', kind: 'installment',
+    totalCents: 60000, remainingCents: 50000, monthlyCents: 10000,
+    totalPeriods: 6, paidPeriods: 1, dueDay: 1, apr: 0, note: '', active: true, records: [],
+  })
+  const debt = data.debts[0]
+  for (const id of ['r2', 'r3', 'r4']) recordRepayment(data, debt.id, { id, date: today, amount: 10000 }, today)
+  deleteRepayment(data, debt.id, 'r2')
+  assert.equal(debt.paidPeriods, 3)
+  assert.equal(debt.remainingCents, 30000)
+  assert.deepEqual(debt.records.map(r => [r.id, r.period]), [['r3', 2], ['r4', 3]])
+  assert.deepEqual(data.entries.map(e => e.id), ['repay-r3', 'repay-r4'])
+  recordRepayment(data, debt.id, { id: 'payoff', date: today, amount: 30000 }, today)
+  assert.equal(debt.paidPeriods, 6)
+  deleteRepayment(data, debt.id, 'r3')
+  assert.equal(debt.active, true)
+  assert.equal(debt.paidPeriods, 3)
+  deleteRepayment(data, debt.id, 'payoff')
+  assert.equal(debt.paidPeriods, 2)
+  assert.equal(debt.remainingCents, 40000)
+})
+
+test('补录或更正旧净值保留当前估值和最新变动，兼容无历史的持仓', () => {
+  const holding = { units: 1000, priceDate: '2026-11-20', price: 2.3, previous: 2.2 }
+  recordHoldingNav(holding, 2.0, '2026-11-01')
+  recordHoldingNav(holding, 2.1, '2026-11-01')
+  assert.deepEqual([holding.priceDate, holding.price, holding.previous], ['2026-11-20', 2.3, 2.2])
+  assert.deepEqual(holding.priceHistory, [
+    { date: '2026-11-01', price: 2.1 }, { date: '2026-11-20', price: 2.3 },
+  ])
+  recordHoldingNav(holding, 2.4, '2026-11-21')
+  assert.deepEqual([holding.priceDate, holding.price, holding.previous], ['2026-11-21', 2.4, 2.3])
+})
+
+test('期初余额从期初日生效，开户前的账单与核对不会产生欠款', () => {
+  const data = emptyLedger()
+  const card = { ...defaultCreditAccount('2026-11-21'), openingCents: -80000, billDay: 20 }
+  data.accounts = [card]
+  assert.equal(accountBalance(data, card, '2026-11-20'), 0)
+  assert.equal(accountBalance(data, card, '2026-11-21'), -80000)
+  const statement = creditCardStatement(data, card, '2026-11-22')
+  assert.equal(statement.billDate, '2026-11-20')
+  assert.equal(statement.statementRemaining, 0)
+  assert.equal(statement.currentDebt, 80000)
+  assert.equal(creditCardStatement(data, card, '2026-12-20').statementRemaining, 80000)
+  assert.throws(() => reconcileAccount(data, card.id, -90000, '2026-11-20', 'adjust'), /期初/)
+  assert.equal(data.entries.length, 0)
+  assert.equal(card.lastReconciledDate, undefined)
+})
+
+test('回看心愿存款按实际日期计入，补记购买不会提前释放之后存入的钱', () => {
+  const data = emptyLedger()
+  const wish = {
+    id: 'bike', name: '自行车', target: 30000, initial: 10000, share: 30, image: 'travel',
+    allocations: [{ id: 'deposit', cents: 15000, date: '2026-11-05' }, { id: 'withdraw', cents: -1000, date: '2026-11-15' }],
+  }
+  data.wishes.push(wish)
+  assert.equal(saved(wish, data, '2026-10-31'), 10000)
+  assert.equal(saved(wish, data, '2026-11-05'), 25000)
+  const options = { date: '2026-10-31', actualCostCents: 24000, entryId: 'buy', releaseAllocId: 'release' }
+  const before = structuredClone(data)
+  assert.throws(() => achieveWish(data, wish.id, options, today), /存取/)
+  assert.deepEqual(data, before)
+  achieveWish(data, wish.id, { ...options, date: '2026-11-15' }, today)
+  assert.equal(wish.completedSavedCents, 24000)
+  assert.equal(saved(wish, data, '2026-10-31'), 10000)
+  assert.equal(saved(wish, data, '2026-11-15'), 24000)
+  assert.equal(wish.allocations.at(-1).cents, -24000)
+  assert.equal(data.entries.length, 1)
 })
 
 test('debtSummary 汇总待还、逾期、本月应还与净资产参考', () => {
