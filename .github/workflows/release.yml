@@ -3,6 +3,10 @@ name: Release packages
 on:
   workflow_dispatch:
     inputs:
+      publish_run:
+        description: Publish packages from this successful all-platform run (leave empty to build)
+        type: string
+        required: false
       platform:
         description: Platform to build
         type: choice
@@ -22,6 +26,7 @@ permissions:
 
 jobs:
   web:
+    if: inputs.publish_run == ''
     name: Tests and web
     runs-on: ubuntu-24.04
     outputs:
@@ -286,3 +291,58 @@ jobs:
           path: release/*.ipa
           if-no-files-found: error
           retention-days: 14
+
+  publish:
+    name: Publish verified packages
+    if: inputs.publish_run != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: ${{ inputs.publish_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify source and release version
+        run: |
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" > "$RUNNER_TEMP/build.json"
+          jq -e --arg repo "$GH_REPO" '.conclusion == "success" and .path == ".github/workflows/release.yml" and .head_repository.full_name == $repo' "$RUNNER_TEMP/build.json"
+          gh api --paginate "repos/$GH_REPO/actions/runs/$BUILD_RUN/jobs" --jq '.jobs[] | select(.conclusion == "success") | .name' > "$RUNNER_TEMP/jobs"
+          grep -Fxq 'Android installation check / check' "$RUNNER_TEMP/jobs"
+          source_sha=$(jq -r '.head_sha' "$RUNNER_TEMP/build.json")
+          version=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/apps/client/package.json?ref=$source_sha" | jq -er .version)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test -s "release-notes/v$version.md"
+          echo "BUILD_SHA=$source_sha" >> "$GITHUB_ENV"
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Collect the eight download files
+        run: |
+          gh run download "$BUILD_RUN" -D packages \
+            -n MoreBit-android -n MoreBit-ios -n MoreBit-web -n MoreBit-weixin \
+            -n MoreBit-x86_64-pc-windows-msvc -n MoreBit-universal-apple-darwin -n MoreBit-x86_64-unknown-linux-gnu
+          mkdir release
+          prefix="MoreBit_$RELEASE_VERSION"
+          cp "packages/MoreBit-android/${prefix}_android.apk" "packages/MoreBit-ios/${prefix}_ios_unsigned.ipa" \
+             "packages/MoreBit-web/${prefix}_web.zip" "packages/MoreBit-x86_64-pc-windows-msvc/nsis/${prefix}_x64-setup.exe" \
+             "packages/MoreBit-universal-apple-darwin/dmg/${prefix}_universal.dmg" \
+             "packages/MoreBit-x86_64-unknown-linux-gnu/deb/${prefix}_amd64.deb" \
+             "packages/MoreBit-x86_64-unknown-linux-gnu/appimage/${prefix}_amd64.AppImage" release/
+          test -s packages/MoreBit-weixin/app.json
+          test -s packages/MoreBit-weixin/project.config.json
+          (cd packages/MoreBit-weixin && zip -qr "../../release/${prefix}_weixin.zip" .)
+          for file in release/*; do test -s "$file"; done
+      - name: Publish the tested commit
+        run: |
+          tag="v$RELEASE_VERSION"
+          # An existing tag may come from a previous attempt. Never repoint a tag.
+          gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" > "$RUNNER_TEMP/tag-refs.json"
+          if jq -e --arg ref "refs/tags/$tag" 'any(.[]; .ref == $ref)' "$RUNNER_TEMP/tag-refs.json" >/dev/null; then
+            test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$BUILD_SHA"
+          fi
+          gh release create "$tag" release/* --target "$BUILD_SHA" --latest \
+            --title "MoreBit $RELEASE_VERSION" --notes-file "release-notes/$tag.md"
