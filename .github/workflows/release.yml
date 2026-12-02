@@ -56,6 +56,7 @@ jobs:
       - run: npm ci
         working-directory: apps/client
       - run: node --test apps/client/tests/*.test.mjs
+      - run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
       - run: npm --prefix apps/client run typecheck
       - run: npm --prefix apps/client run build:h5
       - name: Package web client
@@ -342,3 +343,11 @@ jobs:
           tag="v$RELEASE_VERSION"
           gh release create "$tag" release/* --verify-tag --latest \
             --title "MoreBit $RELEASE_VERSION" --notes-file "release-notes/$tag.md"
+
+  altstore:
+    name: Update AltStore source
+    needs: publish
+    if: inputs.publish_run != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/altstore.yml
