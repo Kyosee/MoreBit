@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_run:
-        description: Publish packages from this successful all-platform run (leave empty to build)
+        description: Publish a tagged all-platform build by run ID (leave empty to build)
         type: string
         required: false
       platform:
@@ -318,7 +318,8 @@ jobs:
           version=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/apps/client/package.json?ref=$source_sha" | jq -er .version)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test -s "release-notes/v$version.md"
-          echo "BUILD_SHA=$source_sha" >> "$GITHUB_ENV"
+          tag_sha=$(gh api "repos/$GH_REPO/commits/v$version" --jq .sha)
+          test "$tag_sha" = "$source_sha"
           echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
       - name: Collect the eight download files
         run: |
@@ -339,10 +340,5 @@ jobs:
       - name: Publish the tested commit
         run: |
           tag="v$RELEASE_VERSION"
-          # An existing tag may come from a previous attempt. Never repoint a tag.
-          gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" > "$RUNNER_TEMP/tag-refs.json"
-          if jq -e --arg ref "refs/tags/$tag" 'any(.[]; .ref == $ref)' "$RUNNER_TEMP/tag-refs.json" >/dev/null; then
-            test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$BUILD_SHA"
-          fi
-          gh release create "$tag" release/* --target "$BUILD_SHA" --latest \
+          gh release create "$tag" release/* --verify-tag --latest \
             --title "MoreBit $RELEASE_VERSION" --notes-file "release-notes/$tag.md"
