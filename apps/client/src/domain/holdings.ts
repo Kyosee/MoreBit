@@ -252,9 +252,8 @@ export const ASSET_PRESETS: AssetPreset[] = [
   { id: 'demand', name: '银行活期余额', type: 'demand', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
   { id: 'cd-3y', name: '大额存单（3 年）', type: 'term', method: 'reference', paymentEvery: 0, basis: 2, termMonths: 36, certificate: '存单', defaultRate: 0 },
   { id: 'tbond-3y', name: '储蓄国债（电子式 · 按年付息）', type: 'bond', method: 'reference', paymentEvery: 12, basis: 2, termMonths: 36, certificate: '银行卡 / 电子账户', defaultRate: 0 },
-  { id: 'cash', name: '活钱理财', description: '现金管理产品、货币基金', cashManagement: true, type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
-  { id: 'wealth', name: '理财产品', type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
-  { id: 'index-fund', name: '基金', type: 'fund', method: 'nav', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'wealth', name: '理财', description: '活钱、现金管理、货币基金及其他理财', type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'index-fund', name: '基金（场外）', type: 'fund', method: 'nav', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
   { id: 'stock', name: '股票 / 场内基金', type: 'stock', method: 'nav', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
   { id: 'bond', name: '债券', type: 'bond', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
   { id: 'other', name: '其他资产', description: '先记名称和金额，以后再补资料', type: 'other', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
@@ -262,30 +261,24 @@ export const ASSET_PRESETS: AssetPreset[] = [
 
 export const ASSET_CATEGORIES = [
   { preset: 'term', name: '定期 / 大额存单', description: '有存期，按约定利率计息' },
-  { preset: 'demand', name: '活期存款', description: '记录银行存款和利息' },
-  { preset: 'cash', name: '活钱理财', description: '现金管理产品、货币基金' },
-  { preset: 'wealth', name: '理财产品', description: '按金额或份额记录' },
-  { preset: 'index-fund', name: '基金', description: '按持有份额和净值记录' },
-  { preset: 'stock', name: '股票 / 场内基金', description: '按股数或份额记录' },
-  { preset: 'bond', name: '债券 / 国债', description: '记录本金、期限和付息' },
+  { preset: 'demand', name: '活期存款', description: '单独跟踪一笔存款的本金和利息' },
+  { preset: 'wealth', name: '理财', description: '现金管理、货币基金及其他理财' },
+  { preset: 'index-fund', name: '基金（场外）', description: '按申购 / 赎回的份额和净值记录' },
+  { preset: 'stock', name: '股票 / 场内基金', description: '按证券持仓中的数量和交易价格记录' },
+  { preset: 'bond', name: '债券 / 国债', description: '按票面利率计息；债券基金选基金' },
   { preset: 'other', name: '其他 / 暂不确定', description: '先记名称和金额就好' },
 ]
 
-/** Remembers last used annual rate for the same institution and term duration (months). */
-export function rememberedAssetRate(data: Ledger, institution: string, termMonths?: number | null): number | null {
+/** Suggest only a matching deposit rate; a different product or term is not a substitute. */
+export function rememberedAssetRate(data: Ledger, institution: string, termMonths?: number | null, type: Holding['type'] = 'term'): number | null {
   const inst = institution.trim()
-  if (!inst) return null
+  if (!inst || !['term', 'demand'].includes(type) || type === 'term' && !(termMonths && termMonths > 0)) return null
   const matches = [...data.holdings]
     .reverse()
-    .filter(h => h.institution.trim() === inst && h.method !== 'nav' && h.type !== 'stock' && h.type !== 'fund' && h.rate > 0)
+    .filter(h => h.institution.trim() === inst && h.type === type && h.rate > 0 && !h.rateUnknown)
   if (!matches.length) return null
   if (termMonths && termMonths > 0) {
-    const exactTerm = matches.find(h => {
-      if (!h.end) return false
-      const m = (Number(h.end.slice(0, 4)) - Number(h.start.slice(0, 4))) * 12 + (Number(h.end.slice(5, 7)) - Number(h.start.slice(5, 7)))
-      return Math.abs(m - termMonths) <= 1
-    })
-    if (exactTerm) return exactTerm.rate
+    return matches.find(h => h.end === moveMonths(h.start, termMonths))?.rate ?? null
   }
   return matches[0].rate
 }

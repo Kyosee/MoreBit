@@ -56,7 +56,7 @@ const scheduled = computed(() => asset.value && ['term', 'demand', 'bond'].inclu
 const rows = computed(() => {
   const item = asset.value, v = info.value
   if (!item || !v) return []
-  const fields = [['所属机构', item.institution || '未填写'], ['资产类型', kinds[item.type] + (['term', 'demand'].includes(item.type) ? ' · ' + item.certificate : '')], ['起始日', item.start], [item.type === 'other' ? '当前记录金额' : '本金 / 成本', dMoney(item.principal)]]
+  const fields = [['所属机构', item.institution || '未填写'], ['资产类型', kinds[item.type] + (['term', 'demand'].includes(item.type) ? ' · ' + item.certificate : '')], ['起始日', item.start], [item.type === 'other' || v.reference ? '当前记录金额' : '本金 / 成本', dMoney(item.principal)]]
   if (v.floating) fields.push(['持有份额', String(item.units)], ['单位价格', String(item.price)], ['估值日期', item.priceDate], ['持仓市值', dMoney(v.value)], ['持仓浮盈', dMoney(v.pnl)], ['较上次估值', v.change === null ? '待录入' : dMoney(v.change)])
   else if (item.type !== 'other') {
     if (item.type === 'bond') fields.push(['债券面值', dMoney(item.face)])

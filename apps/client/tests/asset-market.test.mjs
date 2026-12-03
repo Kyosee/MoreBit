@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { budget, emptyLedger, valuation } from '../src/domain/finance.ts'
 import { saveReceipt } from '../src/domain/bookkeeping.ts'
 import { accountBalance } from '../src/domain/accounts.ts'
-import { ASSET_PRESETS, createHoldingWithFunding, updateHolding, settleMaturedHolding } from '../src/domain/holdings.ts'
+import { ASSET_PRESETS, createHoldingWithFunding, updateHolding, settleMaturedHolding, rememberedAssetRate } from '../src/domain/holdings.ts'
 import { exportLedgerJson, parseLedgerBackup } from '../src/domain/backup.ts'
 import { validateChange } from '../../shared/ledger-validation.ts'
 import { marketCode, marketUrl, parseFundQuote, parseStockQuote, applyMarketQuote, sameQuoteTarget, collectMarketQuotes } from '../src/domain/market.ts'
@@ -19,6 +19,23 @@ const stock = () => {
   return { code: 0, data: { sh600036: { qt: { sh600036: row } } } }
 }
 const account = () => ({ id: 'bank', name: '储蓄卡', kind: 'debit', icon: 'assets', order: 0, openingCents: 2000000, openingDate: '2026-11-01', archived: false })
+
+test('历史利率仅来自同类同存期存款，不将理财收益率或其他期限混用', () => {
+  const data = emptyLedger()
+  data.holdings = [
+    asset({ id: 'term-12', type: 'term', start: '2025-12-01', end: '2026-12-01', rate: 1.5, rateUnknown: false, cashManagement: false }),
+    asset({ id: 'term-36', type: 'term', start: '2025-12-01', end: '2028-12-01', rate: 2, rateUnknown: false, cashManagement: false }),
+    asset({ id: 'demand', type: 'demand', rate: 0.1, rateUnknown: false, cashManagement: false }),
+    asset({ id: 'wealth', rate: 3, rateUnknown: false }),
+  ]
+  assert.equal(rememberedAssetRate(data, '银行', 12, 'term'), 1.5)
+  assert.equal(rememberedAssetRate(data, '银行', 36, 'term'), 2)
+  assert.equal(rememberedAssetRate(data, '银行', 11, 'term'), null)
+  assert.equal(rememberedAssetRate(data, '银行', null, 'term'), null)
+  assert.equal(rememberedAssetRate(data, '银行', null, 'demand'), 0.1)
+  assert.equal(rememberedAssetRate(data, '银行', null, 'wealth'), null)
+  assert.equal(rememberedAssetRate(data, '其他银行', 12, 'term'), null)
+})
 
 test('常见现金模板不伪装成存款，不预填过期利率；平台入口不绑定单一基金', () => {
   for (const preset of ASSET_PRESETS) assert.equal(preset.defaultRate, 0)

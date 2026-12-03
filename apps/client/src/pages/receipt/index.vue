@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import PageShell from '../../components/PageShell.vue'
 import DateField from '../../components/DateField.vue'
@@ -12,6 +12,7 @@ const dMoney = (cents: number) => formatMoney(cents, false)
 
 const id = ref(''), receiptId = ref(''), date = ref(today.value), period = ref(today.value), amount = ref(''), settled = ref(false), error = ref('')
 const ranged = ref(false), periodEnd = ref(today.value), accountId = ref('')
+const attributionOpen = ref(false)
 const saving = ref(false), missing = ref(false), removing = ref(false), draftId = uuid()
 
 const asset = computed(() => ledger.value.holdings.find(item => item.id === id.value))
@@ -22,15 +23,21 @@ const activeAccounts = computed(() => [...(ledger.value.accounts ?? [])].filter(
 onLoad(options => {
   id.value = String(options?.id || ''); receiptId.value = String(options?.receipt || '')
   if (options?.from && options?.to) {
+    attributionOpen.value = true
     ranged.value = true; period.value = String(options.from); periodEnd.value = String(options.to)
     if (String(options.to) <= today.value) date.value = String(options.to)
   }
   if (!receiptId.value) return
   const receipt = existingReceipt.value
   if (!receipt) { missing.value = true; error.value = '该笔到账记录已移除'; return }
+  attributionOpen.value = true
   date.value = receipt.date; period.value = receipt.period; amount.value = String(receipt.amount / 100); settled.value = receipt.settled
   ranged.value = !!receipt.periodEnd; periodEnd.value = receipt.periodEnd || receipt.date
   accountId.value = receipt.accountId || ''
+})
+
+watch(date, (next, previous) => {
+  if (!ranged.value && period.value === previous) period.value = next
 })
 
 function chooseRange(value: boolean) {
@@ -106,12 +113,16 @@ function remove() {
       <input v-model="amount" :aria-label="asset.type==='other'?'实际收到的收益（元）':'实收利息或分红（元）'" type="digit" placeholder="0.00" @confirm="submit"/>
     </view>
     <DateField v-model="date" label="到账日" :start="asset.start" :end="today"/>
+    <button v-if="asset.type!=='other'||receiptId" class="text-btn full" :aria-expanded="attributionOpen" @click="attributionOpen=!attributionOpen">{{attributionOpen?'收起收益归属':'调整收益归属（选填）'}}</button>
+    <text v-if="!attributionOpen" class="meta full">{{ranged?'按 '+period+' 至 '+periodEnd+' 的期间分配（不含截止日）':period.slice(0,7)===date.slice(0,7)?'记在到账月份。':'收益归属 '+period.slice(0,7)}}</text>
+    <template v-if="attributionOpen">
     <view v-if="showInterestPeriod" class="field full"><text class="field-label">收益归属</text><view class="choices"><button class="chip" :class="{on:!ranged}" @click="chooseRange(false)">归属某个月</button><button class="chip" :class="{on:ranged}" @click="chooseRange(true)">按计息期间</button></view></view>
     <template v-if="ranged"><DateField v-model="period" label="计息起始日" :start="asset.start" :end="periodEnd"/><DateField v-model="periodEnd" label="计息截止日（不含当天）" :start="period" :end="asset.end&&asset.end<date?asset.end:date"/>
       <text class="meta full">包含起始日，不包含截止日。跨月收益按实际天数分配到各月，实际收入仍记在到账日。{{attribution}}</text>
       <text v-if="alreadyReceived" class="notice full">这个期间已有 {{dMoney(alreadyReceived)}} 到账。请填写本次新增收到的利息；修改旧记录时不会重复累计本笔。</text>
     </template><DateField v-else-if="asset.type!=='other'||receiptId" v-model="period" label="收益归属日" :start="asset.start" :end="date"/>
     <SwitchField v-if="showInterestPeriod" v-model="settled" :label="ranged?'该计息期间已全部结清':'该归属月已全部结清'"/>
+    </template>
     <view v-if="activeAccounts.length" class="field full">
       <text class="field-label">收益入账账户（可选）</text>
       <view class="choices">

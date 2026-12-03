@@ -328,11 +328,11 @@ function goRepayCredit(account: Account, amountCents: number) {
           <text class="value" :class="summary.totalNet < 0 ? 'negative' : ''">{{ dMoney(summary.totalNet) }}</text>
         </view>
         <view class="stat">
-          <text class="meta">存款与投资</text>
+          <text class="meta">单独记录的资产</text>
           <text class="value">{{ dMoney(debts.holdingAssets) }}</text>
         </view>
         <view class="stat">
-          <text class="meta">全口径净资产</text>
+          <text class="meta">总资产减去欠款</text>
           <text class="value" :class="debts.netWorth < 0 ? 'negative' : 'positive'">{{ dMoney(debts.netWorth) }}</text>
         </view>
       </view>
@@ -355,10 +355,12 @@ function goRepayCredit(account: Account, amountCents: number) {
           <input v-model="form.name" maxlength="60" placeholder="如：微信零钱 / 招行储蓄卡" />
         </label>
         <label class="field">
-          <text class="field-label">{{ form.kind === 'credit' ? '期初欠款可填负数（元）' : '期初余额（元）' }}</text>
+          <text class="field-label">{{ form.kind === 'credit' ? '开始记账时的余额（元，欠款填负数）' : '开始记账时的余额（元）' }}</text>
           <input v-model="form.opening" type="text" inputmode="decimal" placeholder="0.00" />
         </label>
-        <DateField v-model="form.openingDate" label="期初日期" :end="today" />
+        <DateField v-model="form.openingDate" label="开始记账日期" :end="today" />
+        <text class="meta full">填写开始记账当天的余额，后续收支会在此基础上计算。{{editingId?'如果只是核对今天的实际余额，请使用账户卡片上的“核对余额”。':'已经单独记为资产的定期、理财和基金，不要再算入这里。'}}</text>
+        <text v-if="form.kind==='invest'" class="meta full">这里只记投资账户中尚未买入产品的资金；已购买的产品请在“资产与持仓”中登记。</text>
         <template v-if="form.kind === 'credit'">
           <label class="field">
             <text class="field-label">信用额度（元，选填）</text>
@@ -583,6 +585,11 @@ function goRepayCredit(account: Account, amountCents: number) {
 }
 @media (max-width: 600px) {
   .accounts-hero-head { flex-wrap: wrap }
+  .accounts-hero-head > .grow { flex-basis: calc(100% - 68px) }
+  .accounts-hero-head > .text-btn { margin-left: auto }
+  .accounts-hero .stats { flex-direction: column; gap: 12px }
+  .accounts-hero .stat { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-width: 0 }
+  .accounts-hero .stat .value { white-space: nowrap }
   .account-card { padding: 18px 16px }
   .account-balance { font-size: 21px }
 }
