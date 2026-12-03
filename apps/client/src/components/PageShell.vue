@@ -84,6 +84,6 @@ function submitPinUnlock(){
 <style>
 .shell.color-red-in{--positive:#e0563f;--negative:#0f8f6c}
 .shell.theme-dark.color-red-in{--positive:#ff9a84;--negative:#5fd8ae}
-.applock-mask{position:fixed;inset:0;z-index:200;background:var(--canvas);display:grid;place-items:center;padding:24px}
+.applock-mask{position:fixed;inset:0;z-index:200;background:var(--canvas);display:grid;place-items:center;padding:calc(24px + var(--app-safe-top)) max(24px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px));overflow:auto}
 .applock-box{width:100%;max-width:340px;display:grid;gap:12px}
 </style>

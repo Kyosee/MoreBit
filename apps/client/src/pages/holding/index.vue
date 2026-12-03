@@ -10,6 +10,7 @@ import { paymentLabel, payments } from '../../domain/payments'
 import { recordHoldingNav, settleMaturedHolding } from '../../domain/holdings'
 import { edit, formatMoney, ledger, today, uuid } from '../../domain/store'
 import { go, notify } from '../../domain/navigation'
+import { marketErrors, marketMessage, marketRefreshing, refreshMarketQuotes } from '../../domain/market-refresh'
 
 const dMoney = (cents: number) => formatMoney(cents)
 
@@ -57,8 +58,8 @@ const rows = computed(() => {
   if (v.floating) fields.push(['持有份额', String(item.units)], ['单位价格', String(item.price)], ['估值日期', item.priceDate], ['持仓市值', dMoney(v.value)], ['持仓浮盈', dMoney(v.pnl)], ['较上次估值', v.change === null ? '待录入' : dMoney(v.change)])
   else {
     if (item.type === 'bond') fields.push(['债券面值', dMoney(item.face)])
-    fields.push([v.reference ? '参考年化' : '合同年利率', item.rate + '%'], ['计息方式', bases[item.basis]], [v.reference ? '参考日收益' : '日均利息', dMoney(v.daily)], ['本月预计', dMoney(v.estimate)], ['均摊预算', item.include ? '计入' : '未计入'])
-    if (v.maturity !== null) { fields.push(['全期预计收益', dMoney(v.maturity)]); if (item.type === 'term') fields.push(['预计到期本息', dMoney(item.principal + v.maturity)]) }
+    fields.push([v.reference ? '参考年化' : '合同年利率', item.rateUnknown ? '待补充' : item.rate + '%'], ['计息方式', bases[item.basis]], [v.reference ? '参考日收益' : '日均利息', item.rateUnknown ? '待补充收益率' : dMoney(v.daily)], ['本月预计', item.rateUnknown ? '待补充收益率' : dMoney(v.estimate)], ['均摊预算', item.include ? '计入' : '未计入'])
+    if (v.maturity !== null && !item.rateUnknown) { fields.push(['全期预计收益', dMoney(v.maturity)]); if (item.type === 'term') fields.push(['预计到期本息', dMoney(item.principal + v.maturity)]) }
   }
   if (item.end) fields.push(['到期日', item.end], ['状态', item.status === 'matured' ? '已到期结清' : '持有中'], ['应用内到期提醒', item.reminder === null ? '关闭' : '提前 ' + item.reminder + ' 天'])
   if (item.type === 'term') fields.push(['续存方式', renewals[item.renew]])
@@ -110,6 +111,7 @@ function quickUpdateNav() {
       const target = data.holdings.find(item => item.id === id.value)
       if (!target) throw new Error('资产已移除')
       recordHoldingNav(target, nextPrice, today.value)
+      if (target.quote) delete target.quote.date
     })
     updatingNav.value = false
     notify('已更新最新净值并记录历史走势')
@@ -163,7 +165,9 @@ function remove() {
   }
 }
 </script>
-<template><PageShell active="assets" :title="asset?.name||'资产详情'" parent="assets"><view v-if="asset" class="limited">
+<template><PageShell active="assets" :title="asset?.name||'资产详情'" parent="assets"><template #action><button v-if="asset" class="secondary" @click="go('holding-edit',{id})">编辑资产</button></template><view v-if="asset" class="limited">
+  <view v-if="asset.quote" class="notice holding-quote"><text>{{asset.quote.name}} · {{asset.quote.code}} · {{asset.quote.auto?'自动行情已开启':'手动更新'}}</text><text class="meta">{{asset.quote.kind==='stock'?'腾讯财经':'天天基金'}} · {{asset.quote.date?'数据日期 '+asset.quote.date:'暂无自动行情日期'}}；仅供记录参考，实际收益以购买平台为准。</text><button class="secondary" :disabled="marketRefreshing" @click="refreshMarketQuotes(true,id)">{{marketRefreshing?'更新中…':'立即更新行情'}}</button><text v-if="marketErrors[id]" class="error" role="alert">{{marketErrors[id]}}</text><text v-else-if="marketMessage" class="meta" role="status">{{marketMessage}}</text></view>
+  <view v-if="asset.rateUnknown" class="notice">已记录金额，收益率尚未填写。可点击“编辑资产”补充。</view>
   <view v-if="needsMature" class="notice mature-banner">
     <view class="line">
       <view class="grow">
@@ -220,7 +224,6 @@ function remove() {
     <button v-if="asset.status !== 'matured'" class="primary" @click="go('receipt',{id})">{{info?.floating?'登记分红到账':'登记到账'}}</button>
     <button v-if="info?.floating && asset.status !== 'matured'" class="secondary" @click="updatingNav=!updatingNav">{{updatingNav?'收起估值':'更新净值'}}</button>
     <button v-if="asset.payment && asset.status !== 'matured'" class="secondary" @click="go('payments',{id})">付息计划</button>
-    <button class="secondary" @click="go('holding-edit',{id})">编辑资产</button>
   </view>
   <view v-if="updatingNav&&info?.floating" class="quick-nav-box">
     <view class="quick-nav-row">
@@ -261,6 +264,7 @@ function remove() {
 </view><text v-else class="empty">该项资产已移除</text></PageShell></template>
 <style>
 .mature-banner{margin-top:0}.mature-panel{margin:0 0 18px;background:var(--surface-soft)}
+.holding-quote{display:grid;gap:8px;margin-top:0}
 .holding-tabs{width:100%;margin:2px 0 12px}.holding-tabs .chip{flex:1}.page-content .metric-list .pair>text{flex:1}.page-content .metric-list .pair>text:first-child{max-width:46%}.metric-list .pair.wide-value{flex-direction:column;align-items:stretch;gap:5px}.metric-list .pair.wide-value>text:last-child{white-space:nowrap}
 .quick-nav-box{padding:16px;margin:0 0 16px;background:var(--surface-soft);border:1px solid var(--border);border-radius:14px}.quick-nav-row{display:flex;align-items:flex-end;gap:10px}@media(max-width:480px){.quick-nav-row{flex-direction:column;align-items:stretch}}
 .nav-history-panel{margin:0 0 14px;padding:16px;display:grid;gap:10px}

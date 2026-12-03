@@ -1,5 +1,12 @@
-import { day, moveDays, moveMonths, type Entry, type Holding, type Ledger, type NavPoint, type PaymentPlan, type Receipt } from './finance.ts'
+import { day, isNav, moveDays, moveMonths, type Entry, type Holding, type Ledger, type NavPoint, type PaymentPlan, type Receipt } from './finance.ts'
 import { saveEntry, saveReceipt } from './bookkeeping.ts'
+import { validateChange } from '../../../shared/ledger-validation.ts'
+
+function validateHolding(holding: Holding, today: string) {
+  if (!validateChange({ key: 'holdings/' + holding.id, value: holding, base: 0, opId: 'save' }) || holding.start > today) throw Error('资产资料不完整或与已有记录冲突，请核对后保存')
+  if ((holding.type === 'fund' || holding.type === 'stock' || holding.method === 'nav')
+    && (!holding.units || !holding.price || holding.priceDate < holding.start || holding.priceDate > today || !Number.isSafeInteger(Math.round(holding.price * holding.units * 100)) || holding.price * holding.units * 100 > 1e13)) throw Error('请核对持有份额、价格及价格日期')
+}
 
 export function recordHoldingNav(holding: Holding, nextPrice: number, date: string): NavPoint[] {
   if (!Number.isFinite(nextPrice) || nextPrice <= 0) throw Error('请填写大于零的单位净值或股价')
@@ -32,11 +39,12 @@ export function createHoldingWithFunding(
 ): { holding: Holding; transferEntry?: Entry } {
   const existing = data.holdings.findIndex(item => item.id === holding.id)
   if (existing >= 0) throw Error('该项资产已存在')
-  data.holdings.push(holding)
+  validateHolding(holding, today)
   let transferEntry: Entry | undefined
   if (options?.sourceAccountId) {
     const account = (data.accounts ?? []).find(a => a.id === options.sourceAccountId && !a.archived)
-    if (!account) throw Error('所选资金来源账户不存在或已归档')
+    if (!account || account.kind === 'credit') throw Error('所选资金来源账户不存在、已归档或为信用账户')
+    if (holding.start < account.openingDate) throw Error('买入日期早于账户期初日期；若期初余额已扣款，请选择不联动')
     transferEntry = {
       id: options.transferEntryId || ('fund-' + holding.id).slice(0, 80),
       date: holding.start <= today ? holding.start : today,
@@ -46,9 +54,58 @@ export function createHoldingWithFunding(
       note: `${holding.name} · 资金转入持仓`.slice(0, 120),
       accountId: account.id,
     }
+    if (data.entries.some(item => item.id === transferEntry!.id)) throw Error('买入流水已存在，请重新添加资产')
     saveEntry(data, transferEntry, today)
+    holding.fundingEntryId = transferEntry.id
   }
+  data.holdings.push(holding)
   return { holding, transferEntry }
+}
+
+/** Correct the original purchase together with the holding, without creating another transfer. */
+export function updateHolding(data: Ledger, holding: Holding, today: string, original?: Holding) {
+  const index = data.holdings.findIndex(item => item.id === holding.id)
+  if (index < 0) throw Error('资产已移除')
+  const previous = data.holdings[index]
+  holding = { ...holding }
+  if (previous.status === 'matured' && (holding.principal !== previous.principal || holding.start !== previous.start)) throw Error('已结清资产的本金和买入日期不能直接修改，请先核对到期转出或续存记录')
+  const sameProduct = (a: Holding, b: Holding) => a.type === b.type && a.method === b.method
+    && (!a.quote || !b.quote || a.quote.kind === b.quote.kind && a.quote.code === b.quote.code)
+  if (original && previous.status !== original.status) throw Error('资产状态已改变，请重新打开后编辑')
+  if (original && sameProduct(holding, original)) {
+    if (holding.price === original.price && holding.priceDate === original.priceDate) {
+      holding.price = previous.price; holding.priceDate = previous.priceDate
+      if (holding.previous === original.previous) holding.previous = previous.previous
+      holding.priceHistory = previous.priceHistory
+    }
+    if (holding.rate === original.rate && !!holding.rateUnknown === !!original.rateUnknown) {
+      holding.rate = previous.rate; holding.rateUnknown = previous.rateUnknown
+    }
+    if (JSON.stringify(holding.quote) === JSON.stringify(original.quote)) holding.quote = previous.quote
+  }
+  holding.receipts = previous.receipts
+  holding.status = previous.status
+  holding.fundingEntryId = previous.fundingEntryId
+  holding.priceHistory = undefined
+  if (isNav(holding)) {
+    if (sameProduct(holding, previous)) {
+      holding.priceHistory = (previous.priceHistory ?? (previous.price > 0 ? [{ date: previous.priceDate, price: previous.price }] : []))
+        .filter(point => point.date >= holding.start).map(point => ({ ...point }))
+      if (holding.price !== previous.price && holding.priceDate >= previous.priceDate && holding.previous === (original ?? previous).previous) holding.previous = previous.price
+    } else holding.previous = null
+    recordHoldingNav(holding, holding.price, holding.priceDate)
+  }
+  validateHolding(holding, today)
+  if (previous.fundingEntryId && (previous.principal !== holding.principal || previous.start !== holding.start)) {
+    const entry = data.entries.find(item => item.id === previous.fundingEntryId)
+    if (!entry || entry.flow !== 'transfer' || entry.cents !== previous.principal || entry.date !== previous.start || !entry.accountId || entry.toAccountId) {
+      throw Error('原买入流水已修改或移除，请先在账本核对后再修正金额或日期')
+    }
+    const account = data.accounts?.find(item => item.id === entry.accountId)
+    if (!account || holding.start < account.openingDate) throw Error('修正日期早于来源账户期初日期，或来源账户已移除')
+    saveEntry(data, { ...entry, cents: holding.principal, date: holding.start }, today)
+  }
+  data.holdings[index] = { ...holding, receipts: previous.receipts, fundingEntryId: previous.fundingEntryId }
 }
 
 export type MatureOptions = {
@@ -160,6 +217,9 @@ export function settleMaturedHolding(data: Ledger, holdingId: string, options: M
     renew: options.mode,
     reminder: 7,
     status: 'active',
+    fundingEntryId: undefined,
+    quote: undefined,
+    rateUnknown: options.newRate !== undefined ? false : holding.rateUnknown,
     receipts: [],
     payment,
   }
@@ -177,13 +237,23 @@ export type AssetPreset = {
   termMonths: number | null
   certificate: Holding['certificate']
   defaultRate: number
+  institution?: string
+  description?: string
+  cashManagement?: boolean
+  fundCode?: string
 }
 
 export const ASSET_PRESETS: AssetPreset[] = [
-  { id: 'cd-3y', name: '大额存单（3 年）', type: 'term', method: 'reference', paymentEvery: 0, basis: 2, termMonths: 36, certificate: '存单', defaultRate: 2.15 },
-  { id: 'tbond-3y', name: '储蓄国债（电子式 · 按年付息）', type: 'bond', method: 'reference', paymentEvery: 12, basis: 2, termMonths: 36, certificate: '银行卡 / 电子账户', defaultRate: 2.18 },
-  { id: 'mmf', name: '货币基金 / 余额宝', type: 'demand', method: 'reference', paymentEvery: 1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 1.65 },
-  { id: 'wealth', name: '银行理财（稳健型）', type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: 12, certificate: '银行卡 / 电子账户', defaultRate: 2.75 },
+  { id: 'zhaozhaobao', name: '朝朝宝', institution: '招商银行', description: '先记录余额；参考收益可稍后补充', cashManagement: true, type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'cc-cash', name: '建信现金添利货币A', institution: '建信基金', description: '000693 · 请核对持有的份额类别', fundCode: '000693', cashManagement: true, type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'mmf', name: '余额宝', institution: '支付宝', description: '填余额即可；基金代码以持仓页为准', cashManagement: true, type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'lingqiantong', name: '零钱通', institution: '微信支付', description: '填余额即可；基金代码以持仓页为准', cashManagement: true, type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'term', name: '定期存款', description: '按存单填写金额和到期日', type: 'term', method: 'reference', paymentEvery: 0, basis: 2, termMonths: 12, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'demand', name: '银行活期余额', type: 'demand', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'cd-3y', name: '大额存单（3 年）', type: 'term', method: 'reference', paymentEvery: 0, basis: 2, termMonths: 36, certificate: '存单', defaultRate: 0 },
+  { id: 'tbond-3y', name: '储蓄国债（电子式 · 按年付息）', type: 'bond', method: 'reference', paymentEvery: 12, basis: 2, termMonths: 36, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'cash', name: '其他现金类产品', description: '活钱理财、货币基金或其他余额', cashManagement: true, type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'wealth', name: '银行理财', type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
   { id: 'index-fund', name: '指数基金（净值型）', type: 'fund', method: 'nav', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
   { id: 'stock', name: '股票持仓（净值型）', type: 'stock', method: 'nav', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
 ]

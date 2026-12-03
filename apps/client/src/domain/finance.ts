@@ -1,5 +1,5 @@
 export const kinds = { term: '定期存款', demand: '活期存款', bond: '债券', wealth: '银行理财', fund: '基金', stock: '股票' } as const
-export const banks = ['工商银行', '农业银行', '中国银行', '建设银行', '交通银行', '邮储银行', '招商银行', '中信银行', '兴业银行', '平安银行']
+export const banks = ['工商银行', '农业银行', '中国银行', '建设银行', '交通银行', '邮储银行', '招商银行', '中信银行', '兴业银行', '平安银行', '浦发银行', '民生银行', '光大银行', '华夏银行', '广发银行', '浙商银行', '渤海银行', '恒丰银行', '北京银行', '上海银行', '江苏银行', '南京银行', '宁波银行', '杭州银行', '成都银行', '长沙银行', '重庆银行', '广州银行', '徽商银行', '农商银行', '微众银行', '网商银行', '支付宝', '微信支付', '建信基金', '其他机构']
 export const certificates = ['存单', '存折', '银行卡 / 电子账户']
 export const renewals = ['到期转出', '仅本金转存', '本息转存']
 export const bases = ['实际天数 / 365', '实际天数 / 360', '对年对月']
@@ -61,11 +61,13 @@ export type Entry = {
 export type Receipt = { id: string; amount: number; date: string; period: string; periodEnd?: string; settled: boolean; accountId?: string }
 export type PaymentPlan = { every: 0 | 1 | 3 | 6 | 12; first: string }
 export type NavPoint = { date: string; price: number }
+export type QuoteBinding = { kind: 'fund' | 'money' | 'stock'; code: string; name: string; auto: boolean; date?: string; incomePer10k?: number }
 export type Holding = {
   id: string; type: Kind; name: string; institution: string; principal: number; start: string; end: string
   rate: number; basis: number; certificate: string; renew: number; reminder: number | null; include: boolean
   method: 'reference' | 'nav'; face: number; units: number; price: number; previous: number | null; priceDate: string
   priceHistory?: NavPoint[]
+  cashManagement?: boolean; rateUnknown?: boolean; quote?: QuoteBinding; fundingEntryId?: string
   receipts: Receipt[]; payment?: PaymentPlan; status?: 'active' | 'matured'
 }
 export type Wish = {
@@ -280,7 +282,9 @@ export function valuation(holding: Holding, today: string) {
   return {
     value, floating, reference, pnl: floating ? value - holding.principal : 0,
     change: floating && holding.previous !== null ? Math.round(holding.units * (holding.price - holding.previous) * 100) : null,
-    daily: interest(holding, today, moveDays(today, 1)),
+    daily: holding.quote?.kind === 'money' && holding.quote.incomePer10k !== undefined && !holding.rateUnknown && holding.start <= today
+      ? Math.round(holding.principal * holding.quote.incomePer10k / 10000)
+      : interest(holding, today, moveDays(today, 1)),
     maturity: holding.end && !floating ? interest(holding, holding.start, holding.end) : null,
     estimate, cash, adjustment: included ? projection - cash : 0, pending: included ? projection - paid : 0,
     daysLeft, alert: daysLeft !== null && holding.reminder !== null && daysLeft <= holding.reminder,

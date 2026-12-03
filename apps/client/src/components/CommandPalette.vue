@@ -138,12 +138,12 @@ function submitTop() {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 64px 16px 24px;
+  padding: calc(24px + var(--app-safe-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
 }
 .palette-modal {
   width: 100%;
   max-width: 560px;
-  max-height: 75vh;
+  max-height: calc(100vh - 48px - var(--app-safe-top, 0px) - env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   padding: 18px 20px;
 }

@@ -8,6 +8,7 @@ import { sendLocalReminders } from './domain/notifications'
 import { autoBookDueRecurring } from './domain/recurring'
 import { enqueueInboxDraft } from './domain/convenience'
 import { lockApp } from './domain/applock'
+import { resumeMarketQuotes, suspendMarketQuotes } from './domain/market-refresh'
 // #ifdef H5
 import { prepareNavigation } from './domain/navigation'
 // #endif
@@ -112,6 +113,7 @@ onShow(async () => {
     if (bookedCount > 0) notify(`已自动入账 ${bookedCount} 笔到期周期账单`)
   }
   resumeSync()
+  resumeMarketQuotes()
   sendLocalReminders(ledger.value, today.value)
 })
 onHide(() => {
@@ -119,6 +121,7 @@ onHide(() => {
   flushLocalMirror()
   lockApp()
   suspendSync()
+  suspendMarketQuotes()
 })
 </script>
 <style>

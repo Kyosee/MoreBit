@@ -1,111 +1,213 @@
 <script setup lang="ts">
-import {computed,reactive,ref} from 'vue'
-import {onLoad} from '@dcloudio/uni-app'
+import { computed, reactive, ref } from 'vue'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
 import PageShell from '../../components/PageShell.vue'
 import DateField from '../../components/DateField.vue'
 import ChipField from '../../components/ChipField.vue'
 import SwitchField from '../../components/SwitchField.vue'
-import {banks,bases,certificates,day,isNav,kinds,moveMonths,parseMoney,renewals,valuation,type Holding,type Kind,type NavPoint} from '../../domain/finance'
-import {ASSET_PRESETS,createHoldingWithFunding,rememberedAssetRate,type AssetPreset} from '../../domain/holdings'
-import {makePaymentPlan,paymentChoices,validatePaymentPlan} from '../../domain/payments'
-import {edit,formatMoney,ledger,today,uuid} from '../../domain/store'
-import {back,go,notify} from '../../domain/navigation'
-const dMoney=(cents:number)=>formatMoney(cents,false)
-const kindKeys=Object.keys(kinds) as Kind[], kindLabels=Object.values(kinds)
-const step=ref(0)
-const id=ref(''),error=ref(''),advanced=ref(false),saving=ref(false),missing=ref(false)
-const paymentEvery=ref(0),firstPayment=ref(moveMonths(today.value,1))
-const sourceAccountId=ref('')
-const activeAccounts=computed(()=>[...(ledger.value.accounts??[])].filter(a=>!a.archived&&a.kind!=='credit').sort((a,b)=>a.order-b.order))
-const form=reactive({type:'term' as Kind,institution:'',name:'',principal:'',rate:'',start:today.value,end:moveMonths(today.value,12),basis:0,renew:0,certificate:certificates[0],include:true,reminder:'7',method:'reference' as Holding['method'],face:'',units:'',price:'',previous:'',priceDate:today.value})
-const nav=computed(()=>isNav(form as unknown as Holding)), needsEnd=computed(()=>['term','bond'].includes(form.type)),dated=computed(()=>needsEnd.value||form.type==='wealth')
-const institutions=computed(()=>[...new Set([...ledger.value.holdings.map(item=>item.institution).reverse(),...banks])].filter(name=>!form.institution||name.includes(form.institution)).slice(0,6))
-const rememberedRate=computed(()=>rememberedAssetRate(ledger.value,form.institution))
-function applyPreset(p:AssetPreset){
-  form.type=p.type;form.name=p.name;form.method=p.method;form.basis=p.basis;form.certificate=p.certificate
-  form.end=p.termMonths?moveMonths(form.start,p.termMonths):''
-  paymentEvery.value=p.paymentEvery
-  if(p.paymentEvery>0)firstPayment.value=moveMonths(form.start,p.paymentEvery)
-  const mem=rememberedAssetRate(ledger.value,form.institution,p.termMonths)
-  form.rate=String(mem??p.defaultRate)
+import { banks, bases, certificates, day, isNav, kinds, moveMonths, parseMoney, renewals, valuation, type Holding, type Kind, type QuoteBinding } from '../../domain/finance'
+import { ASSET_PRESETS, createHoldingWithFunding, rememberedAssetRate, updateHolding, type AssetPreset } from '../../domain/holdings'
+import { fetchMarketQuote, quoteFitsHolding, type MarketQuote } from '../../domain/market'
+import { requestMarket } from '../../domain/market-transport'
+import { makePaymentPlan, paymentChoices, validatePaymentPlan } from '../../domain/payments'
+import { activeProfileId, edit, formatMoney, ledger, today, uuid } from '../../domain/store'
+import { back, go, notify } from '../../domain/navigation'
+
+const dMoney = (cents: number) => formatMoney(cents, false)
+const kindKeys = Object.keys(kinds) as Kind[]
+const id = ref(''), error = ref(''), advanced = ref(false), saving = ref(false), missing = ref(false)
+const search = ref(''), showBanks = ref(false), presetId = ref(''), sourceAccountId = ref('')
+const picking = ref(true), moreProducts = ref(false), productDetails = ref(false), fundingOpen = ref(false), quoteOpen = ref(false)
+const paymentEvery = ref(0), firstPayment = ref(moveMonths(today.value, 1))
+const profile = activeProfileId.value
+let lookupVersion = 0
+let original: Holding | undefined
+onUnload(() => { lookupVersion++ })
+const form = reactive({ type: 'term' as Kind, institution: '', name: '', principal: '', rate: '', start: today.value, end: moveMonths(today.value, 12), basis: 0, renew: 0, certificate: certificates[0], include: true, reminder: '7', method: 'reference' as Holding['method'], face: '', units: '', price: '', previous: '', priceDate: today.value, cashManagement: false })
+const nav = computed(() => isNav(form as unknown as Holding))
+const needsEnd = computed(() => ['term', 'bond'].includes(form.type))
+const dated = computed(() => needsEnd.value || form.type === 'wealth' && !form.cashManagement)
+const activeAccounts = computed(() => [...(ledger.value.accounts ?? [])].filter(a => !a.archived && a.kind !== 'credit').sort((a, b) => a.order - b.order))
+const presets = computed(() => ASSET_PRESETS.filter(p => [p.name, p.institution, p.description, p.fundCode].some(value => value?.includes(search.value.trim()))))
+const featuredPresets = computed(() => search.value.trim() ? presets.value : ASSET_PRESETS.slice(0, 4))
+const otherPresets = computed(() => ASSET_PRESETS.filter(p => ['term', 'wealth', 'index-fund', 'stock'].includes(p.id)))
+const extraPresets = computed(() => ASSET_PRESETS.filter(p => !ASSET_PRESETS.slice(0, 4).includes(p) && !otherPresets.value.includes(p)))
+const institutions = computed(() => [...new Set([...ledger.value.holdings.map(item => item.institution).reverse(), ...banks])].filter(name => !form.institution || name.includes(form.institution.trim())).slice(0, showBanks.value || form.institution ? 50 : 8))
+const rememberedRate = computed(() => rememberedAssetRate(ledger.value, form.institution))
+const scheduled = computed(() => ['term', 'demand', 'bond'].includes(form.type))
+const paymentOptions = computed(() => paymentChoices.filter(choice => choice.every !== 0 || needsEnd.value))
+const canQuote = computed(() => ['fund', 'stock'].includes(form.type) || form.type === 'wealth' && form.method === 'reference')
+const quote = ref<QuoteBinding>(), quoteCode = ref(''), candidate = ref<MarketQuote>(), quoteError = ref(''), lookingUp = ref(false)
+const quotedValue = ref('')
+
+function clearQuote() {
+  lookupVersion++; lookingUp.value = false; quote.value = undefined; candidate.value = undefined; quoteError.value = ''; quoteCode.value = ''; quotedValue.value = ''
 }
-function quickTerm(months:number){
-  form.end=moveMonths(form.start,months)
-  const mem=rememberedAssetRate(ledger.value,form.institution,months)
-  if(mem!==null&&!form.rate)form.rate=String(mem)
+function applyPreset(p: AssetPreset) {
+  clearQuote(); presetId.value = p.id; picking.value = false; productDetails.value = !p.institution; quoteOpen.value = false; error.value = ''
+  form.type = p.type; form.name = p.name; form.method = p.method; form.basis = p.basis; form.certificate = p.certificate
+  form.cashManagement = !!p.cashManagement; form.include = ['term', 'bond', 'demand'].includes(p.type)
+  form.institution = p.institution ?? (p.type === 'stock' ? '证券账户' : p.type === 'fund' ? '基金账户' : '')
+  form.end = p.termMonths ? moveMonths(form.start, p.termMonths) : ''
+  form.rate = ''; paymentEvery.value = p.paymentEvery
+  form.units = ''; form.price = ''; form.previous = ''; form.face = ''
+  if (p.paymentEvery > 0) firstPayment.value = moveMonths(form.start, p.paymentEvery)
+  quoteCode.value = p.fundCode ?? ''
 }
-onLoad(options=>{
-  if(!options?.id)return
-  id.value=String(options.id)
-  const holding=ledger.value.holdings.find(item=>item.id===id.value);if(!holding){missing.value=true;error.value='该项资产已移除';return}
-  Object.assign(form,{...holding,principal:String(holding.principal/100),rate:String(holding.rate),face:String(holding.face/100),units:String(holding.units),price:String(holding.price),previous:holding.previous===null?'':String(holding.previous),reminder:holding.reminder===null?'':String(holding.reminder)})
-  paymentEvery.value=holding.payment?.every??-1;firstPayment.value=holding.payment?.first||moveMonths(holding.start,1)
+function chooseType(index: number) {
+  clearQuote(); presetId.value = ''; form.cashManagement = false; form.type = kindKeys[index]
+  form.method = ['fund', 'stock'].includes(form.type) ? 'nav' : 'reference'
+  form.include = ['term', 'bond', 'demand'].includes(form.type)
+  form.end = needsEnd.value ? moveMonths(form.start, 12) : ''; form.rate = ''
+  paymentEvery.value = form.type === 'term' ? 0 : -1
+}
+function quickTerm(months: number) { form.end = moveMonths(form.start, months) }
+function choosePayment(index: number) { paymentEvery.value = paymentOptions.value[index].every; if (paymentEvery.value > 0) firstPayment.value = moveMonths(form.start, paymentEvery.value) }
+
+onLoad(options => {
+  if (!options?.id) return
+  id.value = String(options.id)
+  picking.value = false
+  const holding = ledger.value.holdings.find(item => item.id === id.value)
+  if (!holding) { missing.value = true; error.value = '该项资产已移除'; return }
+  original = JSON.parse(JSON.stringify(holding)) as Holding
+  Object.assign(form, { ...holding, cashManagement: !!holding.cashManagement, principal: String(holding.principal / 100), rate: holding.rateUnknown ? '' : String(holding.rate), face: String(holding.face / 100), units: String(holding.units), price: String(holding.price), previous: holding.previous === null ? '' : String(holding.previous), reminder: holding.reminder === null ? '' : String(holding.reminder) })
+  paymentEvery.value = holding.payment?.every ?? -1; firstPayment.value = holding.payment?.first || moveMonths(holding.start, 1)
+  quote.value = holding.quote ? { ...holding.quote } : undefined; quoteCode.value = holding.quote?.code ?? ''
+  quotedValue.value = nav.value ? `${form.price}|${form.priceDate}` : form.rate
 })
-function chooseType(index:number){form.type=kindKeys[index];form.include=['term','bond','demand'].includes(form.type);form.end=needsEnd.value?moveMonths(form.start,12):'';paymentEvery.value=form.type==='term'?0:-1}
-const scheduled=computed(()=>['term','demand','bond'].includes(form.type))
-const paymentOptions=computed(()=>paymentChoices.filter(choice=>choice.every!==0||needsEnd.value))
-function choosePayment(index:number){paymentEvery.value=paymentOptions.value[index].every;if(paymentEvery.value>0)firstPayment.value=moveMonths(form.start,paymentEvery.value)}
-function decimal(raw:string,label:string,positive=false){if(!/^\d{1,12}(?:\.\d{1,6})?$/.test(raw)||positive&&Number(raw)<=0)throw Error('请填写有效的'+label);return Number(raw)}
-function record():Holding{
-  if(!form.institution.trim())throw Error('请选择银行或填写机构名称')
-  if(!Number.isFinite(day(form.start))||form.start>today.value)throw Error('请选择今天或之前的起始日')
-  const end=dated.value?form.end:''
-  if((needsEnd.value||end)&&!(day(end)>day(form.start)))throw Error('到期日需要晚于起始日')
-  const existing=id.value?ledger.value.holdings.find(item=>item.id===id.value):undefined
-  const parsedPrice=nav.value?decimal(form.price,'单位价格'):0
-  let priceHistory:NavPoint[]|undefined=existing?.priceHistory?[...existing.priceHistory]:undefined
-  if(nav.value&&parsedPrice>0&&Number.isFinite(day(form.priceDate))){
-    const nextHist=[...(priceHistory??[])]
-    if(!nextHist.length&&existing&&existing.price>0&&Number.isFinite(day(existing.priceDate))&&existing.priceDate!==form.priceDate){
-      nextHist.push({date:existing.priceDate,price:existing.price})
-    }
-    const at=nextHist.findIndex(pt=>pt.date===form.priceDate)
-    if(at>=0)nextHist[at]={date:form.priceDate,price:parsedPrice}
-    else nextHist.push({date:form.priceDate,price:parsedPrice})
-    nextHist.sort((a,b)=>a.date.localeCompare(b.date))
-    priceHistory=nextHist.slice(-120)
-  }else if(!nav.value){
-    priceHistory=undefined
+
+async function lookupQuote() {
+  const version = ++lookupVersion, code = quoteCode.value.trim()
+  lookingUp.value = true; quoteError.value = ''; candidate.value = undefined
+  try {
+    const result = await fetchMarketQuote(form.type === 'stock' ? 'stock' : 'fund', code, today.value, requestMarket)
+    if (version === lookupVersion && code === quoteCode.value.trim()) candidate.value = result
+  } catch (problem) { if (version === lookupVersion) quoteError.value = (problem as Error).message }
+  finally { if (version === lookupVersion) lookingUp.value = false }
+}
+function confirmQuote() {
+  const result = candidate.value
+  if (!result) return
+  if (result.kind !== 'money' && result.date < form.start) { quoteError.value = '最新公布日期早于起始日，请按实际持有日期填写，或稍后再绑定'; return }
+  form.type = result.kind === 'money' ? 'wealth' : result.kind
+  form.method = result.kind === 'money' ? 'reference' : 'nav'
+  form.cashManagement = result.kind === 'money'; form.include = false; form.end = ''; paymentEvery.value = -1
+  if (!form.name || ASSET_PRESETS.some(p => p.id === presetId.value && p.name === form.name)) form.name = result.name
+  if (!form.institution) form.institution = result.kind === 'stock' ? '证券账户' : '基金账户'
+  if (result.kind === 'money') form.rate = String(result.rate)
+  else { form.price = String(result.price); form.priceDate = result.date }
+  quote.value = { kind: result.kind, code: result.code, name: result.name, auto: true, date: result.date, ...(result.kind === 'money' ? { incomePer10k: result.incomePer10k } : {}) }
+  quotedValue.value = nav.value ? `${form.price}|${form.priceDate}` : form.rate
+  quoteError.value = ''; candidate.value = undefined
+}
+function decimal(raw: string, label: string, positive = false) {
+  if (!/^\d{1,12}(?:\.\d{1,6})?$/.test(raw) || positive && Number(raw) <= 0) throw Error('请填写有效的' + label)
+  return Number(raw)
+}
+function record(): Holding {
+  if (profile !== activeProfileId.value) throw Error('当前账本已切换，请返回后重新打开资产')
+  if (!form.institution.trim()) throw Error('请选择银行，或填写购买平台 / 机构名称')
+  if (!Number.isFinite(day(form.start)) || form.start > today.value) throw Error('请选择今天或之前的起始日')
+  const end = dated.value ? form.end : ''
+  if ((needsEnd.value || end) && !(day(end) > day(form.start))) throw Error('到期日需要晚于起始日')
+  const existing = id.value ? ledger.value.holdings.find(item => item.id === id.value) : undefined
+  const holding: Holding = {
+    ...existing, id: id.value || 'draft', type: form.type, institution: form.institution.trim(), name: form.name.trim() || kinds[form.type], principal: parseMoney(form.principal), rate: nav.value || !form.rate.trim() ? 0 : decimal(form.rate, '年收益率'), rateUnknown: !nav.value && !form.rate.trim(), start: form.start, end, basis: form.basis, certificate: form.certificate, renew: form.renew, reminder: end && form.reminder !== '' ? Number(form.reminder) : null, include: !nav.value && !!form.rate.trim() && form.include, method: form.method, face: form.type === 'bond' ? parseMoney(form.face || form.principal) : 0, units: nav.value ? decimal(form.units, '持有份额 / 股数', true) : 0, price: nav.value ? decimal(form.price, '单位净值 / 股价', true) : 0, previous: nav.value && form.previous !== '' ? decimal(form.previous, '上次价格') : null, priceDate: form.priceDate, cashManagement: form.type === 'wealth' && form.method === 'reference' && form.cashManagement, receipts: existing?.receipts ?? [],
+    quote: quote.value ? { ...quote.value } : undefined,
   }
-  const holding:Holding={id:id.value||'draft',type:form.type,institution:form.institution.trim(),name:form.name.trim()||kinds[form.type],principal:parseMoney(form.principal),rate:nav.value?0:decimal(form.rate,'利率'),start:form.start,end,basis:form.basis,certificate:form.certificate,renew:form.renew,reminder:end&&form.reminder!==''?Number(form.reminder):null,include:!nav.value&&form.include,method:form.method,face:form.type==='bond'?parseMoney(form.face):0,units:nav.value?decimal(form.units,'份额',true):0,price:parsedPrice,previous:nav.value&&form.previous!==''?decimal(form.previous,'上次估值'):null,priceDate:form.priceDate,...(priceHistory?{priceHistory}:{}),receipts:existing?.receipts??[],...(existing?.status?{status:existing.status}:{})}
-  if(holding.rate>100)throw Error('年利率最大为 100%')
-  if(holding.reminder!==null&&(!Number.isInteger(holding.reminder)||holding.reminder<0||holding.reminder>365))throw Error('提醒天数应为 0 至 365')
-  if(nav.value&&(!Number.isFinite(day(form.priceDate))||form.priceDate<form.start||form.priceDate>today.value))throw Error('估值日期应在起始日和今天之间')
-  if(nav.value&&[holding.price,holding.previous??0].some(price=>!Number.isSafeInteger(Math.round(price*holding.units*100))||price*holding.units*100>1e13))throw Error('持仓市值超出可记录范围')
-  if(holding.receipts.some(receipt=>receipt.period<form.start||receipt.date<form.start))throw Error('起始日期晚于已有的收益记录')
-  if(holding.receipts.some(receipt=>receipt.periodEnd&&(nav.value||end&&receipt.periodEnd>end)))throw Error('已有按期间登记的收益，请先核对计息期间与资产类型、到期日')
-  holding.payment=scheduled.value?makePaymentPlan(paymentEvery.value,firstPayment.value,end):undefined
+  if (holding.rate > 100) throw Error('年收益率最大为 100%')
+  if (holding.reminder !== null && (!Number.isInteger(holding.reminder) || holding.reminder < 0 || holding.reminder > 365)) throw Error('提醒天数应为 0 至 365')
+  if (nav.value && (!Number.isFinite(day(form.priceDate)) || form.priceDate < form.start || form.priceDate > today.value)) throw Error('价格日期应在起始日和今天之间')
+  if (nav.value) {
+    if ((holding.previous ?? 0) * holding.units * 100 > 1e13) throw Error('持仓市值超出可记录范围')
+  }
+  holding.priceHistory = undefined
+  if (holding.quote && !quoteFitsHolding(holding, holding.quote.kind)) throw Error('产品类型已改变，请移除原行情关联后重新查询')
+  if (holding.quote && quotedValue.value !== (nav.value ? `${form.price}|${form.priceDate}` : form.rate)) {
+    delete holding.quote.date; delete holding.quote.incomePer10k
+  }
+  if (holding.receipts.some(receipt => receipt.period < form.start || receipt.date < form.start)) throw Error('起始日期晚于已有的收益记录')
+  if (holding.receipts.some(receipt => receipt.periodEnd && (nav.value || end && receipt.periodEnd > end))) throw Error('已有按期间登记的收益，请核对资产类型及到期日')
+  holding.payment = scheduled.value ? makePaymentPlan(paymentEvery.value, firstPayment.value, end) : undefined
   validatePaymentPlan(holding)
   return holding
 }
-const preview=computed(()=>{try{const holding=record(),info=valuation(holding,today.value);return info.floating?'持仓市值 '+dMoney(info.value)+' · 浮盈 '+dMoney(info.pnl):(info.reference?'参考日收益 ':'日均利息 ')+dMoney(info.daily)+(info.maturity!==null?' · 全期预计收益 '+dMoney(info.maturity):'')}catch{return ''}})
-function nextStep(){try{if(!form.institution.trim())throw Error('请选择银行或填写机构名称');parseMoney(form.principal);error.value='';step.value=1}catch(problem){error.value=(problem as Error).message}}
-function submit(){if(saving.value||missing.value)return;try{const holding=record();if(!id.value)holding.id=uuid();saving.value=true;edit(data=>{if(id.value){const index=data.holdings.findIndex(item=>item.id===holding.id);if(index<0)throw Error('资产已移除');data.holdings[index]=holding}else{createHoldingWithFunding(data,holding,today.value,{sourceAccountId:sourceAccountId.value||undefined,transferEntryId:uuid()})}});notify(sourceAccountId.value&&!id.value?'资产已保存并同步扣减来源账户':'资产已保存');if(id.value)back('assets');else go('holding',{id:holding.id},true)}catch(problem){saving.value=false;error.value=(problem as Error).message}}
+const preview = computed(() => {
+  try {
+    const holding = record(), info = valuation(holding, today.value)
+    if (holding.rateUnknown) return '先记录金额，收益率可以以后再补充。'
+    return info.floating ? '持仓市值 ' + dMoney(info.value) + ' · 持仓盈亏 ' + dMoney(info.pnl) : (info.reference ? '参考日收益 ' : '日均利息 ') + dMoney(info.daily)
+  } catch { return '' }
+})
+function submit() {
+  if (saving.value || missing.value) return
+  try {
+    const holding = record(); if (!id.value) holding.id = uuid(); saving.value = true
+    edit(data => { if (id.value) updateHolding(data, holding, today.value, original); else createHoldingWithFunding(data, holding, today.value, { sourceAccountId: sourceAccountId.value || undefined, transferEntryId: uuid() }) })
+    notify(id.value ? '资产修改已保存' : '资产已添加')
+    if (id.value) back('assets'); else go('holding', { id: holding.id }, true)
+  } catch (problem) { saving.value = false; error.value = (problem as Error).message }
+}
 </script>
-<template><PageShell active="assets" :title="id?'编辑资产':'新增资产'" parent="assets" editing><view class="limited form-grid holding-form"><view class="seg full holding-steps"><button class="chip" :class="{on:step===0}" :aria-pressed="step===0" @click="step=0">资产资料</button><button class="chip" :class="{on:step===1}" :aria-pressed="step===1" @click="nextStep">收益与付息</button></view><template v-if="step===0">
-  <view class="field full"><text class="field-label">常见产品模板（点选快速预设）</text><view class="choices"><button v-for="p in ASSET_PRESETS" :key="p.id" class="chip" @click="applyPreset(p)">{{p.name}}</button></view></view>
-  <ChipField label="资产类型" :options="kindLabels" :index="kindKeys.indexOf(form.type)" @choose="chooseType"/>
-  <ChipField v-if="form.type==='wealth'" label="收益依据" :options="['参考年化','单位净值']" :index="form.method==='nav'?1:0" @choose="form.method=$event?'nav':'reference'"/>
-  <view class="field full"><text class="field-label">银行 / 机构</text><input v-model="form.institution" maxlength="60" placeholder="搜索或输入机构名称"/><view class="toolbar choices"><button v-for="bank in institutions" :key="bank" class="chip" :class="{on:bank===form.institution}" @click="form.institution=bank">{{bank}}</button></view></view>
-  <label class="field"><text class="field-label">产品名称（选填）</text><input v-model="form.name" maxlength="60" :placeholder="kinds[form.type]"/></label>
-  <label class="field"><text class="field-label">{{nav||form.type==='bond'?'买入成本':'本金 / 余额'}}（元）</text><input v-model="form.principal" type="digit" placeholder="0.00"/></label>
-  <view v-if="!id&&activeAccounts.length" class="field full"><text class="field-label">资金来源账户（选填，保存时自动记一笔转出流水，避免总资产重复计算）</text><view class="choices"><button class="chip" :class="{on:!sourceAccountId}" @click="sourceAccountId=''">不联动账户</button><button v-for="acct in activeAccounts" :key="acct.id" class="chip" :class="{on:sourceAccountId===acct.id}" @click="sourceAccountId=acct.id">{{acct.name}}</button></view></view>
-  </template><template v-else><label v-if="form.type==='bond'" class="field"><text class="field-label">票面总额（元）</text><input v-model="form.face" type="digit"/></label>
-  <template v-if="nav"><label class="field"><text class="field-label">份额 / 股数</text><input v-model="form.units" type="digit"/></label><label class="field"><text class="field-label">最新单位净值 / 股价</text><input v-model="form.price" type="digit"/></label><DateField v-model="form.priceDate" label="估值日期" :end="today"/></template>
-  <label v-else class="field"><text class="field-label">{{form.type==='wealth'?'参考年化':'年利率'}}（%）</text><input v-model="form.rate" type="digit" placeholder="例如 2.5"/><button v-if="rememberedRate!==null" class="text-btn" @click="form.rate=String(rememberedRate)">用上次 {{rememberedRate}}%</button></label>
-  <DateField v-model="form.start" label="起始日" :end="today"/><view v-if="dated"><DateField v-model="form.end" label="到期日"/><view class="choices"><button v-for="m in [3,6,12,24,36,60]" :key="m" class="chip" @click="quickTerm(m)">{{m>=12?(m/12)+'年':m+'个月'}}</button></view><button v-if="!needsEnd && form.end" class="text-btn" @click="form.end=''">清除到期日</button></view>
-  <template v-if="scheduled"><ChipField label="合同付息周期" :options="paymentOptions.map(option=>option.label)" :index="paymentOptions.findIndex(option=>option.every===paymentEvery)" @choose="choosePayment"/>
-    <DateField v-if="paymentEvery>0" v-model="firstPayment" label="首次付息日" :start="form.start" :end="form.end||undefined"/>
-    <text class="meta full">按合同填写。计划只用于核对收益，收到钱后再确认到账；实际结息额以回单为准。</text>
-  </template>
-  <button class="text-btn full" @click="advanced=!advanced">{{advanced?'收起':'更多设置'}} · 凭证与收益</button>
-  <template v-if="advanced">
-    <ChipField v-if="['term','demand'].includes(form.type)" label="存款凭证" :options="certificates" :index="certificates.indexOf(form.certificate)" @choose="form.certificate=certificates[$event]"/>
-    <ChipField v-if="!nav" label="计息方式" :options="bases" :index="form.basis" @choose="form.basis=$event"/>
-    <ChipField v-if="form.type==='term'" label="到期处理" :options="renewals" :index="form.renew" @choose="form.renew=$event"/>
-    <label v-if="dated" class="field"><text class="field-label">提前提醒（天）</text><input v-model="form.reminder" type="number" placeholder="留空关闭，0 为当天"/></label>
-    <label v-if="nav" class="field"><text class="field-label">上次单位净值 / 股价（选填）</text><input v-model="form.previous" type="digit"/></label>
-    <SwitchField v-else v-model="form.include" label="计入按日均摊预算"/>
-  </template></template><text v-if="preview" class="meta full">{{preview}}</text><text v-if="error" class="error full" role="alert">{{error}}</text><button v-if="step===0" class="primary full" :disabled="missing" @click="nextStep">下一步：收益与付息</button><view v-else class="toolbar full holding-save"><button class="secondary" @click="step=0">上一步</button><button class="primary" :disabled="saving||missing" @click="submit">保存资产</button></view>
-</view></PageShell></template>
-<style>.holding-steps{justify-content:center}.holding-steps .chip{flex:1}.holding-save{margin:0;display:flex}.holding-save>.primary{flex:1}.holding-form .choices{margin:12px 0 0}.holding-form>.text-btn{min-height:36px}</style>
+
+<template>
+  <PageShell active="assets" :title="id ? '编辑资产' : '添加资产'" parent="assets" editing>
+    <view v-if="picking&&!id" class="limited holding-picker">
+      <view class="field">
+        <text class="meta">1 / 2 · 选择产品</text>
+        <text class="h2">这笔钱放在哪里？</text>
+        <text class="meta">选好产品，下一步填写金额。</text>
+        <input v-model="search" class="preset-search" aria-label="搜索常见产品" placeholder="搜索产品或机构，如朝朝宝、建信、存款" maxlength="60"/>
+        <view class="preset-grid"><button v-for="p in featuredPresets" :key="p.id" class="preset-card" @click="applyPreset(p)"><text class="strong">{{p.name}}</text><text class="meta">{{p.institution || (p.type==='fund'?'基金持仓':p.type==='stock'?'股票持仓':'按实际产品填写')}}</text></button></view>
+        <template v-if="!search.trim()"><text class="field-label picker-section">其他资产</text><view class="preset-grid"><button v-for="p in otherPresets" :key="p.id" class="preset-card" @click="applyPreset(p)"><text class="strong">{{p.type==='fund'?'基金':p.type==='stock'?'股票':p.name}}</text></button></view><button class="text-btn" @click="moreProducts=!moreProducts">{{moreProducts?'收起':'更多类型 · 活期、存单、国债'}}</button><view v-if="moreProducts" class="choices"><button v-for="p in extraPresets" :key="p.id" class="chip" @click="applyPreset(p)">{{p.name}}</button></view></template>
+        <text v-if="!presets.length" class="meta">没有匹配的产品，也可以自行填写。</text>
+        <button v-if="search.trim()" class="secondary" @click="applyPreset(ASSET_PRESETS.find(p=>p.id==='cash')!);form.name=search.trim()">自行填写“{{search.trim()}}”</button>
+      </view>
+    </view>
+    <view v-else class="limited form-grid holding-form">
+      <view class="selected-product full"><view class="stack"><text class="meta">{{id?'修改已有记录':'2 / 2 · 填写金额'}}</text><text class="h2">{{form.name||kinds[form.type]}}</text><text v-if="form.institution" class="meta">{{form.institution}}</text></view><button v-if="!id" class="text-btn" @click="picking=true">更换产品</button></view>
+      <view v-if="!form.institution||productDetails" class="field full"><text class="field-label">银行 / 购买平台</text><input v-model="form.institution" maxlength="60" placeholder="搜索或填写任意机构名称"/><view class="choices"><button v-for="bank in institutions" :key="bank" class="chip" :class="{on:bank===form.institution}" @click="form.institution=bank">{{bank}}</button><button v-if="!form.institution" class="text-btn" @click="showBanks=!showBanks">{{showBanks?'收起':'更多银行'}}</button><button v-else class="text-btn" @click="form.institution=''">重新选择</button></view></view>
+      <label v-if="productDetails" class="field full"><text class="field-label">产品名称</text><input v-model="form.name" maxlength="60" :placeholder="kinds[form.type]"/></label>
+      <label class="field full amount-field"><text class="field-label">{{nav||form.type==='bond'?'买入时一共花了多少':'现在存了多少钱'}}（元）</text><input v-model="form.principal" type="digit" placeholder="0.00"/></label>
+      <text v-if="id&&ledger.holdings.find(item=>item.id===id)?.fundingEntryId" class="meta full">修正金额或买入日期会同步修正原买入流水；已有收益记录会保留。</text>
+      <text v-if="id&&ledger.holdings.find(item=>item.id===id)?.status==='matured'" class="meta full">此资产已结清，本金和买入日期保留原记录；名称和其他资料仍可修改。</text>
+      <button v-if="!id&&activeAccounts.length" class="text-btn full holding-disclosure" :aria-expanded="fundingOpen" @click="fundingOpen=!fundingOpen">{{sourceAccountId?'已选择资金来源':'从已有账户转入'}}<text class="meta">{{fundingOpen?'收起':'选填 ›'}}</text></button>
+      <view v-if="!id&&activeAccounts.length&&fundingOpen" class="field full"><text class="meta">选择后扣减账户余额，避免同一笔钱算两次。余额已扣过请选“不联动”。</text><view class="choices"><button class="chip" :class="{on:!sourceAccountId}" @click="sourceAccountId=''">不联动</button><button v-for="acct in activeAccounts" :key="acct.id" class="chip" :class="{on:sourceAccountId===acct.id}" @click="sourceAccountId=acct.id">{{acct.name}}</button></view></view>
+      <button v-if="canQuote" class="text-btn full holding-disclosure" :aria-expanded="quoteOpen" @click="quoteOpen=!quoteOpen">{{form.cashManagement?'收益与自动更新':quote?'行情：'+(quote.auto?'自动更新':'手动更新'):'自动更新行情'}}<text class="meta">{{quoteOpen?'收起':quote?'已关联 ›':'选填 ›'}}</text></button>
+      <view v-if="canQuote&&quoteOpen" class="field full quote-box">
+        <text class="field-label">让行情自动更新（选填）</text>
+        <text class="meta">{{form.type==='stock'?'输入沪深股票或场内基金代码。':'输入购买平台显示的 6 位基金代码；朝朝宝等组合产品没有统一基金代码时，可先手动记录。'}}查询只发送产品代码。</text>
+        <view class="quote-search"><input v-model="quoteCode" :placeholder="form.type==='stock'?'例如 600036':'例如 000693'" maxlength="12" @input="candidate=undefined"/><button class="secondary" :disabled="lookingUp||!quoteCode.trim()" @click="lookupQuote">{{lookingUp?'查询中…':'查询产品'}}</button></view>
+        <text v-if="quoteError" class="error" role="alert">{{quoteError}}</text>
+        <view v-if="candidate" class="quote-candidate"><text class="strong">{{candidate.name}} · {{candidate.code}}</text><text class="meta">{{candidate.date}} · {{candidate.kind==='money'?'七日年化 '+candidate.rate+'% · 每万份收益 '+candidate.incomePer10k+' 元':'单位价格 '+candidate.price}}</text><button class="secondary" @click="confirmQuote">确认是我的产品，并填入</button></view>
+        <template v-if="quote"><text class="strong">已关联 {{quote.name}} · {{quote.code}}</text><SwitchField v-model="quote.auto" label="自动更新行情"/><text class="meta">打开应用时及前台每 5 分钟检查；显示来源公布的数据日期。只更新价格或参考收益，不改变金额、份额或到账记录。{{quote.kind==='stock'?'来源：腾讯财经。':'来源：天天基金。'}}</text><button class="text-btn" @click="clearQuote">移除行情关联</button></template>
+      </view>
+      <template v-if="nav"><label class="field"><text class="field-label">持有{{form.type==='stock'?'股数':'份额'}}</text><input v-model="form.units" type="digit" placeholder="在购买平台的持仓详情查看"/></label><label class="field"><text class="field-label">{{form.type==='stock'?'当前股价':'每份净值'}}</text><input v-model="form.price" type="digit" placeholder="可通过上方查询自动填入"/></label><DateField v-model="form.priceDate" label="价格对应日期" :end="today"/></template>
+      <label v-else-if="!form.cashManagement||quoteOpen" class="field full"><text class="field-label">{{form.cashManagement?'七日年化 / 参考年收益率':form.type==='wealth'?'参考年收益率':'年利率'}}（%，选填）</text><input v-model="form.rate" type="digit" placeholder="不知道可留空，以购买平台为准"/><button v-if="rememberedRate!==null" class="text-btn" @click="form.rate=String(rememberedRate)">填入之前记录的 {{rememberedRate}}%（请核对）</button></label>
+      <text v-if="form.type==='wealth'&&(form.rate||quoteOpen)" class="meta full">参考收益会变化；实际到账后再登记收入。</text>
+      <DateField v-if="!form.cashManagement" v-model="form.start" label="存入 / 买入日期" :end="today"/>
+      <view v-if="dated" class="field"><DateField v-model="form.end" :label="needsEnd?'到期日':'到期日（选填）'"/><view class="choices"><button v-for="m in [3,6,12,24,36,60]" :key="m" class="chip" @click="quickTerm(m)">{{m>=12?(m/12)+'年':m+'个月'}}</button></view><button v-if="!needsEnd&&form.end" class="text-btn" @click="form.end=''">没有固定到期日</button></view>
+      <view class="holding-more full"><button class="text-btn" :aria-expanded="productDetails" @click="productDetails=!productDetails">{{productDetails?'收起资料':'修改名称 / 银行'}}</button><button class="text-btn" :aria-expanded="advanced" @click="advanced=!advanced">{{advanced?'收起设置':'更多设置'}}</button></view>
+      <template v-if="advanced">
+        <ChipField label="资产类型" :options="Object.values(kinds)" :index="kindKeys.indexOf(form.type)" @choose="chooseType"/>
+        <ChipField v-if="form.type==='wealth'" label="怎样记录这项产品" :options="['余额与参考收益','份额与净值']" :index="form.method==='nav'?1:0" @choose="clearQuote();form.method=$event?'nav':'reference';form.cashManagement=false"/>
+        <DateField v-if="form.cashManagement" v-model="form.start" label="开始记录余额的日期" :end="today"/>
+        <label v-if="form.type==='bond'" class="field"><text class="field-label">债券票面总额（元，留空按买入金额）</text><input v-model="form.face" type="digit"/></label>
+        <template v-if="scheduled"><ChipField label="什么时候付利息" :options="paymentOptions.map(option=>option.label)" :index="paymentOptions.findIndex(option=>option.every===paymentEvery)" @choose="choosePayment"/><DateField v-if="paymentEvery>0" v-model="firstPayment" label="首次付息日" :start="form.start" :end="form.end||undefined"/></template>
+        <ChipField v-if="['term','demand'].includes(form.type)" label="存款凭证" :options="certificates" :index="certificates.indexOf(form.certificate)" @choose="form.certificate=certificates[$event]"/>
+        <ChipField v-if="!nav" label="计息方式（按合同）" :options="bases" :index="form.basis" @choose="form.basis=$event"/>
+        <ChipField v-if="form.type==='term'" label="到期处理" :options="renewals" :index="form.renew" @choose="form.renew=$event"/>
+        <label v-if="dated" class="field"><text class="field-label">提前提醒（天）</text><input v-model="form.reminder" type="number" placeholder="留空关闭，0 为当天"/></label>
+        <label v-if="nav" class="field"><text class="field-label">上次价格（选填）</text><input v-model="form.previous" type="digit"/></label>
+        <SwitchField v-else v-model="form.include" label="将估算收益计入按日均摊预算"/>
+      </template>
+      <text v-if="preview" class="meta full">{{preview}}</text><text v-if="error" class="error full" role="alert">{{error}}</text>
+      <button class="primary full holding-save" :disabled="saving||missing" @click="submit">{{saving?'保存中…':id?'保存修改':'保存资产'}}</button>
+    </view>
+  </PageShell>
+</template>
+<style>
+.holding-picker,.holding-form{max-width:620px}.holding-picker .field{gap:8px}.picker-section{margin-top:16px}.selected-product{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--border)}.selected-product>.text-btn{flex:none}.amount-field input{font-size:28px;height:64px}.holding-disclosure{justify-content:space-between;border:1px solid var(--border);padding:12px;color:var(--text-main)}.holding-more{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding-top:8px}
+.holding-form .choices{margin:10px 0 0}.holding-form>.text-btn{min-height:44px}.preset-search{margin-top:12px}.preset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.preset-card{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}.preset-card.on{border-color:var(--accent-strong);background:var(--accent-soft)}.preset-card .meta{font-size:12px}.quote-box{padding:14px;border:1px solid var(--border);border-radius:16px;gap:10px}.quote-search{display:flex;gap:8px}.quote-search input{flex:1;min-width:0}.quote-search button{flex:none}.quote-candidate{display:grid;gap:8px}.holding-save{min-height:48px}@media(max-width:360px){.preset-grid{grid-template-columns:1fr}}
+</style>

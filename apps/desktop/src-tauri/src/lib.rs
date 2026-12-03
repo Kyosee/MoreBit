@@ -1,4 +1,5 @@
 mod webdav;
+mod market;
 
 #[tauri::command]
 fn set_window_theme(window: tauri::WebviewWindow, theme: String) -> Result<(), String> {
@@ -30,7 +31,7 @@ pub fn run() {
         .plugin(tauri::plugin::Builder::<tauri::Wry>::new("morebit-platform")
             .js_init_script(format!("window.__MOREBIT_MOBILE__ = {};", cfg!(mobile)))
             .build())
-        .invoke_handler(tauri::generate_handler![webdav::webdav_request, webdav::webdav_password, webdav::webdav_get_passphrase, set_window_theme, focus_quick_entry])
+        .invoke_handler(tauri::generate_handler![webdav::webdav_request, webdav::webdav_password, webdav::webdav_get_passphrase, market::market_request, set_window_theme, focus_quick_entry])
         .run(tauri::generate_context!())
         .expect("Unable to start MoreBit");
 }

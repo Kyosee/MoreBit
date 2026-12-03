@@ -99,6 +99,19 @@ export function validateChange(change:any) {
       ||plan.every===0&&(!value.end||plan.first!==value.end))return false
   }
   const floating=['stock','fund'].includes(value.type)||value.type==='wealth'&&value.method==='nav'
+  if(value.fundingEntryId!==undefined&&!id(value.fundingEntryId))return false
+  if(value.cashManagement!==undefined&&(typeof value.cashManagement!=='boolean'||value.cashManagement&&(value.type!=='wealth'||value.method!=='reference')))return false
+  if(value.rateUnknown!==undefined&&(typeof value.rateUnknown!=='boolean'||value.rateUnknown&&(value.rate!==0||floating)))return false
+  if(value.quote!==undefined){
+    const quote=value.quote
+    if(!object(quote)||!text(quote.name,60)||typeof quote.auto!=='boolean'||typeof quote.code!=='string')return false
+    if(quote.kind==='stock'){if(value.type!=='stock'||!/^(sh|sz)\d{6}$/.test(quote.code))return false}
+    else if(quote.kind==='fund'){if(value.type!=='fund'||!/^\d{6}$/.test(quote.code))return false}
+    else if(quote.kind==='money'){if(value.type!=='wealth'||value.method!=='reference'||!/^\d{6}$/.test(quote.code))return false}
+    else return false
+    if(quote.date!==undefined&&!dates(quote.date))return false
+    if(quote.incomePer10k!==undefined&&(quote.kind!=='money'||!decimal(quote.incomePer10k,-10000,10000)))return false
+  }
   return decimal(value.rate,0,100)&&range(value.basis,0,2)&&range(value.renew,0,2)&&['存单','存折','银行卡 / 电子账户'].includes(value.certificate)
     &&(value.reminder===null||range(value.reminder,0,365))&&typeof value.include==='boolean'&&['reference','nav'].includes(value.method)
     &&cash(value.face)&&decimal(value.units)&&decimal(value.price)&&(value.previous===null||decimal(value.previous))&&dates(value.priceDate)
