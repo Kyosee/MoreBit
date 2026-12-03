@@ -284,9 +284,9 @@ function confirmRecurring(id: string, name: string) {
 .overview-top{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;align-items:stretch}
 
 /* Budget hero */
-.budget-card{position:relative;overflow:hidden;background:var(--hero-fill);color:#fff;border-radius:26px;padding:24px 26px 16px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 16px 34px rgba(11,125,108,.28);isolation:isolate}
-.budget-card::before{content:'';position:absolute;right:-60px;top:-80px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),rgba(255,255,255,0) 70%);z-index:-1}
-.budget-card::after{content:'';position:absolute;left:-40px;bottom:-90px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(242,181,58,.28),rgba(242,181,58,0) 70%);z-index:-1}
+.budget-card{position:relative;overflow:hidden;background:var(--hero-fill);color:#fff;border-radius:26px;padding:24px 26px 16px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 16px 34px rgba(52,79,128,.22);isolation:isolate}
+.budget-card::before{content:'';position:absolute;right:-60px;top:-80px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.14),rgba(255,255,255,0) 70%);z-index:-1}
+.budget-card::after{content:'';position:absolute;left:-40px;bottom:-90px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(223,183,108,.14),rgba(223,183,108,0) 70%);z-index:-1}
 .budget-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
 .budget-label{font-size:14px;font-weight:600;opacity:.9}
 .info-pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:1;background:rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:0 12px;font-size:12px;font-weight:600;height:28px}
@@ -294,7 +294,7 @@ function confirmRecurring(id: string, name: string) {
 .budget-card .amount.negative{color:#ffd2c7}
 .budget-explanation{font-size:12.5px;opacity:.88;line-height:1.55}
 .budget-meter{height:8px;background:rgba(255,255,255,.2);border-radius:999px;overflow:hidden;margin:16px 0 14px}
-.budget-meter-fill{height:100%;background:linear-gradient(90deg,#9ff3d7,#ffffff);border-radius:999px}
+.budget-meter-fill{height:100%;background:linear-gradient(90deg,#bfd5f7,#ffffff);border-radius:999px}
 .budget-meter-fill.warn{background:linear-gradient(90deg,#ffc3a6,#ff8f73)}
 .budget-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .budget-breakdown>view{min-width:0;background:rgba(255,255,255,.12);border-radius:14px;padding:10px 12px}

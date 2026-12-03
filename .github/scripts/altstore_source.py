@@ -96,7 +96,7 @@ def make_source(release, ipa, repository):
         "sourceURL": f"{website}/releases/latest/download/altstore.json",
         "website": website,
         "iconURL": icon,
-        "tintColor": "#377E74",
+        "tintColor": "#344F80",
         "apps": [{
             "name": "余点 MoreBit",
             "bundleIdentifier": main["CFBundleIdentifier"],
@@ -104,7 +104,7 @@ def make_source(release, ipa, repository):
             "subtitle": "记录每一笔，让生活多一点余地",
             "localizedDescription": "记录收支，管理账户、预算、存款与投资，核对实际收益和还款，为心愿存钱。数据默认保存在本机，可选 WebDAV 同步与端到端加密。无需注册 MoreBit 账号。",
             "iconURL": icon,
-            "tintColor": "#377E74",
+            "tintColor": "#344F80",
             "category": "utilities",
             "versions": [{
                 "version": main["CFBundleShortVersionString"],

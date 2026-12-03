@@ -8,7 +8,7 @@
 
 个人账本 · 收支预算 · 资产收益 · 还款计划 · 心愿储蓄
 
-[![最新版本](https://img.shields.io/github/v/release/Kyosee/MoreBit?color=377E74&label=Release)](https://github.com/Kyosee/MoreBit/releases/latest) [![iOS 侧载](https://img.shields.io/badge/iOS-AltStore_Classic-377E74)](#ios-侧载) [![数据存储](https://img.shields.io/badge/数据-本机优先-64748B)](#数据与同步)
+[![最新版本](https://img.shields.io/github/v/release/Kyosee/MoreBit?color=344F80&label=Release)](https://github.com/Kyosee/MoreBit/releases/latest) [![iOS 侧载](https://img.shields.io/badge/iOS-AltStore_Classic-344F80)](#ios-侧载) [![数据存储](https://img.shields.io/badge/数据-本机优先-64748B)](#数据与同步)
 
 [下载应用](#下载与安装) · [iOS 侧载](#ios-侧载) · [功能一览](#功能一览) · [开发指南](#开发指南) · [反馈问题](https://github.com/Kyosee/MoreBit/issues)
 

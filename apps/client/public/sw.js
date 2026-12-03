@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'morebit-offline-'
-const CACHE_NAME = CACHE_PREFIX + 'finance-1.0.1'
+const CACHE_NAME = CACHE_PREFIX + 'finance-1.0.1-koi'
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest']
 const scope = new URL(self.registration.scope)
 const shellUrl = new URL('index.html', scope).href

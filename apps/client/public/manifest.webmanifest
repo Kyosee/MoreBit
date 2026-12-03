@@ -4,8 +4,8 @@
   "description": "个人记账、存款收益、心愿攒钱与还款计划工具",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#edf2f4",
-  "theme_color": "#17464d",
+  "background_color": "#f4f6fb",
+  "theme_color": "#344f80",
   "icons": [
     {
       "src": "./static/art/icon-192.png",

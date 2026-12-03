@@ -89,7 +89,7 @@ function quickBook(id: string, name: string) {
 .plan-icon .app-icon{width:19px;height:19px}
 .plan-icon.green{background:var(--accent-soft);color:var(--accent-strong)}.plan-icon.coral{background:var(--coral-soft);color:var(--negative)}.plan-icon.violet{background:var(--violet-soft);color:var(--violet-text)}.plan-icon.blue{background:var(--blue-soft);color:var(--blue-text)}.plan-icon.gold{background:var(--warm-soft);color:var(--warm-text)}
 .plan-head .inline-chevron{margin-left:auto}
-.plan-budget{background:var(--hero-fill);color:#fff;border:0;box-shadow:0 14px 30px rgba(11,125,108,.24)}
+.plan-budget{background:var(--hero-fill);color:#fff;border:0;box-shadow:0 14px 30px rgba(52,79,128,.2)}
 .plan-budget .amount{color:#fff;font-size:34px}
 .plan-budget .meta{color:rgba(255,255,255,.85)}
 .plan-budget .plan-icon{background:rgba(255,255,255,.2);color:#fff}

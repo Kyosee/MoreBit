@@ -92,7 +92,7 @@ function confirmSearch() {
 .expanded .category-items,.category-groups{height:240px}
 .category-groups{width:70px;flex:none;background:var(--surface-soft);border-radius:14px;padding:4px}
 .category-groups button{display:block;width:100%;padding:10px 4px;min-height:40px;color:var(--text-muted);font-size:12px;border-radius:10px}
-.category-groups .current{color:var(--accent-strong);background:var(--surface);font-weight:800;box-shadow:0 1px 3px rgba(15,36,33,.08)}
+.category-groups .current{color:var(--accent-strong);background:var(--surface);font-weight:800;box-shadow:0 1px 3px rgba(29,42,64,.08)}
 .expanded .category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .new-category{gap:6px;font-size:12px!important}
 .category-items:focus-visible{outline:2px solid var(--accent)}

@@ -14,7 +14,7 @@ button:focus-visible,a:focus-visible,.shell button:focus-visible{outline:3px sol
 /* ---------- Desktop sidebar ---------- */
 .sidebar{position:fixed;inset:0 auto 0 env(safe-area-inset-left,0px);width:232px;background:var(--surface);border-right:1px solid var(--border);padding:calc(26px + var(--app-safe-top)) 16px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;z-index:6;overflow-y:auto;overscroll-behavior:contain}
 .brand{display:flex;align-items:center;gap:11px;padding:0 10px;font-size:21px;font-weight:800;letter-spacing:-.4px;line-height:1.15}
-.brand image{display:block;flex:none;width:38px;height:38px;border-radius:11px;box-shadow:0 4px 12px rgba(13,138,115,.25)}
+.brand image{display:block;flex:none;width:38px;height:38px;border-radius:11px;box-shadow:0 4px 12px rgba(52,79,128,.2)}
 .brand-sub{display:block;font-size:10px;font-weight:600;color:var(--text-faint);letter-spacing:1.2px;margin-top:2px}
 .sidebar-create{display:flex;align-items:center;gap:9px;width:100%;margin-top:26px;min-height:46px;padding:0 14px;border-radius:15px}
 .sidebar-create .app-icon{width:19px;height:19px;color:var(--on-accent)}
@@ -76,7 +76,7 @@ button:focus-visible,a:focus-visible,.shell button:focus-visible{outline:3px sol
 .choices{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .seg{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px;background:var(--surface-soft);border-radius:13px;padding:3px}
 .chip{padding:6px 14px;min-height:34px;color:var(--text-muted);border-radius:10px;font-size:13px;white-space:nowrap}
-.seg .chip.on{background:var(--surface);color:var(--text-main);box-shadow:0 1px 3px rgba(15,36,33,.1)}
+.seg .chip.on{background:var(--surface);color:var(--text-main);box-shadow:0 1px 3px rgba(29,42,64,.1)}
 .choices .chip{background:var(--surface-soft);color:var(--text-muted);border-radius:999px}
 .choices .chip.on{color:var(--accent-strong);background:var(--accent-soft)}
 .compact-btn{min-height:34px!important;padding:6px 13px!important;font-size:12px!important;flex:none}

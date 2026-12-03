@@ -610,7 +610,7 @@ function remove() {
 @media(max-width:900px){
   .entry-surface{grid-template-columns:minmax(0,1fr);gap:12px}
   .entry-main{padding:16px;gap:12px}
-  .entry-dock{position:sticky;top:auto;bottom:0;z-index:8;margin:0 -16px;border-radius:24px 24px 0 0;border-bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px rgba(15,36,33,.1)}
+  .entry-dock{position:sticky;top:auto;bottom:0;z-index:8;margin:0 -16px;border-radius:24px 24px 0 0;border-bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px rgba(29,42,64,.1)}
 }
 @media(max-width:600px){
   .entry-main{background:transparent;border:0;box-shadow:none;padding:0}
