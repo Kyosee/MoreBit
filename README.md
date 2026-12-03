@@ -20,7 +20,7 @@
 
 ## 下载与安装
 
-从 **[GitHub Releases 下载最新稳定版](https://github.com/Kyosee/MoreBit/releases/latest)**。当前版本为 **1.0.1**，完整改动见[更新说明](release-notes/v1.0.1.md)。
+从 **[GitHub Releases 下载最新稳定版](https://github.com/Kyosee/MoreBit/releases/latest)**。当前版本为 **1.0.2**，完整改动见[更新说明](release-notes/v1.0.2.md)。
 
 | 平台 | 下载文件与安装方式 |
 | :--- | :--- |
