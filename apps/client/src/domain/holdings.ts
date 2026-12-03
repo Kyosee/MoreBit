@@ -248,14 +248,27 @@ export const ASSET_PRESETS: AssetPreset[] = [
   { id: 'cc-cash', name: '建信现金添利货币A', institution: '建信基金', description: '000693 · 请核对持有的份额类别', fundCode: '000693', cashManagement: true, type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
   { id: 'mmf', name: '余额宝', institution: '支付宝', description: '填余额即可；基金代码以持仓页为准', cashManagement: true, type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
   { id: 'lingqiantong', name: '零钱通', institution: '微信支付', description: '填余额即可；基金代码以持仓页为准', cashManagement: true, type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
-  { id: 'term', name: '定期存款', description: '按存单填写金额和到期日', type: 'term', method: 'reference', paymentEvery: 0, basis: 2, termMonths: 12, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'term', name: '定期存款', description: '按存单填写金额和到期日', type: 'term', method: 'reference', paymentEvery: 0, basis: 2, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
   { id: 'demand', name: '银行活期余额', type: 'demand', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
   { id: 'cd-3y', name: '大额存单（3 年）', type: 'term', method: 'reference', paymentEvery: 0, basis: 2, termMonths: 36, certificate: '存单', defaultRate: 0 },
   { id: 'tbond-3y', name: '储蓄国债（电子式 · 按年付息）', type: 'bond', method: 'reference', paymentEvery: 12, basis: 2, termMonths: 36, certificate: '银行卡 / 电子账户', defaultRate: 0 },
-  { id: 'cash', name: '其他现金类产品', description: '活钱理财、货币基金或其他余额', cashManagement: true, type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
-  { id: 'wealth', name: '银行理财', type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
-  { id: 'index-fund', name: '指数基金（净值型）', type: 'fund', method: 'nav', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
-  { id: 'stock', name: '股票持仓（净值型）', type: 'stock', method: 'nav', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'cash', name: '活钱理财', description: '现金管理产品、货币基金', cashManagement: true, type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'wealth', name: '理财产品', type: 'wealth', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'index-fund', name: '基金', type: 'fund', method: 'nav', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'stock', name: '股票 / 场内基金', type: 'stock', method: 'nav', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'bond', name: '债券', type: 'bond', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+  { id: 'other', name: '其他资产', description: '先记名称和金额，以后再补资料', type: 'other', method: 'reference', paymentEvery: -1, basis: 0, termMonths: null, certificate: '银行卡 / 电子账户', defaultRate: 0 },
+]
+
+export const ASSET_CATEGORIES = [
+  { preset: 'term', name: '定期 / 大额存单', description: '有存期，按约定利率计息' },
+  { preset: 'demand', name: '活期存款', description: '记录银行存款和利息' },
+  { preset: 'cash', name: '活钱理财', description: '现金管理产品、货币基金' },
+  { preset: 'wealth', name: '理财产品', description: '按金额或份额记录' },
+  { preset: 'index-fund', name: '基金', description: '按持有份额和净值记录' },
+  { preset: 'stock', name: '股票 / 场内基金', description: '按股数或份额记录' },
+  { preset: 'bond', name: '债券 / 国债', description: '记录本金、期限和付息' },
+  { preset: 'other', name: '其他 / 暂不确定', description: '先记名称和金额就好' },
 ]
 
 /** Remembers last used annual rate for the same institution and term duration (months). */

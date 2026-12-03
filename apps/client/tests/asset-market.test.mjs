@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { emptyLedger, valuation } from '../src/domain/finance.ts'
+import { budget, emptyLedger, valuation } from '../src/domain/finance.ts'
+import { saveReceipt } from '../src/domain/bookkeeping.ts'
 import { accountBalance } from '../src/domain/accounts.ts'
 import { ASSET_PRESETS, createHoldingWithFunding, updateHolding, settleMaturedHolding } from '../src/domain/holdings.ts'
 import { exportLedgerJson, parseLedgerBackup } from '../src/domain/backup.ts'
@@ -188,4 +189,49 @@ test('已结清资产可改名，但不能单独改本金或买入日期导致�
   const before = structuredClone(data)
   for (const change of [{ principal: 2000000 }, { start: today }]) assert.throws(() => updateHolding(data, { ...data.holdings[0], ...change }, today), /已结清/)
   assert.deepEqual(data, before)
+})
+
+test('自定义其他资产只填名称和金额可保存、编辑和备份，不产生虚构收益', () => {
+  const data = emptyLedger()
+  const custom = asset({ type: 'other', name: '自定义持有资产', institution: '', cashManagement: false, rateUnknown: false })
+  createHoldingWithFunding(data, custom, today)
+  const info = valuation(data.holdings[0], today)
+  assert.equal(info.value, 1000000); assert.equal(info.daily, 0); assert.equal(info.estimate, 0); assert.equal(info.pnl, 0)
+  assert.equal(info.reference, false); assert.equal(info.floating, false)
+  assert.deepEqual(data.entries, [])
+  updateHolding(data, { ...custom, principal: 1200000, name: '已核对金额' }, today, structuredClone(custom))
+  assert.equal(data.holdings.length, 1); assert.equal(valuation(data.holdings[0], today).value, 1200000)
+  saveReceipt(data, custom.id, { id: 'actual', amount: 1234, date: today, period: today, settled: false }, today)
+  assert.equal(valuation(data.holdings[0], today).cash, 1234)
+  assert.equal(valuation(data.holdings[0], today).estimate, 0)
+  assert.equal(budget(data, today).cash, 1234); assert.equal(budget(data, today).spread, 1234)
+  assert.deepEqual(parseLedgerBackup(exportLedgerJson(data)).holdings, JSON.parse(JSON.stringify(data.holdings)))
+})
+
+test('其他资产拒绝混入行情和利息字段，确定类型后可补成真实定期且保留记录', () => {
+  const custom = asset({ type: 'other', name: '待分类记录', institution: '', cashManagement: false, rateUnknown: false })
+  for (const invalid of [{ rate: 2 }, { include: true }, { method: 'nav' }, { end: '2027-12-01' }, { quote: binding }, { price: 2 }, { units: 100 }, { priceHistory: [{ date: today, price: 2 }] }]) {
+    assert.equal(validateChange({ key: 'holdings/h1', value: { ...custom, ...invalid }, base: 0, opId: 'test' }), false)
+  }
+  const data = emptyLedger(); data.holdings = [custom]
+  const receipt = { id: 'r1', amount: 100, date: today, period: custom.start, settled: false }
+  data.holdings[0].receipts = [receipt]
+  updateHolding(data, { ...custom, type: 'term', institution: '自定义银行', end: '2027-12-01', rate: 2 }, today, structuredClone(custom))
+  assert.equal(data.holdings[0].type, 'term'); assert.deepEqual(data.holdings[0].receipts, [receipt])
+  assert.ok(valuation(data.holdings[0], today).daily > 0)
+  assert.deepEqual(parseLedgerBackup(exportLedgerJson(data)).holdings, JSON.parse(JSON.stringify(data.holdings)))
+})
+
+test('净值型资产改为其他资产后清理价格历史，并保留实际收益', () => {
+  const data = emptyLedger()
+  const receipt = { id: 'dividend', amount: 456, date: today, period: today, settled: false }
+  const original = asset({ type: 'fund', method: 'nav', units: 1000, price: 2, previous: 1.9, cashManagement: false, rateUnknown: false, quote: { kind: 'fund', code: '110022', name: '基金A', auto: true }, priceHistory: [{ date: '2026-12-02', price: 1.9 }], receipts: [receipt] })
+  data.holdings = [original]
+  updateHolding(data, { ...original, type: 'other', institution: '', method: 'reference', units: 0, price: 0, previous: null, quote: undefined }, today, structuredClone(original))
+  const saved = data.holdings[0]
+  assert.equal(saved.priceHistory, undefined); assert.equal(saved.quote, undefined)
+  assert.deepEqual(saved.receipts, [receipt])
+  assert.equal(valuation(saved, today).value, original.principal)
+  assert.equal(valuation(saved, today).daily, 0); assert.equal(valuation(saved, today).cash, 456)
+  assert.deepEqual(parseLedgerBackup(exportLedgerJson(data)).holdings, JSON.parse(JSON.stringify(data.holdings)))
 })

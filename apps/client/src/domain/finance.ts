@@ -1,4 +1,4 @@
-export const kinds = { term: '定期存款', demand: '活期存款', bond: '债券', wealth: '银行理财', fund: '基金', stock: '股票' } as const
+export const kinds = { term: '定期存款', demand: '活期存款', bond: '债券', wealth: '理财产品', fund: '基金', stock: '股票', other: '其他资产' } as const
 export const banks = ['工商银行', '农业银行', '中国银行', '建设银行', '交通银行', '邮储银行', '招商银行', '中信银行', '兴业银行', '平安银行', '浦发银行', '民生银行', '光大银行', '华夏银行', '广发银行', '浙商银行', '渤海银行', '恒丰银行', '北京银行', '上海银行', '江苏银行', '南京银行', '宁波银行', '杭州银行', '成都银行', '长沙银行', '重庆银行', '广州银行', '徽商银行', '农商银行', '微众银行', '网商银行', '支付宝', '微信支付', '建信基金', '其他机构']
 export const certificates = ['存单', '存折', '银行卡 / 电子账户']
 export const renewals = ['到期转出', '仅本金转存', '本息转存']
@@ -216,7 +216,7 @@ function factor(holding: Holding, until: string) {
 export function interest(holding: Holding, from: string, to: string) {
   const left = from > holding.start ? from : holding.start
   const right = holding.end && holding.end < to ? holding.end : to
-  if (isNav(holding) || left >= right) return 0
+  if (isNav(holding) || holding.type === 'other' || left >= right) return 0
   const base = holding.type === 'bond' ? holding.face : holding.principal
   return Math.round(base * holding.rate / 100 * (factor(holding, right) - factor(holding, left)))
 }

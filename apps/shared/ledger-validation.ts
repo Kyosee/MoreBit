@@ -88,7 +88,8 @@ export function validateChange(change:any) {
     &&(value.linkedSince===undefined||dates(value.linkedSince))
     &&(value.deadline===undefined||dates(value.deadline))
     &&Array.isArray(value.allocations)&&value.allocations.every((row:any)=>object(row)&&id(row.id)&&dates(row.date)&&cash(Math.abs(row.cents),1)&&typeof row.cents==='number'&&(row.excludeBudget===undefined||typeof row.excludeBudget==='boolean'))
-  if(!['term','demand','bond','wealth','stock','fund'].includes(value.type)||!text(value.name,60)||!text(value.institution,60)||!cash(value.principal,1)||!dates(value.start))return false
+  if(!['term','demand','bond','wealth','stock','fund','other'].includes(value.type)||!text(value.name,60)||!text(value.institution,60,value.type==='other'?0:1)||!cash(value.principal,1)||!dates(value.start))return false
+  if(value.type==='other'&&(value.method!=='reference'||value.rate!==0||value.include||value.end!==''||value.quote!==undefined||value.units!==0||value.price!==0||value.previous!==null||value.face!==0||value.priceHistory!==undefined))return false
   if(value.end!==''&&(!dates(value.end)||value.end<=value.start))return false
   if(['term','bond'].includes(value.type)&&!value.end)return false
   if(value.status!==undefined&&!['active','matured'].includes(value.status))return false

@@ -20,6 +20,7 @@ const maturedAssets = computed(() => assets.value.filter(row => row.asset.status
 const alerts = computed(() => activeAssets.value.filter(row => row.info.alert).sort((left, right) => left.asset.end.localeCompare(right.asset.end)))
 const filterTabs = computed(() => [
   '全部', '存款', '理财与投资',
+  ...(activeAssets.value.some(row => row.asset.type === 'other') ? ['其他资产'] : []),
   ...(alerts.value.length ? ['到期提醒'] : []),
   ...(maturedAssets.value.length ? ['已结清'] : []),
 ])
@@ -28,7 +29,7 @@ const visible = computed(() => {
   return activeAssets.value.filter(row =>
     filter.value === '全部'
     || (filter.value === '到期提醒' && row.info.alert)
-    || ((row.asset.type === 'term' || row.asset.type === 'demand' ? '存款' : '理财与投资') === filter.value),
+    || ((row.asset.type === 'other' ? '其他资产' : row.asset.type === 'term' || row.asset.type === 'demand' ? '存款' : '理财与投资') === filter.value),
   )
 })
 const stats = computed(() => activeAssets.value.reduce((out, { asset, info }) => {
@@ -51,8 +52,8 @@ const stats = computed(() => activeAssets.value.reduce((out, { asset, info }) =>
     <view v-for="row in visible.slice(0,visibleLimit)" :key="row.asset.id" class="asset-tile">
       <button class="asset-card" :class="{'long-value':dMoney(row.info.value).length>12}" @click="go('holding',{id:row.asset.id})">
         <view class="asset-card-head"><view class="holding-icon" :class="{investment:row.info.floating}"><AppIcon :src="'/static/ui/'+(row.info.floating?'chart':'assets')+'.svg'"/></view><view class="grow"><text class="name" :title="row.asset.name">{{row.asset.name}}</text><text class="meta">{{row.asset.institution}}</text></view><text class="asset-tag">{{row.asset.status==='matured'?'已结清':row.asset.cashManagement?'现金类':kinds[row.asset.type]}}</text></view>
-        <view class="asset-card-value"><text class="meta">{{row.asset.status==='matured'?'原存入本金':row.info.floating?'持仓市值':'本金 / 余额'}}</text><text class="value">{{dMoney(row.asset.status==='matured'?row.asset.principal:row.info.value)}}</text></view>
-        <view class="asset-card-foot"><view><text class="meta">{{row.info.floating?'持仓浮盈':row.info.reference?'参考日收益':'日均利息'}}</text><text class="strong num" :class="row.info.floating&&row.info.pnl<0?'negative':'positive'">{{row.asset.rateUnknown?'待补充':dMoney(row.info.floating?row.info.pnl:row.info.daily)}}</text></view><view class="asset-card-date"><text class="meta">{{row.info.floating?'估值日期':row.asset.end?'到期日':'起始日'}}</text><text>{{row.info.floating?row.asset.priceDate:row.asset.end||row.asset.start}}</text></view></view>
+        <view class="asset-card-value"><text class="meta">{{row.asset.status==='matured'?'原存入本金':row.asset.type==='other'?'当前记录金额':row.info.floating?'持仓市值':'本金 / 余额'}}</text><text class="value">{{dMoney(row.asset.status==='matured'?row.asset.principal:row.info.value)}}</text></view>
+        <view class="asset-card-foot"><view v-if="row.asset.type==='other'"><text class="meta">仅记录金额</text><text class="strong">未估算收益</text></view><view v-else><text class="meta">{{row.info.floating?'持仓浮盈':row.info.reference?'参考日收益':'日均利息'}}</text><text class="strong num" :class="row.info.floating&&row.info.pnl<0?'negative':'positive'">{{row.asset.rateUnknown?'待补充':dMoney(row.info.floating?row.info.pnl:row.info.daily)}}</text></view><view class="asset-card-date"><text class="meta">{{row.info.floating?'估值日期':row.asset.end?'到期日':'起始日'}}</text><text>{{row.info.floating?row.asset.priceDate:row.asset.end||row.asset.start}}</text></view></view>
       </button>
       <view class="asset-controls"><text class="meta">{{marketErrors[row.asset.id]?'行情更新失败，保留旧值':row.asset.quote?.date?'行情日期 '+row.asset.quote.date:row.asset.quote?'待更新行情':'手动记录'}}</text><button class="text-btn" :aria-label="'编辑'+row.asset.name" @click="go('holding-edit',{id:row.asset.id})">编辑资产</button></view>
     </view>

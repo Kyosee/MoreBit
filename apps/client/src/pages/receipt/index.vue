@@ -15,6 +15,8 @@ const ranged = ref(false), periodEnd = ref(today.value), accountId = ref('')
 const saving = ref(false), missing = ref(false), removing = ref(false), draftId = uuid()
 
 const asset = computed(() => ledger.value.holdings.find(item => item.id === id.value))
+const existingReceipt = computed(() => asset.value?.receipts.find(item => item.id === receiptId.value))
+const showInterestPeriod = computed(() => asset.value && !isNav(asset.value) && (asset.value.type !== 'other' || existingReceipt.value?.periodEnd || existingReceipt.value?.settled))
 const activeAccounts = computed(() => [...(ledger.value.accounts ?? [])].filter(item => !item.archived && item.kind !== 'credit').sort((a, b) => a.order - b.order))
 
 onLoad(options => {
@@ -24,7 +26,7 @@ onLoad(options => {
     if (String(options.to) <= today.value) date.value = String(options.to)
   }
   if (!receiptId.value) return
-  const receipt = asset.value?.receipts.find(item => item.id === receiptId.value)
+  const receipt = existingReceipt.value
   if (!receipt) { missing.value = true; error.value = '该笔到账记录已移除'; return }
   date.value = receipt.date; period.value = receipt.period; amount.value = String(receipt.amount / 100); settled.value = receipt.settled
   ranged.value = !!receipt.periodEnd; periodEnd.value = receipt.periodEnd || receipt.date
@@ -69,7 +71,7 @@ function fillSuggested() {
 function submit() {
   if (saving.value || missing.value) return
   try {
-    const receipt = { id: receiptId.value || draftId, amount: parseMoney(amount.value), date: date.value, period: period.value, settled: settled.value, ...(accountId.value ? { accountId: accountId.value } : {}), ...(ranged.value ? { periodEnd: periodEnd.value } : {}) }
+    const receipt = { id: receiptId.value || draftId, amount: parseMoney(amount.value), date: date.value, period: asset.value?.type === 'other' && !receiptId.value ? date.value : period.value, settled: settled.value, ...(accountId.value ? { accountId: accountId.value } : {}), ...(ranged.value ? { periodEnd: periodEnd.value } : {}) }
     saving.value = true
     edit(data => {
       saveReceipt(data, id.value, receipt, today.value, !!receiptId.value)
@@ -95,28 +97,28 @@ function remove() {
 }
 </script>
 <template><PageShell active="assets" :title="receiptId?'编辑收益到账':'登记收益到账'" parent="earnings" editing>
-  <view v-if="asset" class="limited form-grid"><text class="strong full">{{asset.name}} · {{asset.institution}}</text>
+  <view v-if="asset" class="limited form-grid"><text class="strong full">{{asset.name}}{{asset.institution?' · '+asset.institution:''}}</text>
     <view class="field full">
       <view class="receipt-amount-head">
-        <text class="field-label">实收利息或分红（元）</text>
+        <text class="field-label">{{asset.type==='other'?'实际收到的收益（元）':'实收利息或分红（元）'}}</text>
         <button v-if="suggestedInterest>0" class="chip suggest-chip" type="button" @click="fillSuggested">填入合同估算 {{dMoney(suggestedInterest)}}</button>
       </view>
-      <input v-model="amount" aria-label="实收利息或分红（元）" type="digit" placeholder="0.00" @confirm="submit"/>
+      <input v-model="amount" :aria-label="asset.type==='other'?'实际收到的收益（元）':'实收利息或分红（元）'" type="digit" placeholder="0.00" @confirm="submit"/>
     </view>
     <DateField v-model="date" label="到账日" :start="asset.start" :end="today"/>
-    <view v-if="!isNav(asset)" class="field full"><text class="field-label">收益归属</text><view class="choices"><button class="chip" :class="{on:!ranged}" @click="chooseRange(false)">归属某个月</button><button class="chip" :class="{on:ranged}" @click="chooseRange(true)">按计息期间</button></view></view>
+    <view v-if="showInterestPeriod" class="field full"><text class="field-label">收益归属</text><view class="choices"><button class="chip" :class="{on:!ranged}" @click="chooseRange(false)">归属某个月</button><button class="chip" :class="{on:ranged}" @click="chooseRange(true)">按计息期间</button></view></view>
     <template v-if="ranged"><DateField v-model="period" label="计息起始日" :start="asset.start" :end="periodEnd"/><DateField v-model="periodEnd" label="计息截止日（不含当天）" :start="period" :end="asset.end&&asset.end<date?asset.end:date"/>
       <text class="meta full">包含起始日，不包含截止日。跨月收益按实际天数分配到各月，实际收入仍记在到账日。{{attribution}}</text>
       <text v-if="alreadyReceived" class="notice full">这个期间已有 {{dMoney(alreadyReceived)}} 到账。请填写本次新增收到的利息；修改旧记录时不会重复累计本笔。</text>
-    </template><DateField v-else v-model="period" label="收益归属日" :start="asset.start" :end="date"/>
-    <SwitchField v-if="!isNav(asset)" v-model="settled" :label="ranged?'该计息期间已全部结清':'该归属月已全部结清'"/>
+    </template><DateField v-else-if="asset.type!=='other'||receiptId" v-model="period" label="收益归属日" :start="asset.start" :end="date"/>
+    <SwitchField v-if="showInterestPeriod" v-model="settled" :label="ranged?'该计息期间已全部结清':'该归属月已全部结清'"/>
     <view v-if="activeAccounts.length" class="field full">
       <text class="field-label">收益入账账户（可选）</text>
       <view class="choices">
         <button v-for="acct in activeAccounts" :key="acct.id" class="chip" :class="{on:accountId===acct.id}" @click="accountId=accountId===acct.id?'':acct.id">{{acct.name}}</button>
       </view>
     </view>
-    <text class="meta full">只登记实际收到的利息或分红，请勿包含返还的本金。保存后会同步更新流水、收益统计和预算。</text>
+    <text class="meta full">{{asset.type==='other'?'只登记实际收到的收益，请勿包含返还的本金。新收益默认归属到账月份。':'只登记实际收到的利息或分红，请勿包含返还的本金。'}}保存后会同步更新流水、收益统计和预算。</text>
     <text v-if="error" class="error full" role="alert">{{error}}</text><view class="toolbar full"><button class="primary" :disabled="saving||missing" @click="submit">{{receiptId?'保存修改':'确认到账'}}</button><button v-if="receiptId&&!missing" class="text-btn" :disabled="saving" @click="removing=!removing">删除到账记录</button></view>
     <view v-if="removing" class="notice full"><text>删除后，将重新计算该月收入与预算。</text><button class="danger" :disabled="saving" @click="remove">确认删除这笔到账记录</button></view>
   </view><text v-else>该项资产已移除</text>
