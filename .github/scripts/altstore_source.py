@@ -101,7 +101,7 @@ def make_source(release, ipa, repository):
             "name": "余点 MoreBit",
             "bundleIdentifier": main["CFBundleIdentifier"],
             "developerName": repository.split("/")[0],
-            "subtitle": "记录每一笔，让生活多一点余地",
+            "subtitle": "每天余一点，心愿近一点",
             "localizedDescription": "记录收支，管理账户、预算、存款与投资，核对实际收益和还款，为心愿存钱。数据默认保存在本机，可选 WebDAV 同步与端到端加密。无需注册 MoreBit 账号。",
             "iconURL": icon,
             "tintColor": "#344F80",
