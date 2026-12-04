@@ -21,7 +21,8 @@ export function recognizeAssetImage(image: Blob, progress: (status: string) => v
           let cache:Cache|undefined
           try{cache=await caches.open('morebit-ocr-ppv5-v1')}catch{/* Optional resource cache. */}
           let response=await cache?.match(url)
-          if(!response){response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});if(!response.ok)throw Error('模型下载失败，请检查网络后重试');try{await cache?.put(url,response.clone())}catch{/* Continue in memory. */}}
+          // The model host reflects Origin without Vary; bypass the shared HTTP cache, then use our per-origin resource cache.
+          if(!response){response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:controller.signal});if(!response.ok)throw Error('模型下载失败，请检查网络后重试');try{await cache?.put(url,response.clone())}catch{/* Continue in memory. */}}
           const blob=await response.blob()
           if(finished)return
           urls.push(URL.createObjectURL(blob))
@@ -37,7 +38,7 @@ export function recognizeAssetImage(image: Blob, progress: (status: string) => v
         progress('正在本机识别文字，图片不会上传…')
         const results=await engine.predict(image,{textDetLimitSideLen:1280,textDetLimitType:'max',textRecScoreThresh:.35})
         if(!finished){finish();resolve(results[0].items)}
-      }catch(error){if(!finished){finish();reject(error)}}
+      }catch(error){if(!finished){finish();const message=error instanceof Error?error.message:'';reject(Error(/[\u4e00-\u9fff]/.test(message)?message:'本地识别未完成。请检查网络后重试，也可粘贴图片文字或手动录入。'))}}
     })()
   })
   // #endif
