@@ -1,44 +1,67 @@
 <div align="center">
 
-<img src="apps/client/src/static/art/logo.png" width="96" alt="余点 MoreBit 图标">
+<img src="apps/desktop/app-icon.png" width="144" height="144" alt="余点 MoreBit 应用 Logo：锦鲤与金色圆点">
 
 # 余点 MoreBit
 
 **记录每一笔，让生活多一点余地。**
 
-个人账本 · 收支预算 · 资产收益 · 还款计划 · 心愿储蓄
+本地优先的个人财务应用，轻松记录收支、管理资产、规划储蓄。
 
-[![最新版本](https://img.shields.io/github/v/release/Kyosee/MoreBit?color=344F80&label=Release)](https://github.com/Kyosee/MoreBit/releases/latest) [![iOS 侧载](https://img.shields.io/badge/iOS-AltStore_Classic-344F80)](#ios-侧载) [![数据存储](https://img.shields.io/badge/数据-本机优先-64748B)](#数据与同步)
+[![最新版本](https://img.shields.io/github/v/release/Kyosee/MoreBit?style=flat-square&color=F36A3D&label=Release)](https://github.com/Kyosee/MoreBit/releases/latest) [![数据存储](https://img.shields.io/badge/数据-本机优先-557568?style=flat-square)](#数据与同步) [![可选同步](https://img.shields.io/badge/同步-WebDAV-64748B?style=flat-square)](#数据与同步) [![iOS 侧载](https://img.shields.io/badge/iOS-AltStore_Classic-64748B?style=flat-square)](#ios-侧载)
 
-[下载应用](#下载与安装) · [iOS 侧载](#ios-侧载) · [功能一览](#功能一览) · [开发指南](#开发指南) · [反馈问题](https://github.com/Kyosee/MoreBit/issues)
+Android · iOS · Windows · macOS · Linux · Web · 微信小程序
+
+**[下载应用](https://github.com/Kyosee/MoreBit/releases/latest)** · [功能一览](#功能一览) · [开始使用](#开始使用) · [数据与同步](#数据与同步) · [开发指南](#开发指南) · [反馈问题](https://github.com/Kyosee/MoreBit/issues)
 
 </div>
 
 ---
 
-余点帮助你记录收支、管理存款与投资、核对实际收益，并了解本月还能花多少、离心愿还有多远。**无需注册 MoreBit 账号，数据默认保存在本机**，可选 WebDAV 多端同步。
+余点把收支、资产和储蓄目标放进同一份账本，帮你了解本月可花预算、资产收益和心愿进度。**无需注册 MoreBit 账号，数据默认保存在本机**；需要多端同步时，可连接自己的 WebDAV 服务。
+
+## 功能一览
+
+| 功能 | 可以做什么 |
+| :--- | :--- |
+| **收支记账** | 分类、搜索、自定义常用项，支持补账、连续记账与退款；退款单独冲减支出 |
+| **账户预算** | 管理资金账户，设置工资、固定预留和按月储蓄，查看本月可花预算 |
+| **流水统计** | 按日期、分类、金额和备注查账，查看月度结余、分类占比与近六个月对比 |
+| **资产收益** | 查看总资产、同日综合收益与资产／收益曲线，区分已记录、估算与待更新 |
+| **截图录入** | 在设备本地识别持仓截图，核对后保存；也可粘贴文字或手动填写 |
+| **付息还款** | 核对到期、月、季、半年和年付息计划，管理负债及分期还款 |
+| **心愿储蓄** | 设置多个目标、期初已攒和结余分配比例，记录存入与转出 |
+| **备份同步** | 导出账本，用自己的 WebDAV 服务同步；同条记录的修改冲突保留供选择 |
+| **多端适配** | 跟随系统、浅色或深色主题；手机底栏、平板窄侧栏、桌面完整侧栏 |
 
 ## 下载与安装
 
-从 **[GitHub Releases 下载最新稳定版](https://github.com/Kyosee/MoreBit/releases/latest)**。当前版本为 **1.1.0**，完整改动见[更新说明](release-notes/v1.1.0.md)。
+前往 **[GitHub Releases 下载最新稳定版](https://github.com/Kyosee/MoreBit/releases/latest)**，按设备选择对应文件。版本与下载文件以 Release 页面为准，历次改动见[更新说明](release-notes/)。
 
 | 平台 | 下载文件与安装方式 |
 | :--- | :--- |
-| Android 7.0+ | `_android.apk`<br>支持 ARM64、ARMv7、x86_64。允许安装来源后打开 APK；新版可使用相同签名覆盖安装 |
-| iPhone / iPad<br>iOS 15+ | `_ios_unsigned.ipa`<br>使用 AltStore Classic 订阅源或手动签名侧载，详见[下方步骤](#ios-侧载) |
-| Windows x64 | `_x64-setup.exe`<br>运行安装程序；遇到未知发布者提示时，请先确认文件来自本仓库 |
-| macOS<br>Intel / Apple Silicon | `_universal.dmg`<br>拖入 Applications。当前未公证；若系统拦截，可在「系统设置 → 隐私与安全性」允许打开 |
-| Linux x64 | `_amd64.deb` / `_amd64.AppImage`<br>Ubuntu 24.04 或兼容发行版使用 DEB；AppImage 添加执行权限后运行 |
-| 网页版 | `_web.zip`<br>解压并部署到静态网站服务器，不支持通过 `file://` 直接打开 |
-| 微信小程序 | `_weixin.zip`<br>解压后使用微信开发者工具导入。真机调试与发布需自己的 AppID；WebDAV 需配置 HTTPS 合法域名 |
+| **Android 7.0+** | `_android.apk`<br>支持 ARM64、ARMv7、x86_64。允许安装来源后打开 APK；新版可使用相同签名覆盖安装 |
+| **iPhone / iPad**<br>iOS 15+ | `_ios_unsigned.ipa`<br>使用 AltStore Classic 订阅源或手动签名侧载，详见[下方步骤](#ios-侧载) |
+| **Windows x64** | `_x64-setup.exe`<br>运行安装程序；遇到未知发布者提示时，请先确认文件来自本仓库 |
+| **macOS**<br>Intel / Apple Silicon | `_universal.dmg`<br>拖入 Applications。当前未公证；若系统拦截，可在「系统设置 → 隐私与安全性」允许打开 |
+| **Linux x64** | `_amd64.deb` / `_amd64.AppImage`<br>Ubuntu 24.04 或兼容发行版使用 DEB；AppImage 添加执行权限后运行 |
+| **网页版** | `_web.zip`<br>解压并部署到静态网站服务器，不支持通过 `file://` 直接打开 |
+| **微信小程序** | `_weixin.zip`<br>解压后使用微信开发者工具导入。真机调试与发布需自己的 AppID；WebDAV 需配置 HTTPS 合法域名 |
 
-> 首次打开是空账本。升级或重装前，建议导出备份或完成 WebDAV 同步。
+> 升级或重装前，建议导出备份或完成 WebDAV 同步。
 
-## iOS 侧载
+### iOS 侧载
 
-MoreBit 提供适用于 **AltStore Classic** 的订阅源，支持 iPhone 和 iPad。安装包由 GitHub 托管 Runner 构建，使用你自己的 Apple ID 签名；无需 DCloud 账号。
+MoreBit 提供适用于 **AltStore Classic** 的订阅源，支持 iPhone 和 iPad。安装包使用你自己的 Apple ID 签名，无需 DCloud 账号。已安装 AltStore Classic 时，在 **Sources（来源）→ ＋** 中添加：
 
-### 1. 安装 AltStore Classic
+```text
+https://github.com/Kyosee/MoreBit/releases/latest/download/altstore.json
+```
+
+<details>
+<summary><strong>首次安装、添加订阅源与续签</strong></summary>
+
+#### 1. 安装 AltStore Classic
 
 在电脑上安装 AltServer，连接设备并按官方说明安装 AltStore Classic：
 
@@ -46,17 +69,13 @@ MoreBit 提供适用于 **AltStore Classic** 的订阅源，支持 iPhone 和 iP
 
 按设备提示信任开发者；iOS 16 及以上如有提示，还需开启「设置 → 隐私与安全性 → 开发者模式」。
 
-### 2. 添加 MoreBit 订阅源
+#### 2. 添加 MoreBit 订阅源
 
-打开手机上的 **AltStore → Sources（来源）→ ＋**，粘贴以下地址并确认添加：
+打开手机上的 **AltStore → Sources（来源）→ ＋**，粘贴上方订阅源地址并确认添加。
 
-```text
-https://github.com/Kyosee/MoreBit/releases/latest/download/altstore.json
-```
+在 Browse（浏览）中找到 **余点 MoreBit** 并安装。后续稳定版会通过同一订阅源提供更新，无需重新添加地址。
 
-然后在 Browse（浏览）中找到 **余点 MoreBit** 并安装。后续稳定版会通过同一订阅源提供更新，无需重新添加地址。
-
-### 3. 续签与更新
+#### 3. 续签与更新
 
 | 事项 | 说明 |
 | :--- | :--- |
@@ -64,6 +83,8 @@ https://github.com/Kyosee/MoreBit/releases/latest/download/altstore.json
 | 连接电脑 | 安装和续签时保持 AltServer 运行，按官方说明使用 USB 或同一局域网连接 |
 | 安装数量 | 免费账号通常最多同时启用 3 个侧载 App，包含 AltStore 本身 |
 | 升级与数据 | 尽量使用同一 Apple ID 覆盖更新，提前备份账本；不要为了更新先卸载应用 |
+
+</details>
 
 <details>
 <summary><strong>手动安装 IPA / 使用 Sideloadly</strong></summary>
@@ -76,31 +97,48 @@ IPA 不能像 APK 一样直接点击安装。本订阅源用于 **AltStore Class
 
 </details>
 
-## 功能一览
+## 开始使用
 
-| 功能 | 可以做什么 |
+首次打开是空账本，可以从最需要的部分开始：
+
+| 步骤 | 建议操作 |
 | :--- | :--- |
-| 收支记账 | 分类、搜索、自定义常用项，支持补账、连续记账与退款；退款单独冲减支出 |
-| 账户与预算 | 管理资金账户，设置工资、固定预留和按月储蓄，查看本月可花预算 |
-| 流水与统计 | 按日期、分类、金额和备注查账，查看月度结余、分类占比与近六个月对比 |
-| 资产与收益 | 查看总资产、同日综合收益与资产／收益曲线，区分已记录、估算与待更新 |
-| 截图录入 | 本地识别单笔持仓截图，核对金额、日期和币种后保存；支持粘贴文字与手动填写 |
-| 付息与还款 | 核对到期、月、季、半年和年付息计划，管理负债及分期还款 |
-| 心愿储蓄 | 设置多个目标、期初已攒和结余分配比例，记录存入与转出 |
-| 备份与同步 | 导出账本，使用自己的 WebDAV 服务同步；同条记录的修改冲突保留供选择 |
-| 外观与多端 | 跟随系统、浅色或深色主题；手机底栏、平板窄侧栏、桌面完整侧栏 |
+| **1 · 记下第一笔** | 添加日常使用的资金账户，记录一笔收入或支出；有历史账本时也可先导入 |
+| **2 · 整理资产与计划** | 添加存款或投资，设置本月预算、还款计划或心愿目标 |
+| **3 · 留好备份** | 导出账本；需要在多台设备间使用时，再配置 WebDAV 同步 |
 
-桌面非输入状态下，按 **N** 记账，按 **Esc** 返回上一页。旧版本账本中的财务记录会保留，已移除功能的数据不再进入新备份和同步记录。
+桌面非输入状态下，按 <kbd>N</kbd> 记账，按 <kbd>Esc</kbd> 返回上一页。
 
 ### 更轻松地记录资产
 
-添加资产先选类型，再填写对应资料：定期与大额存单、活期、理财、场外基金、股票与场内基金、债券，以及其他资产。银行、平台和产品名称均可自行填写，不受快捷模板限制。基金、股票和理财可先按当前金额记录，也可切换到份额模式填写份额与净值；日期与低频选项按需展开。定期按实际存单填写期限，不确定计息口径时先保存金额。
+可以先记名称和当前金额，再补充类型、份额与收益资料；也可以从持仓截图整理草稿，核对后保存。
 
-也可以选择最多4张同一笔持仓的截图，在设备本地识别并整理草稿。首次使用需下载模型；支持的设备可缓存模型和运行资源供离线使用。原图不上传或同步，保存前需核对金额、日期与币种；旧设备和微信小程序可粘贴系统提取的文字。曲线从已有记录开始，收益缺失留空，补录会修正相应记录；更新当前金额不会重复扣除买入资金。
+<details>
+<summary><strong>资产类型、资金账户与快捷模板</strong></summary>
+
+添加资产先选类型，再填写对应资料：定期与大额存单、活期、理财、场外基金、股票与场内基金、债券，以及其他资产。银行、平台和产品名称均可自行填写，不受快捷模板限制。
+
+基金、股票和理财可先按当前金额记录，也可切换到份额模式填写份额与净值；日期与低频选项按需展开。定期按实际存单填写期限，不确定计息口径时先保存金额。
 
 日常收付款余额记在资金账户，单独跟踪的存款和投资记在资产，同一笔钱只记一处。基金入口注明了申购赎回与场内交易的区别；债券基金按基金记录。历史利率只提示同机构、同类存款，定期还需存期一致，并由用户核对后填入。
 
 暂时不确定类型时，选“其他 / 暂不确定”，填写名称和当前金额即可，不会自动归成理财或估算收益，之后可补充类型。常见产品模板收在可选的搜索入口，朝朝宝、建信现金添利等只是快捷填充示例；未匹配的名称也可继续选择类型。资产列表和详情都可直接编辑，已有收益记录会保留。
+
+新建资产时选择资金来源会同步记录转出，编辑本金或买入日期会修正对应原流水；若该流水已另行修改或删除，会提示先核对。
+
+</details>
+
+<details>
+<summary><strong>本地截图识别与收益记录</strong></summary>
+
+选择最多 **4 张同一笔持仓的截图**，在设备本地识别并整理草稿。首次使用需下载模型；支持的设备可缓存模型和运行资源供离线使用。
+
+原图不上传或同步，保存前需核对金额、日期与币种；旧设备和微信小程序可粘贴系统提取的文字。曲线从已有记录开始，收益缺失留空，补录会修正相应记录；更新当前金额不会重复扣除买入资金。
+
+</details>
+
+<details>
+<summary><strong>行情来源、更新方式与平台限制</strong></summary>
 
 | 行情更新 | 支持范围与说明 |
 | :--- | :--- |
@@ -110,7 +148,9 @@ IPA 不能像 APK 一样直接点击安装。本订阅源用于 **AltStore Class
 | 产品组合 | 朝朝宝等入口可能对应多个产品，没有统一基金代码。可手动记录余额，或按实际持有产品分别添加 |
 | 平台限制 | 网页请求受行情服务的跨域和访问策略影响，基金查询可能返回“暂不可用”，此时可手动填写；安装版使用原生请求。小程序需配置行情服务的 HTTPS 合法域名 |
 
-行情可能延迟，页面中的估算只用于记账参考，余额和实收收益以购买平台为准。新建资产时选择资金来源会同步记录转出，编辑本金或买入日期会修正对应原流水；若该流水已另行修改或删除，会提示先核对。
+行情可能延迟，页面中的估算只用于记账参考，余额和实收收益以购买平台为准。
+
+</details>
 
 ## 数据与同步
 
@@ -123,6 +163,8 @@ IPA 不能像 APK 一样直接点击安装。本订阅源用于 **AltStore Class
 | 密码保存 | 桌面使用系统凭据库；手机和网页默认不记住密码，可主动选择保存到本机应用数据 |
 | 端到端加密 | 默认同步明文 JSON。启用后使用独立口令加密新写入的文件；首次上传即加密时，请先开启加密再连接新的空文件夹，并保管好口令 |
 | 更换服务 | 先断开连接，本机账本会保留。连接信息仅保存在本机，JSON 导出只包含账本 |
+
+旧版本账本中的财务记录会保留，已移除功能的数据不再进入新备份和同步记录。
 
 <details>
 <summary><strong>WebDAV 服务兼容要求</strong></summary>
@@ -137,10 +179,13 @@ IPA 不能像 APK 一样直接点击安装。本订阅源用于 **AltStore Class
 
 ## 开发指南
 
-需要 **Node.js 22.18+**。在仓库根目录执行：
+客户端使用 **Vue 3 + TypeScript + uni-app**，原生安装包使用 **Tauri 2 + Rust**。
+
+需要 **Node.js 22.18+**。克隆仓库并启动网页开发环境：
 
 ```sh
-cd apps/client
+git clone https://github.com/Kyosee/MoreBit.git
+cd MoreBit/apps/client
 npm ci
 npm run dev:h5
 ```
@@ -183,6 +228,9 @@ python -m unittest discover -s .github/scripts -p 'test_*.py' -v
 
 ### 发布维护
 
+<details>
+<summary><strong>发布工作流与维护说明</strong></summary>
+
 正式构建、签名、打包与发布均使用 **GitHub 托管 Runner**。
 
 | 工作流 | 职责 |
@@ -193,8 +241,7 @@ python -m unittest discover -s .github/scripts -p 'test_*.py' -v
 
 AltStore 工作流从已发布 IPA 读取版本、构建号、最低系统版本和权限，核对下载大小后，将 `altstore.json` 上传到同一 Release。订阅地址始终指向最新稳定版，不使用会过期的 Actions 附件地址。首次接入现有版本时，手动运行一次 **AltStore source** 即可。格式依据 [AltStore 官方源规范](https://faq.altstore.io/developers/make-a-source)。
 
-<details>
-<summary><strong>签名、缓存与发布注意事项</strong></summary>
+#### 签名、缓存与发布注意事项
 
 - Android 签名使用 Actions Secrets：`MOREBIT_ANDROID_KEYSTORE`（Base64 PKCS#12）和 `MOREBIT_ANDROID_STORE_PASSWORD`，密钥别名为 `morebit`。后续版本必须沿用同一密钥以支持覆盖升级。
 - iOS 提供未签名 IPA，由安装者使用自己的 Apple ID 签名与续期。
@@ -203,3 +250,9 @@ AltStore 工作流从已发布 IPA 读取版本、构建号、最低系统版本
 - 不提交或上传密钥、密码、本地配置及本机缓存。
 
 </details>
+
+## 反馈与贡献
+
+欢迎通过 [Issues](https://github.com/Kyosee/MoreBit/issues) 提交问题或功能建议，也欢迎提交改进代码、文档和使用体验的 Pull Request。
+
+反馈问题时，请附上应用版本、设备与系统版本、复现步骤，以及已隐去个人信息的截图。提交代码前，请运行上面的[本地验证](#本地验证)，并简要说明改动目的与验证结果。
