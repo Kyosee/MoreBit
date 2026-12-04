@@ -59,6 +59,14 @@ function ocrRuntimePlugin(): Plugin {
   const bytes = (name: string) => readFileSync(name==='paddle-worker.js'?sdkAssets+workerFile:clientDir + 'node_modules/onnxruntime-web/dist/' + name)
   return {
     name: 'morebit:local-ocr-runtime',
+    outputOptions(options) {
+      const naming=options.chunkFileNames
+      return {...options,chunkFileNames:chunk=>{
+        // uni-app names external lazy chunks "..-node_modules-..."; Rollup then emits a bare import.
+        const name=typeof naming==='function'?naming(chunk):naming||'assets/[name]-[hash].js'
+        return name.replace(/(^|\/)\.\.-/g,'$1vendor-')
+      }}
+    },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const name = (req.url || '').split('?')[0].split('/ocr-runtime/')[1]
