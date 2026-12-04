@@ -31,7 +31,7 @@ async function chooseImage(){
       }
       if(!text.value.trim())throw Error('没有识别到文字，可裁切清晰的单笔持仓详情后重试')
       status.value='文字已识别，请核对草稿';applyText()
-    }catch(problem){if(version===operation){error.value=(problem as Error).message;textOpen.value=true}}
+    }catch(problem){if(version===operation){status.value='';error.value=(problem as Error).message;textOpen.value=true}}
     finally{if(version===operation)busy.value=false}
   }
   input.click()
@@ -45,6 +45,6 @@ async function chooseImage(){
   <text v-if="status" class="meta" role="status">{{status}}</text><text v-if="error" class="error" role="alert">{{error}}</text>
   <button class="text-btn" :aria-expanded="textOpen" @click="textOpen=!textOpen">{{textOpen?'收起识别文字':'粘贴 / 修改识别文字'}}</button>
   <view v-if="textOpen" class="field"><textarea v-model="text" maxlength="20000" placeholder="粘贴从截图提取的文字，或修改识别结果"/><button class="secondary" :disabled="busy||!text.trim()" @click="applyText">整理成待核对草稿</button></view>
-  <view v-if="imageUrls.length" class="import-original"><text class="meta">点击原图放大核对</text><image v-for="url in imageUrls" :key="url" :src="url" mode="widthFix" @click="previewImage(url)"/><button v-if="!busy" class="text-btn" @click="releaseImage();text='';status=''">清除原图和识别文字</button></view>
+  <view v-if="imageUrls.length" class="import-original"><text class="meta">点击原图放大核对</text><image v-for="url in imageUrls" :key="url" :src="url" mode="widthFix" @click="previewImage(url)"/><button v-if="!busy" class="text-btn" @click="releaseImage();text='';status='';error=''">清除原图和识别文字</button></view>
 </view></template>
 <style>.asset-import{padding:18px;background:var(--accent-soft);border:1px solid var(--border);border-radius:16px;margin-bottom:18px}.asset-import .strong,.asset-import>.meta,.asset-import .grow>.meta{display:block}.asset-import>.line{align-items:flex-start;flex-wrap:wrap}.import-help{margin-top:10px;font-size:12px}.asset-import textarea{width:100%;min-height:150px;background:var(--surface);padding:12px;border-radius:10px}.import-original{margin-top:12px}.import-original image{display:block;width:100%;max-width:320px;max-height:360px;object-fit:contain;margin-top:8px}.asset-import>.error{display:block;margin-top:8px}</style>
