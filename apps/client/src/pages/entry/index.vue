@@ -455,7 +455,7 @@ function remove() {
           </view>
         </view>
       </view>
-      <view class="entry-detail-row entry-note-row">
+      <view v-if="moreOpen||tagsText" class="entry-detail-row entry-note-row">
         <AppIcon class="entry-detail-icon" src="/static/ui/tag.svg"/>
         <view class="grow">
           <input v-model="tagsText" class="entry-note-input" maxlength="120" placeholder="专项标签（空格分隔，如：日本旅行 报销）" />
@@ -464,12 +464,12 @@ function remove() {
           </view>
         </view>
       </view>
-      <SwitchField v-if="flow==='expense'" v-model="reimbursePending" label="待报销 / 代付（暂不计入个人消费）"/>
-      <SwitchField v-if="flow==='borrow'&&!id" v-model="syncDebt" label="同步加入还款计划"/>
+      <SwitchField v-if="flow==='expense'&&(moreOpen||reimbursePending)" v-model="reimbursePending" label="这是待报销或代付" tip="账户会扣款，但暂不计入个人消费和预算；收到报销后再核销。"/>
+      <SwitchField v-if="flow==='borrow'&&!id" v-model="syncDebt" label="同步加入还款计划" tip="打开后为这笔借入建立待还记录；借入本金不算收入。"/>
     </view>
 
     <view class="entry-more">
-      <button class="text-btn entry-more-toggle" :aria-expanded="moreOpen" @click="moreOpen=!moreOpen"><AppIcon src="/static/ui/sliders-horizontal.svg"/>{{moreOpen?'收起更多选项':'币种、小票、模板与分类整理'}}</button>
+      <button class="text-btn entry-more-toggle" :aria-expanded="moreOpen" @click="moreOpen=!moreOpen"><AppIcon src="/static/ui/sliders-horizontal.svg"/>{{moreOpen?'收起更多选项':'报销、标签与更多选项'}}</button>
       <view v-if="moreOpen" class="entry-more-body">
         <view class="field"><text class="field-label">币种</text><view class="choices">
           <button v-for="c in CURRENCIES" :key="c.code" class="chip" :class="{on: entryCurrency === c.code}" @click="entryCurrency = c.code">{{ c.code }}</button>

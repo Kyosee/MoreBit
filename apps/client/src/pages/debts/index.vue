@@ -38,6 +38,7 @@ const methodKeys = Object.keys(repayMethods) as RepayMethod[]
 const methodLabels = methodKeys.map(key => repayMethods[key])
 
 const formOpen = ref(false)
+const formAdvanced = ref(false)
 const editingId = ref('')
 const formError = ref('')
 const form = ref({
@@ -164,6 +165,7 @@ const visibleCards = computed(() => {
 const pagedCards = computed(() => visibleCards.value.slice((page.value - 1) * 4, page.value * 4))
 
 function resetForm() {
+  formAdvanced.value=false
   editingId.value = ''
   formError.value = ''
   form.value = {
@@ -193,6 +195,7 @@ function toggleAddPanel() {
 }
 
 function startEdit(debt: DebtItem) {
+  formAdvanced.value=true
   editingId.value = debt.id
   formError.value = ''
   form.value = {
@@ -236,7 +239,6 @@ function submitDebt() {
   try {
     formError.value = ''
     if (!form.value.name.trim()) throw Error('请填写还款名称')
-    if (!form.value.institution.trim()) throw Error('请填写机构或对象')
     const totalCents = parseMoney(form.value.total)
     const remainingRaw = form.value.remaining.trim()
     const remainingCents = remainingRaw === '' && !editingId.value ? totalCents : parseMoney(remainingRaw || '0', true)
@@ -484,7 +486,7 @@ function removeDebt(id: string) {
           @choose="idx => { form.kind = kindKeys[idx] }"
         />
         <ChipField
-          v-if="form.kind !== 'credit' && form.kind !== 'credit_line'"
+          v-if="formAdvanced && form.kind !== 'credit' && form.kind !== 'credit_line'"
           label="计息 / 还款方式"
           :options="methodLabels"
           :index="methodKeys.indexOf(form.repayMethod)"
@@ -494,15 +496,15 @@ function removeDebt(id: string) {
           <text class="field-label">名称</text>
           <input v-model="form.name" maxlength="60" placeholder="如：招行信用卡 / 房贷" />
         </label>
-        <label class="field">
-          <text class="field-label">机构或对象</text>
+        <label v-if="formAdvanced" class="field">
+          <text class="field-label">机构或对象（选填）</text>
           <input v-model="form.institution" maxlength="60" placeholder="如：招商银行 / 朋友" />
         </label>
         <label class="field">
           <text class="field-label">应还总额（元）</text>
           <input v-model="form.total" type="digit" placeholder="0.00" />
         </label>
-        <label class="field">
+        <label v-if="editingId||formAdvanced" class="field">
           <text class="field-label">当前剩余待还（元）</text>
           <input v-model="form.remaining" type="digit" :placeholder="editingId ? '0.00' : '留空默认等于应还总额'" />
         </label>
@@ -517,19 +519,21 @@ function removeDebt(id: string) {
           <text class="field-label">每月还款日（1-31）</text>
           <input v-model="form.dueDay" type="number" placeholder="1 - 31" />
         </label>
-        <label class="field">
+        <button class="text-btn full" :aria-expanded="formAdvanced" @click="formAdvanced=!formAdvanced">{{formAdvanced?'收起详细条件':'补充已还金额、利率与分期条件（选填）'}}</button>
+        <text v-if="!formAdvanced&&!editingId" class="meta full">先按账单登记总额、本期应还和还款日。已有部分还款时，可展开补充当前剩余待还。</text>
+        <label v-if="formAdvanced" class="field">
           <text class="field-label">总期数（选填，0 表示不固定）</text>
           <input v-model="form.totalPeriods" type="number" placeholder="0" />
         </label>
-        <label class="field">
+        <label v-if="formAdvanced" class="field">
           <text class="field-label">已还期数（选填）</text>
           <input v-model="form.paidPeriods" type="number" placeholder="0" />
         </label>
-        <label class="field">
+        <label v-if="formAdvanced" class="field">
           <text class="field-label">年化利率 %（选填）</text>
           <input v-model="form.apr" type="digit" placeholder="0" />
         </label>
-        <label class="field">
+        <label v-if="formAdvanced" class="field">
           <text class="field-label">备注（选填）</text>
           <input v-model="form.note" maxlength="120" placeholder="卡号尾号、免息期说明等" />
         </label>

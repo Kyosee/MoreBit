@@ -1,5 +1,5 @@
 {
   "identifier": "app.morebit.mobile",
   "app": { "windows": [{ "title": "MoreBit" }] },
-  "bundle": { "android": { "minSdkVersion": 24, "versionCode": 10002 } }
+  "bundle": { "android": { "minSdkVersion": 24, "versionCode": 10100 } }
 }

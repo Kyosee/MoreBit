@@ -40,7 +40,7 @@ const yearOptions = computed(() => {
   return [...ys].sort((a, b) => b.localeCompare(a))
 })
 const annual = computed(() => buildAnnualReport(ledger.value, selectedYear.value, today.value))
-const snapshots = computed(() => [...(ledger.value.snapshots ?? [])].sort((a, b) => a.id.localeCompare(b.id)).slice(-6))
+const snapshots = computed(() => [...(ledger.value.snapshots ?? [])].filter(item => item.id.length === 7).sort((a, b) => a.id.localeCompare(b.id)).slice(-6))
 watch([month, direction], () => { categoryPage.value = 1; selectedHeatDate.value = '' })
 const scale = computed(() => Math.max(1, ...trend.value.flatMap(row => [row.income, Math.max(0, row.expense)])))
 const annualScale = computed(() => Math.max(1, ...annual.value.monthlyBars.flatMap(row => [row.income, Math.max(0, row.expense)])))

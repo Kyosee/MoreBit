@@ -5,17 +5,38 @@ import { onLoad } from '@dcloudio/uni-app'
 import ListPager from '../../components/ListPager.vue'
 import PageShell from '../../components/PageShell.vue'
 import DateField from '../../components/DateField.vue'
-import { bases, interest, kinds, moveMonths, parseMoney, receiptPeriod, renewals, valuation } from '../../domain/finance'
+import { bases, interest, kinds, moveDays, moveMonths, parseMoney, receiptPeriod, renewals, valuation } from '../../domain/finance'
+import { holdingDailyReturn, recordHoldingAmount, recordHoldingReturn } from '../../domain/portfolio'
 import { paymentLabel, payments } from '../../domain/payments'
 import { recordHoldingNav, settleMaturedHolding } from '../../domain/holdings'
-import { edit, formatMoney, ledger, today, uuid } from '../../domain/store'
+import { activeProfileId, edit, formatMoney, ledger, today, uuid } from '../../domain/store'
 import { go, notify } from '../../domain/navigation'
 import { marketErrors, marketMessage, marketRefreshing, refreshMarketQuotes } from '../../domain/market-refresh'
 
 const dMoney = (cents: number) => formatMoney(cents)
+const profile=activeProfileId.value
 
 const id = ref(''), removing = ref(false), tab = ref('资料'), page = ref(1), details = ref(false)
 const updatingNav = ref(false), newPrice = ref(''), navError = ref('')
+const dailyOpen=ref(false), dailyDate=ref(moveDays(today.value,-1)), dailyAmount=ref(''), dailyError=ref('')
+const amountOpen=ref(false), amountDate=ref(today.value), currentAmount=ref(''), amountError=ref('')
+const dailyInfo=computed(()=>asset.value?holdingDailyReturn(asset.value,dailyDate.value,today.value):null)
+function saveDaily(){
+  try{
+    if(profile!==activeProfileId.value)throw Error('账本已切换，请重新打开资产')
+    const raw=dailyAmount.value.trim();const cents=parseMoney(raw.replace(/^[-+]/,''),true)*(raw.startsWith('-')?-1:1)
+    edit(data=>{const target=data.holdings.find(item=>item.id===id.value);if(!target)throw Error('资产已移除');recordHoldingReturn(target,{date:dailyDate.value,cents,source:'manual'},today.value)})
+    dailyOpen.value=false;dailyError.value='';notify('每日收益已记录，不改变账户余额')
+  }catch(error){dailyError.value=(error as Error).message}
+}
+function saveAmount(){
+  try{
+    if(profile!==activeProfileId.value)throw Error('账本已切换，请重新打开资产')
+    const cents=parseMoney(currentAmount.value)
+    edit(data=>{const target=data.holdings.find(item=>item.id===id.value);if(!target)throw Error('资产已移除');recordHoldingAmount(target,cents,amountDate.value,today.value)})
+    amountOpen.value=false;amountError.value='';notify('金额已更新，原买入流水不变')
+  }catch(error){amountError.value=(error as Error).message}
+}
 
 const matureOpen = ref(false)
 const matureMode = ref<0 | 1 | 2>(0)
@@ -39,6 +60,8 @@ watch(asset, item => {
   if (!item) return
   if (!['term', 'demand', 'bond'].includes(item.type) && tab.value === '付息') tab.value = '资料'
   newPrice.value = String(item.price)
+  currentAmount.value=String(item.principal/100)
+  if(dailyDate.value<item.start)dailyDate.value=item.start
   matureMode.value = (item.renew === 1 || item.renew === 2 ? item.renew : 0) as 0 | 1 | 2
   matureDate.value = item.end && item.end <= today.value ? item.end : today.value
   const paidBefore = item.receipts.reduce((sum, r) => sum + r.amount, 0)
@@ -56,12 +79,13 @@ const scheduled = computed(() => asset.value && ['term', 'demand', 'bond'].inclu
 const rows = computed(() => {
   const item = asset.value, v = info.value
   if (!item || !v) return []
-  const fields = [['所属机构', item.institution || '未填写'], ['资产类型', kinds[item.type] + (['term', 'demand'].includes(item.type) ? ' · ' + item.certificate : '')], ['起始日', item.start], [item.type === 'other' || v.reference ? '当前记录金额' : '本金 / 成本', dMoney(item.principal)]]
+  const fields = [['所属机构', item.institution || '未填写'], ['资产类型', kinds[item.type] + (['term', 'demand'].includes(item.type) ? ' · ' + item.certificate : '')], ['起始日', item.start], [item.amountOnly || item.type === 'other' || v.reference ? '当前记录金额' : '本金 / 成本', dMoney(item.principal)]]
   if (v.floating) fields.push(['持有份额', String(item.units)], ['单位价格', String(item.price)], ['估值日期', item.priceDate], ['持仓市值', dMoney(v.value)], ['持仓浮盈', dMoney(v.pnl)], ['较上次估值', v.change === null ? '待录入' : dMoney(v.change)])
-  else if (item.type !== 'other') {
+  else if (item.type !== 'other'&&!item.amountOnly) {
     if (item.type === 'bond') fields.push(['债券面值', dMoney(item.face)])
-    fields.push([v.reference ? '参考年化' : '合同年利率', item.rateUnknown ? '待补充' : item.rate + '%'], ['计息方式', bases[item.basis]], [v.reference ? '参考日收益' : '日均利息', item.rateUnknown ? '待补充收益率' : dMoney(v.daily)], ['本月预计', item.rateUnknown ? '待补充收益率' : dMoney(v.estimate)], ['均摊预算', item.include ? '计入' : '未计入'])
-    if (v.maturity !== null && !item.rateUnknown) { fields.push(['全期预计收益', dMoney(v.maturity)]); if (item.type === 'term') fields.push(['预计到期本息', dMoney(item.principal + v.maturity)]) }
+    const pending=item.rateUnknown?'待补充收益率':item.basisConfirmed===false?'待确认计息方式':''
+    fields.push([v.reference ? '参考年化' : '合同年利率', item.rateUnknown ? '待补充' : item.rate + '%'], ['计息方式', item.basisConfirmed===false?'待确认':bases[item.basis]], [v.reference ? '参考日收益' : '日均利息', pending||dMoney(v.daily)], ['本月预计', pending||dMoney(v.estimate)], ['均摊预算', item.include ? '计入' : '未计入'])
+    if (v.maturity !== null && !pending) { fields.push(['全期预计收益', dMoney(v.maturity)]); if (item.type === 'term') fields.push(['预计到期本息', dMoney(item.principal + v.maturity)]) }
   }
   if (item.end) fields.push(['到期日', item.end], ['状态', item.status === 'matured' ? '已到期结清' : '持有中'], ['应用内到期提醒', item.reminder === null ? '关闭' : '提前 ' + item.reminder + ' 天'])
   if (item.type === 'term') fields.push(['续存方式', renewals[item.renew]])
@@ -168,6 +192,11 @@ function remove() {
 }
 </script>
 <template><PageShell active="assets" :title="asset?.name||'资产详情'" parent="assets"><template #action><button v-if="asset" class="secondary" @click="go('holding-edit',{id})">编辑资产</button></template><view v-if="asset" class="limited">
+  <view class="holding-current"><text class="meta">{{info?.floating?'持仓市值':'当前记录金额'}}</text><text class="amount">{{dMoney(info?.value??0)}}</text><text v-if="asset.amountOnly" class="meta">只记录金额，成本与收益可后续补充</text></view>
+  <view class="holding-daily-panel"><view class="line"><view><text class="meta">{{dailyDate}} 收益</text><text class="h2">{{dailyInfo?.cents==null?'待更新':dMoney(dailyInfo.cents)}}</text><text v-if="dailyInfo?.cents!=null" class="meta">{{dailyInfo?.note}}</text></view><button class="secondary" @click="dailyOpen=!dailyOpen">{{dailyOpen?'收起':'记录每日收益'}}</button></view>
+    <view v-if="dailyOpen" class="form-grid"><DateField v-model="dailyDate" label="收益对应日期" :start="asset.start" :end="today"/><label class="field"><text class="field-label">当日收益（元，亏损填负数）</text><input v-model="dailyAmount" placeholder="例如 12.34 或 -5.20"/></label><text class="meta full">填写购买平台公布的这一天收益，同一天再次保存会修正原值。不会增加账户余额，也不会在到账时再算一次每日收益。</text><text v-if="dailyError" class="error full">{{dailyError}}</text><button class="primary" @click="saveDaily">保存每日收益</button></view>
+  </view>
+  <view v-if="!info?.floating&&asset.status!=='matured'" class="holding-daily-panel"><button class="text-btn" @click="amountOpen=!amountOpen">{{amountOpen?'收起金额更新':'更新当前金额'}}</button><view v-if="amountOpen" class="form-grid"><label class="field"><text class="field-label">平台显示的当前金额（元）</text><input v-model="currentAmount" type="digit"/></label><DateField v-model="amountDate" label="金额对应日期" :start="asset.start" :end="today"/><text class="meta full">只更新这笔资产的金额与日期，不重扣原资金账户。金额变化可能含本金进出，因此不会自动当作收益。</text><text v-if="amountError" class="error full">{{amountError}}</text><button class="primary" @click="saveAmount">保存当前金额</button></view></view>
   <view v-if="asset.quote" class="notice holding-quote"><text>{{asset.quote.name}} · {{asset.quote.code}} · {{asset.quote.auto?'自动行情已开启':'手动更新'}}</text><text class="meta">{{asset.quote.kind==='stock'?'腾讯财经':'天天基金'}} · {{asset.quote.date?'数据日期 '+asset.quote.date:'暂无自动行情日期'}}；仅供记录参考，实际收益以购买平台为准。</text><button class="secondary" :disabled="marketRefreshing" @click="refreshMarketQuotes(true,id)">{{marketRefreshing?'更新中…':'立即更新行情'}}</button><text v-if="marketErrors[id]" class="error" role="alert">{{marketErrors[id]}}</text><text v-else-if="marketMessage" class="meta" role="status">{{marketMessage}}</text></view>
   <view v-if="asset.rateUnknown" class="notice">已记录金额，收益率尚未填写。可点击“编辑资产”补充。</view>
   <view v-if="asset.type==='other'" class="notice">这项资产仅记录金额，不估算收益。确定类型后，可在“编辑资产 → 更多设置”中修改。</view>
@@ -266,6 +295,7 @@ function remove() {
   <button class="text-btn" @click="removing=!removing">删除资产</button><view v-if="removing" class="notice"><text>同时删除该项资产的 {{asset.receipts.length}} 笔到账记录，并重新计算预算。</text><button class="danger" @click="remove">确认删除</button></view>
 </view><text v-else class="empty">该项资产已移除</text></PageShell></template>
 <style>
+.holding-current{display:grid;gap:6px;margin-bottom:18px}.holding-daily-panel{padding:14px 0;border-top:1px solid var(--border)}.holding-daily-panel>.line{flex-wrap:wrap;gap:12px}.holding-daily-panel>.line>view{display:grid;gap:5px}.holding-daily-panel .form-grid{margin-top:14px}
 .mature-banner{margin-top:0}.mature-panel{margin:0 0 18px;background:var(--surface-soft)}
 .holding-quote{display:grid;gap:8px;margin-top:0}
 .holding-tabs{width:100%;margin:2px 0 12px}.holding-tabs .chip{flex:1}.page-content .metric-list .pair>text{flex:1}.page-content .metric-list .pair>text:first-child{max-width:46%}.metric-list .pair.wide-value{flex-direction:column;align-items:stretch;gap:5px}.metric-list .pair.wide-value>text:last-child{white-space:nowrap}

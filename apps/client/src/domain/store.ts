@@ -5,6 +5,7 @@ import { canonicalDavDirectory, basicAuthorization, DavError, exchangeDav, readD
 import { exchangeDavV2, readDavV2Check } from './webdav-v2.ts'
 import { forgetDav, hasDavPassword, rememberDav, requestDav, resolveDavPassphrase } from './webdav-transport.ts'
 import { ensureMonthlySnapshot } from './accounts.ts'
+import { capturePortfolio } from './portfolio.ts'
 import { clearShardedUniStorage, createIdbDriver, createShardedUniDriver, deleteIdbDatabase, SCHEMA_VERSION, type DeviceMeta, type StorageDriver } from './storage.ts'
 import { isPausedGameRecord, isRetiredRecord } from '../../../shared/ledger-validation.ts'
 export { flatten } from './ledger-sync.ts'
@@ -398,6 +399,7 @@ export function edit(apply: (data: Ledger) => void) {
   const next: Device = { ...current, pending: { ...current.pending } }
   const after = normalizeLedger(copy(prevLedger))
   apply(after)
+  capturePortfolio(after, today.value, prevLedger)
   if ((after.holdings.length > 0 || (after.accounts?.length ?? 0) > 0 || (after.debts?.length ?? 0) > 0)) {
     ensureMonthlySnapshot(after, today.value)
   }

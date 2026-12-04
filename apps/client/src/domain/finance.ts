@@ -28,6 +28,7 @@ export type Snapshot = {
   holdingsCents: number
   debtsCents: number
   netWorthCents: number
+  accountNetCents?: number
 }
 
 export const repayMethods = {
@@ -61,6 +62,12 @@ export type Entry = {
 export type Receipt = { id: string; amount: number; date: string; period: string; periodEnd?: string; settled: boolean; accountId?: string }
 export type PaymentPlan = { every: 0 | 1 | 3 | 6 | 12; first: string }
 export type NavPoint = { date: string; price: number }
+export type HoldingReturn = { date: string; cents: number; source: 'manual' | 'screenshot' | 'market' }
+/** Facts effective from this date; never reconstruct an old balance from today's holding. */
+export type HoldingState = {
+  date: string; value: number; principal: number; units: number; price: number; priceDate: string
+  rate: number; basis: number; estimated: boolean; active: boolean; start: string; end: string; face: number; type: Kind; nav: boolean
+}
 export type QuoteBinding = { kind: 'fund' | 'money' | 'stock'; code: string; name: string; auto: boolean; date?: string; incomePer10k?: number }
 export type Holding = {
   id: string; type: Kind; name: string; institution: string; principal: number; start: string; end: string
@@ -69,6 +76,10 @@ export type Holding = {
   priceHistory?: NavPoint[]
   cashManagement?: boolean; rateUnknown?: boolean; quote?: QuoteBinding; fundingEntryId?: string
   receipts: Receipt[]; payment?: PaymentPlan; status?: 'active' | 'matured'
+  amountOnly?: boolean; basisConfirmed?: boolean; amountDate?: string
+  fundingPrincipal?: number
+  history?: HoldingState[]; returns?: HoldingReturn[]
+  incomeHistory?: { date: string; incomePer10k: number }[]
 }
 export type Wish = {
   id: string; name: string; target: number; initial: number; share: number; image: string
@@ -203,7 +214,7 @@ export function displayMoney(cents: number, masked = false, currency = 'CNY'): s
   return masked ? `${symbol}••••` : money(cents, currency)
 }
 export function isNav(holding: Holding) {
-  return holding.type === 'stock' || holding.type === 'fund' || (holding.type === 'wealth' && holding.method === 'nav')
+  return !holding.amountOnly && (holding.type === 'stock' || holding.type === 'fund' || (holding.type === 'wealth' && holding.method === 'nav'))
 }
 function factor(holding: Holding, until: string) {
   const days = day(until) - day(holding.start)
@@ -216,7 +227,7 @@ function factor(holding: Holding, until: string) {
 export function interest(holding: Holding, from: string, to: string) {
   const left = from > holding.start ? from : holding.start
   const right = holding.end && holding.end < to ? holding.end : to
-  if (isNav(holding) || holding.type === 'other' || left >= right) return 0
+  if (isNav(holding) || holding.amountOnly || holding.rateUnknown || holding.basisConfirmed === false || holding.type === 'other' || left >= right) return 0
   const base = holding.type === 'bond' ? holding.face : holding.principal
   return Math.round(base * holding.rate / 100 * (factor(holding, right) - factor(holding, left)))
 }

@@ -65,6 +65,7 @@ export async function fetchMarketQuote(kind: QuoteBinding['kind'], raw: string, 
 }
 
 export function quoteFitsHolding(holding: Holding, kind: QuoteBinding['kind']): boolean {
+  if (holding.amountOnly) return false
   return kind === 'money' ? holding.type === 'wealth' && holding.method === 'reference'
     : kind === 'stock' ? holding.type === 'stock'
       : holding.type === 'fund'

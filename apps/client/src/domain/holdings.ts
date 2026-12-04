@@ -4,7 +4,7 @@ import { validateChange } from '../../../shared/ledger-validation.ts'
 
 function validateHolding(holding: Holding, today: string) {
   if (!validateChange({ key: 'holdings/' + holding.id, value: holding, base: 0, opId: 'save' }) || holding.start > today) throw Error('资产资料不完整或与已有记录冲突，请核对后保存')
-  if ((holding.type === 'fund' || holding.type === 'stock' || holding.method === 'nav')
+  if (isNav(holding)
     && (!holding.units || !holding.price || holding.priceDate < holding.start || holding.priceDate > today || !Number.isSafeInteger(Math.round(holding.price * holding.units * 100)) || holding.price * holding.units * 100 > 1e13)) throw Error('请核对持有份额、价格及价格日期')
 }
 
@@ -84,8 +84,12 @@ export function updateHolding(data: Ledger, holding: Holding, today: string, ori
     if (JSON.stringify(holding.quote) === JSON.stringify(original.quote)) holding.quote = previous.quote
   }
   holding.receipts = previous.receipts
+  holding.history = previous.history
+  holding.returns = previous.returns
+  holding.incomeHistory = previous.incomeHistory
   holding.status = previous.status
   holding.fundingEntryId = previous.fundingEntryId
+  holding.fundingPrincipal = previous.fundingPrincipal
   holding.priceHistory = undefined
   if (isNav(holding)) {
     if (sameProduct(holding, previous)) {
@@ -96,7 +100,8 @@ export function updateHolding(data: Ledger, holding: Holding, today: string, ori
     recordHoldingNav(holding, holding.price, holding.priceDate)
   }
   validateHolding(holding, today)
-  if (previous.fundingEntryId && (previous.principal !== holding.principal || previous.start !== holding.start)) {
+  if(previous.fundingPrincipal!==undefined&&previous.start!==holding.start)throw Error('已有后续金额更新，原买入日期请在账本中核对，不能直接改写')
+  if (previous.fundingEntryId && previous.fundingPrincipal===undefined && (previous.principal !== holding.principal || previous.start !== holding.start)) {
     const entry = data.entries.find(item => item.id === previous.fundingEntryId)
     if (!entry || entry.flow !== 'transfer' || entry.cents !== previous.principal || entry.date !== previous.start || !entry.accountId || entry.toAccountId) {
       throw Error('原买入流水已修改或移除，请先在账本核对后再修正金额或日期')
@@ -218,6 +223,11 @@ export function settleMaturedHolding(data: Ledger, holdingId: string, options: M
     reminder: 7,
     status: 'active',
     fundingEntryId: undefined,
+    fundingPrincipal: undefined,
+    history: undefined,
+    returns: undefined,
+    incomeHistory: undefined,
+    amountDate: undefined,
     quote: undefined,
     rateUnknown: options.newRate !== undefined ? false : holding.rateUnknown,
     receipts: [],
@@ -263,7 +273,7 @@ export const ASSET_CATEGORIES = [
   { preset: 'term', name: '定期 / 大额存单', description: '有存期，按约定利率计息' },
   { preset: 'demand', name: '活期存款', description: '单独跟踪一笔存款的本金和利息' },
   { preset: 'wealth', name: '理财', description: '现金管理、货币基金及其他理财' },
-  { preset: 'index-fund', name: '基金（场外）', description: '按申购 / 赎回的份额和净值记录' },
+  { preset: 'index-fund', name: '基金（场外）', description: '先记当前金额，也可补充份额与净值' },
   { preset: 'stock', name: '股票 / 场内基金', description: '按证券持仓中的数量和交易价格记录' },
   { preset: 'bond', name: '债券 / 国债', description: '按票面利率计息；债券基金选基金' },
   { preset: 'other', name: '其他 / 暂不确定', description: '先记名称和金额就好' },

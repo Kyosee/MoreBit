@@ -31,7 +31,8 @@ const name = ref('')
 const image = ref('heart')
 const target = ref('')
 const initial = ref('0')
-const share = ref(String(Math.max(0, 100 - ledger.value.wishes.reduce((sum, wish) => sum + wish.share, 0))))
+const share = ref('0')
+const moreOptions = ref(false)
 const linkedHoldingId = ref('')
 const deadline = ref('')
 const amount = ref('')
@@ -334,6 +335,9 @@ function remove() {
             <text class="field-label">目标金额（元）</text>
             <input v-model="target" type="digit" />
           </label>
+          <button class="text-btn full" :aria-expanded="moreOptions" @click="moreOptions=!moreOptions">{{moreOptions?'收起储蓄设置':'补充已攒金额、截止日与自动分配（选填）'}}</button>
+          <text class="meta full">心愿是存钱目标，进度不会重复加入总资产。保存目标后就能记录每次存入。</text>
+          <template v-if="moreOptions">
           <label class="field">
             <text class="field-label">开始时已攒（元）</text>
             <input v-model="initial" type="digit" />
@@ -341,6 +345,7 @@ function remove() {
           <label class="field">
             <text class="field-label">结余分配比例（%）</text>
             <input v-model="share" type="number" />
+            <text class="meta">0 表示手动存入。填写比例后，计划结余按此比例分配给心愿，不会从银行卡自动扣款。</text>
           </label>
           <view class="field">
             <DateField v-model="deadline" label="目标截止日期（选填）" />
@@ -361,10 +366,11 @@ function remove() {
               </button>
             </view>
           </view>
+          </template>
         </view>
 
         <text v-if="error" class="error">{{ error }}</text>
-        <view class="toolbar">
+        <view class="toolbar sticky-save">
           <button class="primary" @click="save">保存心愿</button>
           <button v-if="id" class="text-btn" @click="removeOpen = !removeOpen">删除心愿</button>
         </view>

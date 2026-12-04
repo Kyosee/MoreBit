@@ -519,7 +519,7 @@ function removeTemplate(id: string) {
               <text class="field-label">备注（选填）</text>
               <input v-model="recNote" maxlength="120" placeholder="自动续费说明、房东账户等" />
             </label>
-            <SwitchField v-model="recAutoBook" label="到期后打开应用自动入账（无需手动点击）" />
+            <SwitchField v-model="recAutoBook" label="到期后自动入账" tip="开启后，打开应用会直接生成流水并影响所选账户和预算。关闭时先提醒，由你确认入账。" />
             <text v-if="recError" class="error full" role="alert">{{ recError }}</text>
             <view class="toolbar full rec-submit-bar">
               <button class="primary" @click="addRecurring">

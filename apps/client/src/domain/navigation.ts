@@ -37,6 +37,7 @@ export const menu = [
   { id: 'statistics', label: '统计', icon: 'chart-pie', group: '记账' }, { id: 'accounts', label: '账户', icon: 'wallet', group: '资产' },
   { id: 'assets', label: '资产', icon: 'trending-up', group: '资产' }, { id: 'earnings', label: '收益', icon: 'hand-coins', group: '资产' },
   { id: 'debts', label: '还款', icon: 'credit-card', group: '计划' }, { id: 'wishes', label: '心愿', icon: 'wishes', group: '计划' },
+  { id: 'plan', label: '计划', icon: 'target', group: '计划' },
 ]
 function navigationFailed(error: { errMsg?: string }) {
   if (/Navigation (cancelled|aborted)|redundant navigation/i.test(error.errMsg || '')) return

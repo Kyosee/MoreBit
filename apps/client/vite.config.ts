@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import uni from '@dcloudio/vite-plugin-uni'
@@ -52,9 +52,29 @@ function pwaFilesPlugin(): Plugin {
   }
 }
 
+function ocrRuntimePlugin(): Plugin {
+  const names = ['paddle-worker.js', 'ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm']
+  const sdkAssets=clientDir+'node_modules/@paddleocr/paddleocr-js/dist/assets/'
+  const workerFile=readdirSync(sdkAssets).find(name=>/^worker-entry-.+\.js$/.test(name))!
+  const bytes = (name: string) => readFileSync(name==='paddle-worker.js'?sdkAssets+workerFile:clientDir + 'node_modules/onnxruntime-web/dist/' + name)
+  return {
+    name: 'morebit:local-ocr-runtime',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const name = (req.url || '').split('?')[0].split('/ocr-runtime/')[1]
+        if (!names.includes(name)) return next()
+        res.setHeader('Content-Type', name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript')
+        res.end(bytes(name))
+      })
+    },
+    generateBundle() { for (const name of names) this.emitFile({type:'asset',fileName:'ocr-runtime/'+name,source:bytes(name)}) },
+  }
+}
+
 export default defineConfig({
   base: './',
-  plugins: [uni(), readyPagesPlugin(), ...(process.env.UNI_PLATFORM === 'h5' ? [pwaFilesPlugin()] : [])],
+  plugins: [uni(), readyPagesPlugin(), ...(process.env.UNI_PLATFORM === 'h5' ? [pwaFilesPlugin(), ocrRuntimePlugin()] : [])],
+  worker: { format: 'es' },
   server: {
     host: '127.0.0.1',
     port: 5173,

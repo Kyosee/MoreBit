@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'morebit-offline-'
-const CACHE_NAME = CACHE_PREFIX + 'finance-1.0.2'
+const CACHE_NAME = CACHE_PREFIX + 'finance-1.1.0'
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest']
 const scope = new URL(self.registration.scope)
 const shellUrl = new URL('index.html', scope).href
@@ -26,7 +26,7 @@ self.addEventListener('fetch', event => {
     event.respondWith(fetch(req).catch(async () => (await (await caches.open(CACHE_NAME)).match(shellUrl)) || Response.error()))
     return
   }
-  if (!path.startsWith('assets/') && !path.startsWith('static/') && path !== 'manifest.webmanifest') return
+  if (!path.startsWith('assets/') && !path.startsWith('static/') && !path.startsWith('ocr-runtime/') && path !== 'manifest.webmanifest') return
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME)

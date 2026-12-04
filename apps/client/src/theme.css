@@ -31,8 +31,9 @@ button:focus-visible,a:focus-visible,.shell button:focus-visible{outline:3px sol
 
 /* ---------- Main column ---------- */
 .main{margin-left:232px;padding:0 40px 56px;min-width:0}
-.wrap{max-width:1180px;margin:0 auto}
+.wrap{max-width:1600px;margin:0 auto}
 .page-content{min-width:0}
+.page-content{container-type:inline-size}
 .page-content .num,.page-content .value{overflow-wrap:anywhere}
 .topline{height:68px;display:flex;align-items:center;gap:12px;color:var(--text-muted);font-size:12px}
 .desktop-crumb{font-size:13px;font-weight:600;color:var(--text-muted)}
@@ -243,3 +244,11 @@ button:focus-visible,a:focus-visible,.shell button:focus-visible{outline:3px sol
   .sidebar-status{display:none}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Pan remains available; page pinch is separate from system accessibility magnification. */
+html,body,uni-page-body,.shell{touch-action:pan-x pan-y}
+.shell input,.shell textarea{font-size:16px}
+.section-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px;border-bottom:1px solid var(--border);padding-bottom:10px}
+.section-tabs .on{background:var(--accent-soft);color:var(--accent-strong)}
+.sticky-save{position:sticky;bottom:12px;z-index:5;box-shadow:0 4px 18px #0002}
+@media(max-width:600px){.page-actions,.page-actions .choices{flex-wrap:wrap;overflow:visible}.sticky-save{bottom:max(12px,env(safe-area-inset-bottom))}.titlebar{gap:12px}}

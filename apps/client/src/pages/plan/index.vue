@@ -43,7 +43,7 @@ function quickBook(id: string, name: string) {
 
       <view class="plan-card">
         <view class="plan-head"><view class="plan-icon coral"><AppIcon src="/static/ui/wishes.svg"/></view><text class="h2">心愿</text><text class="plan-count">{{ activeWishes.length }}</text><view class="grow"/><button class="text-btn" @click="go('wish-edit')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>新建</button></view>
-        <view v-if="!activeWishes.length" class="plan-empty"><image :src="uiArt('empty-wish')" mode="aspectFit"/><text class="meta">定一个小目标，结余会自动分配进去</text></view>
+        <view v-if="!activeWishes.length" class="plan-empty"><image :src="uiArt('empty-wish')" mode="aspectFit"/><text class="meta">先建一个目标，再记录每次存入</text></view>
         <button v-for="w in activeWishes.slice(0, 3)" :key="w.id" class="plan-wish" @click="go('wish-edit', { id: w.id })">
           <view v-if="wishIcon(w.image)" class="plan-wish-icon" :class="wishIconTone(w.image)"><AppIcon :src="wishIcon(w.image)" /></view>
           <image v-else :src="wishArt(w.image)" mode="aspectFit"/>

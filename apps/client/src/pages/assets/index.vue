@@ -1,70 +1,87 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import PageShell from '../../components/PageShell.vue'
-import { kinds, valuation } from '../../domain/finance'
-import { debtSummary } from '../../domain/debts'
-import { formatMoney, ledger, today } from '../../domain/store'
-import { go } from '../../domain/navigation'
 import { onShow } from '@dcloudio/uni-app'
-import { marketErrors, marketMessage, marketRefreshing, refreshMarketQuotes } from '../../domain/market-refresh'
+import PageShell from '../../components/PageShell.vue'
+import TrendChart from '../../components/TrendChart.vue'
+import { kinds, moveDays, valuation } from '../../domain/finance'
+import { debtSummary } from '../../domain/debts'
+import { portfolioDailyReturn, portfolioSeries } from '../../domain/portfolio'
+import { edit, formatMoney, ledger, masked, today } from '../../domain/store'
+import { go } from '../../domain/navigation'
+import { marketMessage, marketRefreshing, refreshMarketQuotes } from '../../domain/market-refresh'
 onShow(() => { void refreshMarketQuotes() })
-
-const filter = ref('全部'), visibleLimit = ref(10)
-const dMoney = (cents: number) => formatMoney(cents)
-const hasFundingAccount = computed(() => (ledger.value.accounts ?? []).some(a => !a.archived && a.kind !== 'credit'))
-watch(filter, () => { visibleLimit.value = 10 })
-const assets = computed(() => ledger.value.holdings.map(asset => ({ asset, info: valuation(asset, today.value) })))
-const debts = computed(() => debtSummary(ledger.value, today.value))
-const activeAssets = computed(() => assets.value.filter(row => row.asset.status !== 'matured'))
-const maturedAssets = computed(() => assets.value.filter(row => row.asset.status === 'matured'))
-const alerts = computed(() => activeAssets.value.filter(row => row.info.alert).sort((left, right) => left.asset.end.localeCompare(right.asset.end)))
-const filterTabs = computed(() => [
-  '全部', '存款', '理财与投资',
-  ...(activeAssets.value.some(row => row.asset.type === 'other') ? ['其他资产'] : []),
-  ...(alerts.value.length ? ['到期提醒'] : []),
-  ...(maturedAssets.value.length ? ['已结清'] : []),
-])
-const visible = computed(() => {
-  if (filter.value === '已结清') return maturedAssets.value
-  return activeAssets.value.filter(row =>
-    filter.value === '全部'
-    || (filter.value === '到期提醒' && row.info.alert)
-    || ((row.asset.type === 'other' ? '其他资产' : row.asset.type === 'term' || row.asset.type === 'demand' ? '存款' : '理财与投资') === filter.value),
-  )
-})
-const stats = computed(() => activeAssets.value.reduce((out, { asset, info }) => {
-  if (asset.start <= today.value) { out.value += info.value; out.pnl += info.pnl }
-  if (info.reference) out.reference += info.daily
-  else out.fixed += info.daily
-  out.cash += asset.receipts.filter(r => r.date === today.value).reduce((sum, r) => sum + r.amount, 0)
-  return out
-}, { value: 0, fixed: 0, reference: 0, pnl: 0, cash: 0 }))
+const filter=ref('全部'), query=ref(''), limit=ref(10), dayOffset=ref(-1), details=ref(false)
+const range=ref(30), selected=ref(29), cumulative=ref(false), net=ref(false)
+watch(range, days=>{selected.value=days-1})
+watch([filter,query],()=>{limit.value=10})
+const date=computed(()=>moveDays(today.value,dayOffset.value))
+const daily=computed(()=>portfolioDailyReturn(ledger.value,date.value,today.value))
+const totals=computed(()=>debtSummary(ledger.value,today.value))
+const assets=computed(()=>ledger.value.holdings.map(asset=>({asset,info:valuation(asset,today.value),daily:daily.value.rows.find(row=>row.holding.id===asset.id)})))
+const active=computed(()=>assets.value.filter(row=>row.asset.status!=='matured'))
+const visible=computed(()=>assets.value.filter(row=>
+ (filter.value==='已结清'?row.asset.status==='matured':row.asset.status!=='matured'&&(filter.value==='全部'||kinds[row.asset.type]===filter.value))
+ &&(!query.value.trim()||(row.asset.name+row.asset.institution).includes(query.value.trim()))))
+const series=computed(()=>portfolioSeries(ledger.value,today.value,range.value))
+const point=computed(()=>series.value[selected.value])
+const assetPoints=computed(()=>series.value.map(p=>({date:p.date,value:net.value?p.netWorth:p.assets})))
+const incomePoints=computed(()=>{let sum=0;return series.value.map(p=>{if(p.income!==null)sum+=p.income;return{date:p.date,value:p.income===null?null:cumulative.value?sum:p.income}})})
+const alerts=computed(()=>active.value.filter(row=>row.info.alert).sort((a,b)=>a.asset.end.localeCompare(b.asset.end)))
+function togglePrivacy(){edit(data=>{data.preferences.privacyMode=!masked.value})}
 </script>
-<template><PageShell title="我的资产" active="assets"><template #action><view class="choices"><button class="secondary" @click="go('accounts')">资金账户</button><button class="secondary" @click="go('debts')">还款计划{{debts.activeCount?' · '+debts.activeCount:''}}</button><button class="secondary" @click="go('earnings')">收益明细</button><button class="primary" @click="go('holding-edit')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>新增资产</button></view></template>
-  <view class="panel assets-hero"><view class="assets-total" :class="{'long-value':dMoney(stats.value).length>12}"><view class="asset-summary-icon"><AppIcon src="/static/ui/assets.svg"/></view><view><text class="meta">持仓总额</text><text class="amount">{{dMoney(stats.value)}}</text><text class="meta">在持 {{activeAssets.length}} 项<template v-if="debts.accountAssets>0"> · 账户资金 {{dMoney(debts.accountAssets)}}</template><template v-if="debts.totalLiabilities>0||debts.accountAssets>0"> · 净资产 {{dMoney(debts.netWorth)}}</template></text></view><view class="assets-hero-links"><button class="text-btn" @click="go('accounts')">资金账户 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><button class="text-btn" @click="go('payments')">付息计划 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><button v-if="debts.totalRemaining>0" class="text-btn" @click="go('debts')">待还 {{dMoney(debts.totalRemaining)}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view></view>
-    <view class="assets-metrics" :class="{'wide-values':[stats.fixed,stats.reference,stats.cash,stats.pnl].some(value=>dMoney(value).length>12)}"><view><text class="meta">今日固定收益估算</text><text class="value positive">{{dMoney(stats.fixed)}}</text></view><view><text class="meta">理财参考日收益</text><text class="value">{{dMoney(stats.reference)}}</text></view><view><text class="meta">今日已到账</text><text class="value positive">{{dMoney(stats.cash)}}</text></view><view><text class="meta">持仓浮动盈亏</text><text class="value" :class="stats.pnl<0?'negative':''">{{dMoney(stats.pnl)}}</text></view></view>
-    <text v-if="hasFundingAccount && activeAssets.length" class="meta" style="display:block;margin-top:12px">总资产会合计这里的资产和资金账户余额。同一笔钱只记一处；买入资产时可选择资金来源，自动扣减对应账户。</text>
-  </view>
-  <view v-if="activeAssets.some(row=>row.asset.quote)" class="notice asset-market"><text class="meta" role="status">{{marketMessage||'已关联的产品可自动更新行情；参考收益不会自动记作收入。'}}</text><button class="secondary" :disabled="marketRefreshing" @click="refreshMarketQuotes(true)">{{marketRefreshing?'更新中…':'更新行情'}}</button></view>
-  <view v-if="alerts.length" class="notice asset-alerts"><view class="line"><text class="strong">到期提醒</text><button class="text-btn" @click="filter='到期提醒'">{{alerts.length}} 项 · 查看全部</button></view><button v-for="row in alerts.slice(0,1)" :key="row.asset.id" class="row" @click="go('holding',{id:row.asset.id})"><text>{{row.asset.name}}</text><text>{{row.asset.end}} {{row.info.daysLeft===0?'今天到期':row.info.daysLeft!<0?'已到期':'到期'}} ›</text></button></view>
-  <view class="toolbar asset-filter"><view class="seg"><button v-for="kind in filterTabs" :key="kind" class="chip" :class="{on:filter===kind}" @click="filter=kind">{{kind}}</button></view><text class="meta">{{visible.length}} 项资产</text></view>
-  <view class="asset-grid">
-    <view v-for="row in visible.slice(0,visibleLimit)" :key="row.asset.id" class="asset-tile">
-      <button class="asset-card" :class="{'long-value':dMoney(row.info.value).length>12}" @click="go('holding',{id:row.asset.id})">
-        <view class="asset-card-head"><view class="holding-icon" :class="{investment:row.info.floating}"><AppIcon :src="'/static/ui/'+(row.info.floating?'chart':'assets')+'.svg'"/></view><view class="grow"><text class="name" :title="row.asset.name">{{row.asset.name}}</text><text class="meta">{{row.asset.institution}}</text></view><text class="asset-tag">{{row.asset.status==='matured'?'已结清':row.asset.cashManagement?'现金类':kinds[row.asset.type]}}</text></view>
-        <view class="asset-card-value"><text class="meta">{{row.asset.status==='matured'?'原记录本金 / 金额':row.asset.type==='other'||row.info.reference?'当前记录金额':row.info.floating?'持仓市值':'本金 / 余额'}}</text><text class="value">{{dMoney(row.asset.status==='matured'?row.asset.principal:row.info.value)}}</text></view>
-        <view class="asset-card-foot"><view v-if="row.asset.type==='other'"><text class="meta">仅记录金额</text><text class="strong">未估算收益</text></view><view v-else><text class="meta">{{row.info.floating?'持仓浮盈':row.info.reference?'参考日收益':'日均利息'}}</text><text class="strong num" :class="row.info.floating&&row.info.pnl<0?'negative':'positive'">{{row.asset.rateUnknown?'待补充':dMoney(row.info.floating?row.info.pnl:row.info.daily)}}</text></view><view class="asset-card-date"><text class="meta">{{row.info.floating?'估值日期':row.asset.end?'到期日':'起始日'}}</text><text>{{row.info.floating?row.asset.priceDate:row.asset.end||row.asset.start}}</text></view></view>
-      </button>
-      <view class="asset-controls"><text class="meta">{{marketErrors[row.asset.id]?'行情更新失败，保留旧值':row.asset.quote?.date?'行情日期 '+row.asset.quote.date:row.asset.quote?'待更新行情':'手动记录'}}</text><button class="text-btn" :aria-label="'编辑'+row.asset.name" @click="go('holding-edit',{id:row.asset.id})">编辑资产</button></view>
+<template>
+<PageShell title="资产与收益" active="assets">
+  <template #action><button class="secondary" @click="togglePrivacy">{{masked?'显示金额':'隐藏金额'}}</button><button class="primary" @click="go('holding-edit')"><AppIcon src="/static/ui/plus.svg"/>添加资产</button></template>
+  <view class="portfolio-summary">
+    <view class="panel portfolio-total">
+      <view class="line"><text class="meta">总资产</text><text class="meta">{{active.length}} 项存款与投资</text></view>
+      <text class="amount">{{formatMoney(totals.assets)}}</text>
+      <view class="portfolio-breakdown"><view><text class="meta">存款与投资</text><text class="strong num">{{formatMoney(totals.holdingAssets)}}</text></view><view><text class="meta">日常资金账户</text><text class="strong num">{{formatMoney(totals.accountAssets)}}</text></view><view><text class="meta">净资产 · 扣除负债</text><text class="strong num">{{formatMoney(totals.netWorth)}}</text></view></view>
+      <text class="meta portfolio-note">按记录余额与市值合计；估算利息不额外加入总额。同一笔钱只记一处。</text>
+    </view>
+    <view class="panel portfolio-income">
+      <view class="line"><text class="strong">综合收益</text><view class="seg"><button class="chip" :class="{on:dayOffset===-1}" @click="dayOffset=-1">昨日</button><button class="chip" :class="{on:dayOffset===0}" @click="dayOffset=0">今日</button></view></view>
+      <text class="meta">{{date}} · {{daily.complete?'已更新全部资产':'已知收益小计'}}</text>
+      <text class="amount" :class="daily.cents<0?'negative':'positive'">{{daily.known?formatMoney(daily.cents):'待更新'}}</text>
+      <text class="meta">已更新 {{daily.known}} / {{daily.total}} 项<template v-if="daily.known"> · 含估算 {{formatMoney(daily.estimated)}}</template></text>
+      <button class="text-btn" :aria-expanded="details" @click="details=!details">{{details?'收起逐笔收益':'查看逐笔收益与日期'}}</button>
     </view>
   </view>
-  <view v-if="visible.length>visibleLimit" class="toolbar"><button class="secondary" @click="visibleLimit+=10">继续展开剩余 {{visible.length-visibleLimit}} 项资产</button></view>
-  <view v-if="!visible.length" class="panel empty asset-empty"><view class="asset-summary-icon"><AppIcon src="/static/ui/assets.svg"/></view><text class="h2">还没有{{filter==='全部'?'资产':filter}}记录</text><text class="meta">记录实际持有的存款和投资，收益慢慢积累。</text><button class="primary" @click="go('holding-edit')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>添加第一项资产</button></view>
-</PageShell></template>
+  <view v-if="details" class="panel return-list">
+    <view class="section-title"><text>{{date}} 的收益</text><text class="meta">缺失数据不填零</text></view>
+    <button v-for="row in daily.rows" :key="row.holding.id" class="return-row" @click="go('holding',{id:row.holding.id})"><view class="grow"><text class="strong">{{row.holding.name}}</text><text class="meta">{{row.note}}</text></view><text class="status-pill">{{row.status==='published'?'已记录':row.status==='estimated'?'估算':'待更新'}}</text><text class="strong num">{{row.cents===null?'—':formatMoney(row.cents)}}</text></button>
+    <text v-if="!daily.total" class="meta">添加资产后，可在详情中记录每日收益。</text>
+  </view>
+  <view v-if="series.some(point=>point.assets!==null||point.income!==null)" class="portfolio-history panel">
+    <view class="section-title"><text>变化趋势</text><view class="seg"><button v-for="days in [7,30,90]" :key="days" class="chip" :class="{on:range===days}" @click="range=days">近{{days}}天</button></view></view>
+    <view v-if="masked" class="empty">金额已隐藏，曲线同步隐藏</view>
+    <template v-else>
+      <view class="portfolio-charts">
+        <view><view class="line chart-heading"><text class="strong">资产变化</text><view class="seg"><button class="chip" :class="{on:!net}" @click="net=false">总资产</button><button class="chip" :class="{on:net}" @click="net=true">净资产</button></view></view><TrendChart :points="assetPoints" :selected="selected" label="资产记录变化，缺少记录的日期留空"/><text class="meta">仅显示已保存的当日记录；补录流水会修正账户金额。</text></view>
+        <view><view class="line chart-heading"><text class="strong">收益变化</text><view class="seg"><button class="chip" :class="{on:!cumulative}" @click="cumulative=false">每日</button><button class="chip" :class="{on:cumulative}" @click="cumulative=true">已知累计</button></view></view><TrendChart :points="incomePoints" :selected="selected" color="#287b6b" label="收益变化，包含估算和部分更新数据"/><text class="meta">不含本金转入转出；部分更新仅统计已知值。</text></view>
+      </view>
+      <slider :value="selected" :min="0" :max="range-1" :step="1" activeColor="#44699b" aria-label="选择查看日期" @changing="selected=$event.detail.value" @change="selected=$event.detail.value"/>
+      <view class="history-detail"><text class="strong">{{point?.date}}</text><text>总资产 {{point?.assets===null?'无记录':formatMoney(point?.assets??0)}}</text><text>收益 {{point?.income===null?'待更新':formatMoney(point?.income??0)}} · {{point?.known}} / {{point?.total}} 项</text></view>
+    </template>
+  </view>
+  <view v-if="active.some(row=>row.asset.quote)" class="notice portfolio-market"><text class="meta" role="status">{{marketMessage||'行情显示来源公布的日期；未更新时保留原金额。'}}</text><button class="secondary" :disabled="marketRefreshing" @click="refreshMarketQuotes(true)">{{marketRefreshing?'更新中…':'更新行情'}}</button></view>
+  <view v-if="alerts.length" class="notice line"><view class="grow"><text class="strong">{{alerts.length}} 项存款或投资临近到期</text><text class="meta">{{alerts[0].asset.name}} · {{alerts[0].asset.end}}</text></view><button class="text-btn" @click="go('payments')">查看到期</button></view>
+  <view class="section-title holdings-heading"><text>存款与投资</text><input v-model="query" class="holding-search" aria-label="搜索资产" placeholder="搜索名称或机构"/></view>
+  <view class="seg portfolio-filter"><button v-for="kind in ['全部',...Object.values(kinds),'已结清']" :key="kind" class="chip" :class="{on:filter===kind}" @click="filter=kind">{{kind}}</button></view>
+  <view class="portfolio-holdings">
+    <button v-for="row in visible.slice(0,limit)" :key="row.asset.id" class="panel portfolio-holding" @click="go('holding',{id:row.asset.id})">
+      <view class="line"><view class="grow"><text class="strong holding-name">{{row.asset.name}}</text><text class="meta">{{row.asset.institution||'未填写机构'}} · {{kinds[row.asset.type]}}</text></view><AppIcon src="/static/ui/chevron-right.svg"/></view>
+      <text class="value">{{formatMoney(row.info.value)}}</text>
+      <view class="holding-return"><text class="meta">{{dayOffset?'昨日':'今日'}}收益</text><text class="num">{{row.daily?.cents==null?'待更新':formatMoney(row.daily.cents)}}</text><text class="status-pill">{{row.daily?.status==='estimated'?'估算':row.daily?.status==='published'?'已记录':'待补资料'}}</text></view>
+      <text class="meta">{{row.asset.quote?.date?'行情日期 '+row.asset.quote.date:row.info.floating?'估值日期 '+row.asset.priceDate:'记录日期 '+(row.asset.amountDate||row.asset.history?.at(-1)?.date||row.asset.start)}}</text>
+    </button>
+  </view>
+  <view v-if="visible.length>limit" class="toolbar"><button class="secondary" @click="limit+=10">继续查看 {{visible.length-limit}} 项</button></view>
+  <view v-if="!visible.length" class="panel empty"><text class="h2">{{query||filter!=='全部'?'没有匹配的资产':'从第一项资产开始'}}</text><text class="meta">活期、定期、理财、基金，都可以先记录金额。</text><button class="primary" @click="go('holding-edit')">添加资产</button></view>
+</PageShell>
+</template>
 <style>
-.asset-tile{min-width:0;border:1px solid var(--border);border-radius:19px;background:var(--surface);overflow:hidden}.asset-tile .asset-card{width:100%;border:0;border-radius:0}.asset-controls{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 16px 8px}.asset-controls .meta{font-size:11px}.asset-controls .text-btn{color:var(--accent-strong);min-height:44px;flex:none}.asset-market{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.assets-hero{padding:28px 30px}.assets-total{display:flex;gap:20px;align-items:center}.assets-hero-links{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.asset-summary-icon{display:grid;place-items:center;width:60px;height:60px;background:var(--accent-soft);border-radius:18px;flex:none}.asset-summary-icon image,.asset-summary-icon .app-icon{width:29px;height:29px;opacity:.8}.assets-total>view:nth-child(2){flex:1;min-width:0}.assets-total .amount{margin:4px 0;font-size:40px}.assets-total .meta{font-size:11px}.assets-hero-links .text-btn{font-size:12px;min-height:32px}.assets-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:27px;padding-top:24px;border-top:1px solid var(--border)}.assets-metrics .value{display:block;font-size:22px;font-weight:600;margin-top:4px;overflow-wrap:anywhere}.assets-metrics .meta{font-size:11px}.asset-filter{justify-content:space-between;margin:27px 0 18px}.asset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.asset-card{display:block;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:19px;padding:24px;min-width:0}.asset-card-head{display:flex;align-items:center;gap:13px}.holding-icon{display:grid;place-items:center;background:var(--accent-soft);width:43px;height:43px;border-radius:13px;flex:none}.holding-icon.investment{background:var(--blue-soft)}.holding-icon image,.holding-icon .app-icon{width:22px;height:22px;opacity:.8}.asset-card .name{display:block;font-size:15px;font-weight:600;overflow-wrap:anywhere}.asset-card .meta{font-size:11px}.asset-tag{border:1px solid var(--border);border-radius:6px;padding:3px 7px;color:var(--text-muted);font-size:10px;flex:none}.asset-card-value{margin:24px 0 18px}.asset-card-value>.value{font-size:30px;font-weight:600;letter-spacing:-.6px;display:block;overflow-wrap:anywhere}.asset-card-foot{display:flex;justify-content:space-between;gap:14px;align-items:center;border-top:1px solid var(--border);padding-top:15px}.asset-card-foot .strong{font-size:17px}.asset-card-date{text-align:right;font-size:12px;color:var(--text-muted)}.asset-card-foot text{display:block}.asset-alerts .row{font-size:12px;min-height:43px;padding:8px 0}.asset-empty{display:flex;align-items:center;flex-direction:column;gap:14px;padding:45px 20px}.asset-empty .primary{margin-top:10px}
-@media(max-width:600px){.assets-hero{padding:20px}.assets-total{gap:13px;align-items:flex-start;flex-wrap:wrap}.asset-summary-icon{width:43px;height:43px;border-radius:13px}.asset-summary-icon image,.asset-summary-icon .app-icon{width:23px;height:23px}.assets-total .amount{font-size:33px;letter-spacing:-1px}.assets-hero-links{flex-direction:row;margin-left:auto;gap:8px}.assets-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;padding-top:14px}.assets-metrics .value{font-size:19px}.asset-grid{grid-template-columns:minmax(0,1fr);gap:12px}.asset-card{display:grid;grid-template-columns:1fr auto;gap:10px 14px;padding:16px}.asset-card-head{grid-column:1/-1}.asset-card-value{margin:0;align-self:center;min-width:0}.asset-card-value>.value{font-size:25px}.asset-card-foot{border:0;padding:0;display:block;text-align:right;min-width:0}.asset-card-date{display:none}.asset-card-foot .strong{font-size:16px}.asset-card .holding-icon{width:34px;height:34px}.asset-card .holding-icon image,.asset-card .holding-icon .app-icon{width:19px;height:19px}.asset-filter{margin-top:22px}.asset-filter>.meta{font-size:10px}.asset-filter .chip{font-size:12px}.asset-tag{font-size:9px}.asset-alerts .row{flex-wrap:wrap;gap:3px}}
-@media(max-width:375px){.asset-filter{gap:5px}.asset-filter .chip{padding-inline:8px;font-size:11px}.asset-card{padding:19px 16px}.asset-card-head{gap:9px}.asset-card .name{font-size:14px}.asset-tag{max-width:66px;text-align:center}.assets-total .amount{font-size:29px}}
-.asset-card-head .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.asset-card .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.asset-alerts .row>text:first-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.assets-total.long-value .amount{font-size:clamp(20px,3.5vw,34px)}.asset-card.long-value .asset-card-value>.value{font-size:22px;white-space:nowrap}@media(max-width:600px){.assets-total.long-value .asset-summary-icon{display:none}.assets-total.long-value>.assets-hero-links{flex-basis:100%;justify-content:flex-end}.assets-total.long-value .amount{font-size:clamp(20px,5.3vw,30px)}.assets-metrics.wide-values{grid-template-columns:minmax(0,1fr)}.assets-metrics.wide-values>view{display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-width:0}.assets-metrics.wide-values .value{font-size:16px;margin:0;white-space:nowrap}.asset-card.long-value{grid-template-columns:minmax(0,1fr)}.asset-card.long-value .asset-card-value{grid-column:1/-1}.asset-card.long-value .asset-card-foot{text-align:left}.asset-card.long-value .asset-card-foot>view:first-child{display:flex;justify-content:space-between;gap:12px}.asset-card.long-value .asset-card-value>.value{font-size:22px}.asset-card.long-value .asset-card-head{grid-column:1}}
+.portfolio-summary{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;margin-bottom:18px}.portfolio-total,.portfolio-income{min-width:0;padding:24px}.portfolio-total .amount{font-size:clamp(28px,3vw,42px);overflow-wrap:anywhere;margin:10px 0 20px}.portfolio-income .amount{font-size:34px;margin:8px 0}.portfolio-income>.meta,.portfolio-income>.amount{display:block}.portfolio-breakdown{display:flex;flex-wrap:wrap;gap:16px 28px}.portfolio-breakdown text{display:block}.portfolio-note{display:block;margin-top:18px;font-size:12px}.portfolio-history,.return-list{margin-bottom:18px}.portfolio-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}.chart-heading{margin-bottom:10px;flex-wrap:wrap}.chart-heading .chip{font-size:12px;min-height:34px}.portfolio-charts>view{min-width:0}.history-detail{display:flex;gap:12px 24px;flex-wrap:wrap;padding:12px;background:var(--surface-soft);border-radius:10px;font-size:12px}.return-row{display:flex;align-items:center;text-align:left;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);width:100%}.return-row text{display:block}.return-row>.num{min-width:85px;text-align:right}.status-pill{font-size:11px;color:var(--text-muted);background:var(--surface-soft);border-radius:5px;padding:3px 6px;flex:none}.portfolio-market{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.portfolio-filter{flex-wrap:wrap;margin:0 0 16px}.holdings-heading{margin-top:24px;flex-wrap:wrap}.holding-search{max-width:240px}.portfolio-holdings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px}.portfolio-holding{text-align:left;padding:20px;display:grid;gap:12px;min-width:0}.portfolio-holding .value{font-size:28px;font-weight:650}.holding-name{display:block;overflow-wrap:anywhere}.holding-return{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.holding-return>.num{margin-left:auto}.portfolio-holding>.meta{font-size:11px}
+@container(max-width:780px){.portfolio-summary,.portfolio-charts{grid-template-columns:minmax(0,1fr)}.portfolio-total,.portfolio-income{padding:20px}.portfolio-charts{gap:24px}.portfolio-total .amount{font-size:34px}.portfolio-holdings{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.portfolio-summary,.portfolio-charts{grid-template-columns:minmax(0,1fr)}.portfolio-summary{gap:12px}.portfolio-breakdown{gap:12px 22px}.portfolio-breakdown .strong{font-size:14px}.portfolio-total,.portfolio-income{padding:18px}.portfolio-history{padding:16px}.portfolio-history>.section-title{flex-wrap:wrap}.return-row{flex-wrap:wrap}.return-row .grow{flex-basis:45%}}
 </style>

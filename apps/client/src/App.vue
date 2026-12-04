@@ -11,6 +11,7 @@ import { lockApp } from './domain/applock'
 import { resumeMarketQuotes, suspendMarketQuotes } from './domain/market-refresh'
 // #ifdef H5
 import { prepareNavigation } from './domain/navigation'
+import { installPageGestures } from './domain/page-gestures'
 // #endif
 
 function handleQuickLink(query: Record<string, any> | undefined) {
@@ -56,6 +57,7 @@ onLaunch(async options => {
   initializeAppearance()
   // #ifdef H5
   prepareNavigation(getApp().$router)
+  installPageGestures()
   // Chromium's connection API may report no effective-type change when a link comes back.
   window.addEventListener('online', () => scheduleSync(1000))
   window.addEventListener('keydown', event => {
@@ -105,6 +107,8 @@ onShow(async () => {
   await storageReady
   if (!foreground) return
   today.value = localDay()
+  if ((ledger.value.holdings.length || ledger.value.accounts?.length || ledger.value.debts?.length)
+    && !ledger.value.snapshots?.some(point => point.id === today.value)) edit(() => {})
   if ((ledger.value.recurring ?? []).some(item => item.autoBook && item.enabled)) {
     let bookedCount = 0
     edit(data => {

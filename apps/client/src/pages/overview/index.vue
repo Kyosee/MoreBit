@@ -214,7 +214,7 @@ function confirmRecurring(id: string, name: string) {
     <button aria-label="记支出" @click="go('entry',{flow:'expense'})"><view class="quick-icon warm"><AppIcon src="/static/ui/receipt.svg"/></view><view><text>记支出</text><text class="quick-caption">日常花销</text></view></button>
     <button aria-label="记收入" @click="go('entry',{flow:'income'})"><view class="quick-icon green"><AppIcon src="/static/ui/wallet.svg"/></view><view><text>记收入</text><text class="quick-caption">每一份进账</text></view></button>
     <button aria-label="还款计划" @click="go('debts')"><view class="quick-icon violet"><AppIcon src="/static/ui/credit-card.svg"/></view><view><text>还款计划</text><text class="quick-caption">{{debts.activeCount?debts.activeCount+' 项进行中':'信用卡与分期'}}</text></view></button>
-    <button aria-label="查看收益" @click="go('earnings')"><view class="quick-icon blue"><AppIcon src="/static/ui/hand-coins.svg"/></view><view><text>查看收益</text><text class="quick-caption">存款与投资</text></view></button>
+    <button aria-label="添加资产" @click="go('holding-edit')"><view class="quick-icon blue"><AppIcon src="/static/ui/trending-up.svg"/></view><view><text>添加资产</text><text class="quick-caption">截图或手动录入</text></view></button>
   </view>
   <view v-if="pinnedTemplates.length" class="panel pinned-tpl-bar">
     <view class="section-title"><text>快捷一键记</text><button class="text-btn" @click="go('entry')">管理</button></view>
@@ -317,12 +317,12 @@ function confirmRecurring(id: string, name: string) {
 .refund-note{margin-top:8px;font-size:11px}
 
 /* Quick actions */
-.quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 18px}
-.quick-actions button{display:flex;align-items:center;gap:12px;padding:14px 14px;border-radius:20px;text-align:left;background:var(--surface);border:1px solid var(--border);box-shadow:var(--card-shadow);min-width:0}
+.quick-actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.quick-actions button{display:flex;align-items:center;gap:10px;padding:8px 16px;border-radius:12px;text-align:left;background:var(--surface);border:1px solid var(--border);min-width:140px;min-height:52px}
 .quick-actions button>view:last-child{min-width:0}
 .quick-actions text{display:block;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .quick-caption{font-weight:500!important;font-size:11.5px!important;color:var(--text-muted);margin-top:1px}
-.quick-icon{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;flex:none}
+.quick-icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none}
 .quick-icon .app-icon{width:21px;height:21px}
 .quick-icon.warm{background:var(--coral-soft);color:var(--negative)}
 .quick-icon.green{background:var(--accent-soft);color:var(--accent-strong)}
@@ -362,8 +362,8 @@ function confirmRecurring(id: string, name: string) {
 @media(max-width:600px){
   .budget-card{padding:20px 18px 12px;border-radius:24px}
   .budget-card .amount{font-size:38px}
-  .quick-actions{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
-  .quick-actions button{flex-direction:column;gap:6px;padding:12px 2px 10px;text-align:center;align-items:center;border-radius:18px}
+  .quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+  .quick-actions button{flex-direction:row;gap:8px;padding:8px 10px;text-align:left;align-items:center;border-radius:12px;min-width:0}
   .quick-caption{display:none!important}
   .quick-actions text{font-size:12px}
   .pending-item{flex-wrap:wrap}

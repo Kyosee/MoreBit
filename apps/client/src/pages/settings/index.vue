@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 // #ifdef H5
 import { h } from 'vue'
 // #endif
@@ -52,6 +53,8 @@ import {
 } from '../../domain/store'
 
 const tab = ref<'preferences' | 'sync' | 'backup'>('preferences')
+const preferenceOpen=ref(false), categoryOpen=ref(false)
+onLoad(options=>{if(options?.tab==='backup'||options?.tab==='sync')tab.value=options.tab})
 const plainMoney = (cents: number) => formatMoney(cents, false)
 const meLinks = computed(() => [
   { id: 'accounts', label: '账户', icon: 'wallet', tone: 'green' }, { id: 'assets', label: '资产', icon: 'trending-up', tone: 'blue' },
@@ -508,8 +511,8 @@ async function toggleReminders(next: boolean) {
         </view>
         <text class="meta theme-note">主题只改变这台设备的显示；以下记账与界面偏好将随账本同步。</text>
         <view class="block pref-stack">
-          <SwitchField :model-value="privacyMode" label="隐私模式（全局金额脱敏显示）" @update:model-value="setPrivacyMode" />
-          <SwitchField :model-value="remindersEnabled" label="开启本地到期与还款提醒（打开应用时检查）" @update:model-value="toggleReminders" />
+          <SwitchField :model-value="privacyMode" label="隐藏账本金额" tip="隐藏页面上的金额和资产曲线，原始记录及导出文件不变。" @update:model-value="setPrivacyMode" />
+          <SwitchField :model-value="remindersEnabled" label="到期与还款提醒" tip="打开应用时检查近期事项；不会自动还款或处理到期资产。" @update:model-value="toggleReminders" />
           <view class="field">
             <text class="field-label">收支颜色习惯</text>
             <view class="choices">
@@ -517,6 +520,8 @@ async function toggleReminders(next: boolean) {
               <button class="chip" :class="{on: redIn}" @click="setColorScheme('red_in')">红进绿出</button>
             </view>
           </view>
+          <button class="text-btn" :aria-expanded="preferenceOpen" @click="preferenceOpen=!preferenceOpen">{{preferenceOpen?'收起记账与首页偏好':'记账与首页偏好 · 默认账户、预算和币种'}}</button>
+          <template v-if="preferenceOpen">
           <view class="field">
             <text class="field-label">默认预算计算口径（首页总览仅保留精简显示）</text>
             <view class="choices">
@@ -567,6 +572,7 @@ async function toggleReminders(next: boolean) {
               </view>
             </view>
           </view>
+          </template>
           <view class="field">
             <text class="field-label">本地数字应用锁（仅保存在当前设备，不同步）</text>
             <view v-if="!pinEnabled" class="profile-add">
@@ -578,6 +584,8 @@ async function toggleReminders(next: boolean) {
               <button class="secondary compact-btn" @click="disablePin">关闭应用锁</button>
             </view>
           </view>
+          <button class="text-btn" :aria-expanded="categoryOpen" @click="categoryOpen=!categoryOpen">{{categoryOpen?'收起分类与保存习惯':'分类与保存习惯 · 常用分类、商户规则'}}</button>
+          <template v-if="categoryOpen">
           <view class="field">
             <text class="field-label">保存流水后去向</text>
             <view class="choices">
@@ -604,6 +612,7 @@ async function toggleReminders(next: boolean) {
               </view>
             </view>
           </view>
+          </template>
           <view class="field">
             <view class="line">
               <text class="field-label">多账本管理与切换（各账本独立本地存储）</text>

@@ -66,7 +66,7 @@ jobs:
           test ! -d static/art/realm
           test ! -d static/h5/street
           test -z "$(find assets -type f \( -name 'pages-realm-*' -o -name 'pages-street-*' -o -name 'pages-storm-*' \) -print -quit)"
-          zip -qr ../../../../../release/MoreBit_1.0.2_web.zip .
+          zip -qr ../../../../../release/MoreBit_1.1.0_web.zip .
       - uses: actions/upload-artifact@v4
         with:
           name: MoreBit-web
@@ -216,7 +216,7 @@ jobs:
           mapfile -t apks < <(find apps/desktop/src-tauri/gen/android/app/build/outputs/apk -name '*release-unsigned.apk')
           test "${#apks[@]}" -eq 1
           mkdir -p release
-          apk="release/MoreBit_1.0.2_android.apk"
+          apk="release/MoreBit_1.1.0_android.apk"
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/zipalign" -P 16 -f 4 "${apks[0]}" "$RUNNER_TEMP/aligned.apk"
           "$tools/apksigner" sign --ks "$keystore" --ks-key-alias morebit --ks-pass env:MOREBIT_ANDROID_STORE_PASSWORD --key-pass env:MOREBIT_ANDROID_STORE_PASSWORD --out "$apk" "$RUNNER_TEMP/aligned.apk"
@@ -278,11 +278,11 @@ jobs:
           ipa=$(find apps/desktop/src-tauri/gen/apple -name '*.ipa' -print -quit)
           test -n "$ipa"
           mkdir -p release "$RUNNER_TEMP/ipa-check"
-          cp "$ipa" release/MoreBit_1.0.2_ios_unsigned.ipa
+          cp "$ipa" release/MoreBit_1.1.0_ios_unsigned.ipa
           unzip -q "$ipa" -d "$RUNNER_TEMP/ipa-check"
           app=$(find "$RUNNER_TEMP/ipa-check/Payload" -maxdepth 1 -name '*.app' -type d -print -quit)
           test -n "$app"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = "1.0.2"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = "1.1.0"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = "app.morebit.mobile"
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
           lipo "$app/$executable" -verify_arch arm64

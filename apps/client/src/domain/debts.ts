@@ -143,7 +143,7 @@ export function saveDebt(data: Ledger, item: DebtItem) {
   const name = item.name.trim(), institution = item.institution.trim(), note = item.note.trim()
   const money = (value: number) => Number.isSafeInteger(value) && value >= 0 && value < 1e13
   if (!name || name.length > 60) throw Error('请填写还款名称')
-  if (!institution || institution.length > 60) throw Error('请填写机构或对象')
+  if (institution.length > 60) throw Error('机构或对象最多60字')
   if (!money(item.totalCents) || item.totalCents <= 0) throw Error('请输入应还总额')
   if (!money(item.remainingCents) || item.remainingCents > item.totalCents) throw Error('剩余待还不能超过应还总额')
   if (!money(item.monthlyCents)) throw Error('请输入有效的每期还款额')

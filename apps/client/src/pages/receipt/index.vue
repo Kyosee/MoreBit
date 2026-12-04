@@ -121,13 +121,15 @@ function remove() {
       <text class="meta full">包含起始日，不包含截止日。跨月收益按实际天数分配到各月，实际收入仍记在到账日。{{attribution}}</text>
       <text v-if="alreadyReceived" class="notice full">这个期间已有 {{dMoney(alreadyReceived)}} 到账。请填写本次新增收到的利息；修改旧记录时不会重复累计本笔。</text>
     </template><DateField v-else-if="asset.type!=='other'||receiptId" v-model="period" label="收益归属日" :start="asset.start" :end="date"/>
-    <SwitchField v-if="showInterestPeriod" v-model="settled" :label="ranged?'该计息期间已全部结清':'该归属月已全部结清'"/>
+    <SwitchField v-if="showInterestPeriod" v-model="settled" :label="ranged?'该计息期间已全部结清':'该归属月已全部结清'" tip="开启后，预算使用该期间实际收到的收益，不再补加原来的利息估算。"/>
     </template>
     <view v-if="activeAccounts.length" class="field full">
       <text class="field-label">收益入账账户（可选）</text>
       <view class="choices">
+        <button class="chip" :class="{on:!accountId}" @click="accountId=''">余额已包含 / 仅记到账</button>
         <button v-for="acct in activeAccounts" :key="acct.id" class="chip" :class="{on:accountId===acct.id}" @click="accountId=accountId===acct.id?'':acct.id">{{acct.name}}</button>
       </view>
+      <text class="meta">选择账户会增加账户余额；余额已经包含这笔收益时选“仅记到账”，避免重复增加资产。</text>
     </view>
     <text class="meta full">{{asset.type==='other'?'只登记实际收到的收益，请勿包含返还的本金。新收益默认归属到账月份。':'只登记实际收到的利息或分红，请勿包含返还的本金。'}}保存后会同步更新流水、收益统计和预算。</text>
     <text v-if="error" class="error full" role="alert">{{error}}</text><view class="toolbar full"><button class="primary" :disabled="saving||missing" @click="submit">{{receiptId?'保存修改':'确认到账'}}</button><button v-if="receiptId&&!missing" class="text-btn" :disabled="saving" @click="removing=!removing">删除到账记录</button></view>

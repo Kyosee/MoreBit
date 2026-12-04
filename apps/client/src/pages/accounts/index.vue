@@ -60,7 +60,7 @@ const withPresetCredit = ref(false)
 const summary = computed(() => accountsSummary(ledger.value, today.value))
 const debts = computed(() => debtSummary(ledger.value, today.value))
 const receivables = computed(() => receivableSummary(ledger.value, today.value))
-const snapshots = computed(() => [...(ledger.value.snapshots ?? [])].sort((a, b) => a.id.localeCompare(b.id)).slice(-6))
+const snapshots = computed(() => [...(ledger.value.snapshots ?? [])].filter(item => item.id.length === 7).sort((a, b) => a.id.localeCompare(b.id)).slice(-6))
 const archivedRows = computed(() =>
   (ledger.value.accounts ?? [])
     .filter(item => item.archived)

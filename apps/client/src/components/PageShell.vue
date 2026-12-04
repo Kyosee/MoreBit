@@ -36,18 +36,12 @@ onUnmounted(()=>observer?.disconnect())
 // #endif
 const props=defineProps<{ active: string; title: string; parent?: string; editing?: boolean }>()
 const colorScheme=computed(()=>ledger.value.preferences.colorScheme==='red_in'?'color-red-in':'')
-const mobileActive=computed(()=>['statistics'].includes(props.active)?'ledger':['budget','wishes','debts','plan'].includes(props.active)?'plan':['accounts','assets','earnings','payments','settings'].includes(props.active)?'settings':props.active)
-const mobileMenu=[{id:'overview',label:'总览',icon:'overview'},{id:'ledger',label:'账本',icon:'ledger'},{id:'entry',label:'记账',icon:'plus'},{id:'plan',label:'计划',icon:'target'},{id:'settings',label:'我的',icon:'user'}]
-const menuGroups=computed(()=>{
-  const groups:{name:string;items:typeof menu}[]=[]
-  for(const item of menu){
-    const last=groups[groups.length-1]
-    if(last&&last.name===item.group)last.items.push(item)
-    else groups.push({name:item.group,items:[item]})
-  }
-  return groups
-})
+const mobileActive=computed(()=>['statistics'].includes(props.active)?'ledger':['budget','wishes','debts','plan'].includes(props.active)?'plan':['accounts','assets','earnings','payments'].includes(props.active)?'assets':props.active)
+const mobileMenu=[{id:'overview',label:'总览',icon:'overview'},{id:'ledger',label:'账本',icon:'ledger'},{id:'entry',label:'记一笔',icon:'plus'},{id:'assets',label:'资产',icon:'trending-up'},{id:'plan',label:'计划',icon:'target'}]
+const primaryMenu=menu.filter(item=>['overview','ledger','assets','plan'].includes(item.id))
 const dateLabel=computed(()=>`${Number(today.value.slice(5,7))} 月 ${Number(today.value.slice(8))} 日`)
+const sectionLinks=computed(()=>props.parent?[]:['assets','accounts','earnings','payments'].includes(props.active)?[{id:'assets',label:'存款与投资'},{id:'accounts',label:'资金账户'},{id:'earnings',label:'收益到账'},{id:'payments',label:'付息与到期'}]:['ledger','statistics'].includes(props.active)?[{id:'ledger',label:'流水'},{id:'statistics',label:'统计'},{id:'settings',label:'导入账单'}]:[])
+function openSection(id:string){go(id,id==='settings'?{tab:'backup'}:{})}
 const pinInput=ref(''), pinError=ref('')
 function submitPinUnlock(){
   if(unlockApp(pinInput.value)){pinInput.value='';pinError.value=''}
@@ -59,14 +53,14 @@ function submitPinUnlock(){
     <view class="sidebar">
       <view class="brand"><image src="/static/art/logo.png" mode="aspectFill"/><view>余点<text class="brand-sub">MOREBIT</text></view></view>
       <button class="sidebar-create primary" aria-label="记一笔" @click="go('entry')"><AppIcon src="/static/ui/plus.svg"/><text class="create-label">记一笔</text><text class="key-hint">N</text></button>
-      <view class="menus" role="navigation" aria-label="主导航"><template v-for="group in menuGroups" :key="group.name"><text class="menu-group">{{group.name}}</text><button v-for="item in group.items" :key="item.id" class="navitem" :class="{on:active===item.id}" :aria-current="active===item.id?'page':undefined" @click="go(item.id)"><AppIcon :src="'/static/ui/'+item.icon+'.svg'"/><text>{{item.label}}</text></button></template></view>
+      <view class="menus" role="navigation" aria-label="主导航"><button v-for="item in primaryMenu" :key="item.id" class="navitem" :class="{on:mobileActive===item.id}" :aria-current="mobileActive===item.id?'page':undefined" :title="item.label" @click="go(item.id)"><AppIcon :src="'/static/ui/'+item.icon+'.svg'"/><text>{{item.label}}</text></button></view>
       <view class="sidebar-bottom"><button class="navitem desktop-settings" :class="{on:active==='settings'}" @click="go('settings')"><AppIcon src="/static/ui/settings.svg"/><text>设置</text></button><view class="sidebar-status"><view class="status-dot"/><text>{{status}}</text></view></view>
     </view>
     <view class="main"><view class="wrap">
       <view class="topline"><view class="mobile-brand"><image src="/static/art/logo.png" mode="aspectFill"/>余点</view><text class="desktop-crumb">{{dateLabel}} · {{activeProfileName}}</text><view class="grow"/><button class="header-search" aria-label="搜索或一句话记账" title="命令面板 (Ctrl+K)" @click="toggleCommandPalette(true)"><AppIcon src="/static/ui/search.svg"/><text>搜索流水、跳转或一句话记账</text><text class="kbd">Ctrl K</text></button><button class="icon-pill header-cmd" aria-label="搜索" title="搜索 (Ctrl+K)" @click="toggleCommandPalette(true)"><AppIcon src="/static/ui/search.svg"/></button><button class="icon-pill header-settings" aria-label="设置" title="设置" @click="go('settings')"><AppIcon src="/static/ui/settings.svg"/></button></view>
       <view class="titlebar"><view class="line"><button v-if="parent" class="icon-button back-button" aria-label="返回" @click="back(parent)"><AppIcon src="/static/ui/chevron-left.svg"/></button><view><text class="title">{{title}}</text></view></view><view class="page-actions"><slot name="action"/></view></view>
       <view v-if="storageMessage" class="notice" role="alert"><text>{{ storageMessage }}</text></view>
-      <view class="page-content"><slot/></view>
+      <view class="page-content"><view v-if="sectionLinks.length" class="section-tabs" role="navigation" aria-label="功能分栏"><button v-for="item in sectionLinks" :key="item.id" class="text-btn" :class="{on:active===item.id}" :aria-current="active===item.id?'page':undefined" @click="openSection(item.id)">{{item.label}}</button></view><slot/></view>
     </view></view>
     <view class="mobile-nav" role="navigation" aria-label="底部导航"><button v-for="item in mobileMenu" :key="item.id" class="navitem" :class="{on:mobileActive===item.id,'nav-create':item.id==='entry'}" :aria-current="mobileActive===item.id?'page':undefined" :aria-label="item.id==='entry'?'快速记账':item.label" @click="go(item.id)"><view class="nav-icon"><AppIcon :src="'/static/ui/'+item.icon+'.svg'"/></view><text class="nav-label">{{item.label}}</text></button></view>
     <CommandPalette :open="commandPaletteOpen" @close="toggleCommandPalette(false)"/>
