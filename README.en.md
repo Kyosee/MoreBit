@@ -28,7 +28,7 @@ MoreBit brings spending, assets, and savings goals into one ledger, so you can s
 
 | Feature | What you can do |
 | :--- | :--- |
-| **Transactions** | Categorize and search entries, customize frequent categories, backdate entries, and record several in a row; refunds reduce expenses separately |
+| **Transactions** | Categorize and search entries, customize frequent categories, backdate entries, record several in a row or in one sentence; a refund can point at the original expense and reduce its category |
 | **Accounts and budgets** | Manage cash accounts, set salary, fixed reserves, and monthly savings, and see how much you can spend this month |
 | **Reports** | Filter entries by date, category, amount, or note; review monthly balances, spending by category, and a six-month comparison |
 | **Assets and returns** | Track total assets, combined returns for the same date, and asset and return charts; distinguish recorded, estimated, and pending figures |
@@ -36,7 +36,7 @@ MoreBit brings spending, assets, and savings goals into one ledger, so you can s
 | **Interest and repayments** | Check interest due at maturity or monthly, quarterly, semiannually, or annually; manage debt and installment repayments |
 | **Savings goals** | Set multiple goals, starting balances, and surplus allocation percentages; record contributions and withdrawals |
 | **Backup and sync** | Export your ledger or sync through your own WebDAV service; conflicting edits to the same record are kept for you to resolve |
-| **Across devices** | Use system, light, or dark themes, with bottom navigation on phones, a compact sidebar on tablets, and a full sidebar on desktops |
+| **Across devices** | Switch the interface between Simplified Chinese and English; use system, light, or dark themes, with bottom navigation on phones, a compact sidebar on tablets, and a full sidebar on desktops |
 
 ## Download and install
 

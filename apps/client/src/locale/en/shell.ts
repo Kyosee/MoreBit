@@ -74,4 +74,6 @@ export default {
   '跟随系统': 'System default',
   '语言设置无法保存，请检查设备空间': "Couldn't save the language. Check this device's free storage.",
   '记录后从当天开始显示': 'Shows from the day you start recording',
+  '更多操作': 'More actions',
+  '退格，长按清空': 'Backspace, hold to clear',
 } as Record<string, string>

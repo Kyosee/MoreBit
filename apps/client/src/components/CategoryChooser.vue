@@ -24,10 +24,9 @@ const groups = computed(() => {
   const custom = [...new Set([props.modelValue, ...recent.value])].filter(name => name && !known.has(name))
   return custom.length ? { ...visibleBase, 自定义: custom } : visibleBase
 })
-const quick = computed(() => {
-  const combinedRecent = props.flow === 'expense' ? [...pinned.value, ...recent.value] : recent.value
-  return quickCategories(props.flow, props.modelValue, combinedRecent)
-})
+// The quick grid keeps its order while you choose; a category picked from the full list joins at the front.
+const baseQuick = quickCategories(props.flow, props.modelValue, props.flow === 'expense' ? [...pinned.value, ...recent.value] : recent.value)
+const quick = computed(() => !props.modelValue || baseQuick.includes(props.modelValue) ? baseQuick : [props.modelValue, ...baseQuick.slice(0, 7)])
 const currentGroup = computed(() => groups.value[group.value] ? group.value : Object.keys(groups.value)[0])
 const choices = computed(() => term.value ? matchingCategories(groupsFor(props.flow), term.value) : groups.value[currentGroup.value])
 function groupOf(name: string) { return Object.keys(groups.value).find(key => groups.value[key].includes(name)) || '自定义' }
@@ -76,9 +75,9 @@ function confirmSearch() {
 .category-toggle{gap:6px;font-size:12px!important;min-height:36px}
 .category-toggle .app-icon,.new-category .app-icon{width:16px;height:16px}
 .category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.category-tile{width:100%;min-width:0;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 2px;border-radius:16px;font-size:12px;font-weight:600;color:var(--text-main);text-align:center;white-space:normal;overflow-wrap:anywhere;transition:background-color .14s ease}
-.category-icon{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:15px;background:var(--accent-soft);color:var(--accent-strong);transition:transform .14s ease,box-shadow .14s ease}
-.category-icon .app-icon{width:21px;height:21px}
+.category-tile{width:100%;min-width:0;min-height:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 2px;border-radius:16px;font-size:12px;font-weight:600;color:var(--text-main);text-align:center;white-space:normal;overflow-wrap:anywhere;transition:background-color .14s ease}
+.category-icon{width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:13px;background:var(--accent-soft);color:var(--accent-strong);transition:transform .14s ease,box-shadow .14s ease}
+.category-icon .app-icon{width:19px;height:19px}
 .warm-icon{background:var(--coral-soft);color:var(--negative)}
 .blue-icon{background:var(--blue-soft);color:var(--blue-text)}
 .category-tile.selected{color:var(--accent-strong);font-weight:800}
@@ -97,5 +96,5 @@ function confirmSearch() {
 .expanded .category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .new-category{gap:6px;font-size:12px!important}
 .category-items:focus-visible{outline:2px solid var(--accent)}
-@media(max-width:375px){.category-grid{gap:4px}.category-tile{font-size:11px;min-height:70px}.category-icon{width:40px;height:40px}.category-browser{gap:6px}.category-groups{width:58px}}
+@media(max-width:375px){.category-grid{gap:4px}.category-tile{font-size:12px;min-height:64px}.category-icon{width:36px;height:36px}.category-browser{gap:6px}.category-groups{width:58px}}
 </style>

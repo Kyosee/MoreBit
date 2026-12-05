@@ -56,6 +56,8 @@ export type Entry = {
   reimburse?: 'pending' | 'done'
   wishId?: string
   debtId?: string
+  /** A refund points at the expense it gives money back for. */
+  refundOf?: string
   currency?: string
   originalCents?: number
   attachment?: string

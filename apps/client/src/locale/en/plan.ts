@@ -305,4 +305,5 @@ export default {
   '课程学习': 'A course',
   '礼物惊喜': 'A surprise gift',
   '应急备用金': 'Emergency fund',
+  '已记 {amount}（{date}）': '{amount} recorded ({date})',
 } as Record<string, string>

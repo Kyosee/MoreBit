@@ -56,6 +56,7 @@ const reconcileActual = ref('')
 const reconcileError = ref('')
 
 const confirmDeleteId = ref('')
+const moreCardId = ref('')
 const withPresetCredit = ref(false)
 
 const summary = computed(() => accountsSummary(ledger.value, today.value))
@@ -295,10 +296,12 @@ function goRepayCredit(account: Account, amountCents: number) {
 </script>
 
 <template>
-  <PageShell :title="t('资金账户')" active="accounts" parent="assets">
+  <PageShell :title="t('资金账户')" active="accounts" section="accounts">
+    <template v-if="activeCards.length >= 2" #more>
+      <button class="secondary" @click="toggleTransfer">{{t('账户转账')}}</button>
+    </template>
     <template #action>
       <view class="choices">
-        <button v-if="activeCards.length >= 2" class="secondary" @click="toggleTransfer">{{t('账户转账')}}</button>
         <button class="primary" @click="openCreate">
           <AppIcon v-if="!(formOpen && !editingId)" class="button-icon" src="/static/ui/plus.svg" />
           {{ formOpen && !editingId ? t('收起表单') : t('新增账户') }}
@@ -499,9 +502,13 @@ function goRepayCredit(account: Account, amountCents: number) {
           <button class="secondary" @click="startReconcile(card.account, card.balance)">{{t('核对余额')}}</button>
           <button class="secondary" @click="go('entry', { accountId: card.account.id })">{{t('记一笔')}}</button>
           <button class="text-btn" @click="go('ledger', { accountId: card.account.id })">{{t('查流水')}}</button>
-          <button class="text-btn" @click="startEdit(card.account)">{{t('编辑')}}</button>
-          <button class="text-btn" @click="toggleArchive(card.account.id, true)">{{t('归档')}}</button>
-          <button class="text-btn" @click="confirmDeleteId = confirmDeleteId === card.account.id ? '' : card.account.id">{{t('删除')}}</button>
+          <!-- Less frequent actions fold into ⋯. -->
+          <button class="text-btn" :aria-expanded="moreCardId === card.account.id" :aria-label="t('更多操作')" @click="moreCardId = moreCardId === card.account.id ? '' : card.account.id">⋯</button>
+          <template v-if="moreCardId === card.account.id">
+            <button class="text-btn" @click="startEdit(card.account)">{{t('编辑')}}</button>
+            <button class="text-btn" @click="toggleArchive(card.account.id, true)">{{t('归档')}}</button>
+            <button class="text-btn danger-text" @click="confirmDeleteId = confirmDeleteId === card.account.id ? '' : card.account.id">{{t('删除')}}</button>
+          </template>
         </view>
 
         <view v-if="confirmDeleteId === card.account.id" class="notice account-delete-notice">
@@ -567,13 +574,14 @@ function goRepayCredit(account: Account, amountCents: number) {
 .account-card { display: flex; flex-direction: column; gap: 14px; padding: 22px }
 .account-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px }
 .account-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 2px }
-.account-kind-tag { border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; font-size: 11px; color: var(--text-muted) }
+.account-kind-tag { border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; font-size: 12px; color: var(--text-muted) }
 .account-balance { font-size: 24px; font-weight: 650; flex: none }
 .credit-box { background: var(--surface-soft); border-radius: 12px; padding: 10px 14px }
 .credit-box .pair { padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12px }
 .credit-box .pair:last-child { border-bottom: 0 }
 .account-card-actions { margin: 0; padding-top: 12px; border-top: 1px solid var(--border); gap: 8px }
-.account-card-actions .primary, .account-card-actions .secondary { min-height: 36px; padding: 7px 12px; font-size: 12px }
+.account-card-actions .primary, .account-card-actions .secondary { min-height: 40px; padding: 8px 12px; font-size: 13px }
+.account-card-actions .danger-text { color: var(--negative) }
 .account-card-actions .text-btn { min-height: 36px; font-size: 12px }
 .account-delete-notice { margin: 4px 0 0 }
 .account-delete-notice .toolbar { margin-bottom: 0 }

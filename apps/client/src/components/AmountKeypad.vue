@@ -58,7 +58,7 @@ function evaluate() {
       <button type="button" class="kp-btn" @click="pressDigit('7')">7</button>
       <button type="button" class="kp-btn" @click="pressDigit('8')">8</button>
       <button type="button" class="kp-btn" @click="pressDigit('9')">9</button>
-      <button type="button" class="kp-btn kp-op" :aria-label="t('退格')" @click="backspace">⌫</button>
+      <button type="button" class="kp-btn kp-op" :aria-label="t('退格，长按清空')" @click="backspace" @longpress="clearAll">⌫</button>
 
       <button type="button" class="kp-btn" @click="pressDigit('4')">4</button>
       <button type="button" class="kp-btn" @click="pressDigit('5')">5</button>
@@ -72,26 +72,26 @@ function evaluate() {
 
       <button type="button" class="kp-btn" @click="pressDigit('.')">.</button>
       <button type="button" class="kp-btn" @click="pressDigit('0')">0</button>
-      <button type="button" class="kp-btn kp-op" @click="hasExpr ? evaluate() : clearAll()">{{ hasExpr ? '=' : t('清空') }}</button>
+      <!-- With "save and add another" this key takes the place of 清空; long-press ⌫ still clears. -->
+      <button v-if="hasExpr" type="button" class="kp-btn kp-op" @click="evaluate()">=</button>
+      <button v-else-if="showAnother" type="button" class="kp-btn kp-op kp-another" :disabled="disabled" :title="t('保存并再记一笔')" :aria-label="t('保存并再记一笔')" @click="emit('another')">{{t('再记')}}</button>
+      <button v-else type="button" class="kp-btn kp-op" @click="clearAll()">{{t('清空')}}</button>
       <button type="button" class="kp-btn kp-done" :disabled="disabled" @click="hasExpr ? evaluate() : emit('confirm')">
         {{ hasExpr ? t('等于') : (confirmLabel || t('完成')) }}
       </button>
-    </view>
-    <view v-if="showAnother" class="keypad-extra">
-      <button type="button" class="secondary kp-another" :disabled="disabled" @click="emit('another')">{{t('保存并再记一笔')}}</button>
     </view>
   </view>
 </template>
 
 <style>
-.keypad-wrap{display:grid;gap:8px}
-.keypad-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.kp-btn{display:flex;align-items:center;justify-content:center;padding:0;line-height:1;height:50px;border-radius:14px;background:var(--surface-soft);font-size:21px;font-weight:700;color:var(--text-main);font-variant-numeric:tabular-nums;transition:background-color .12s ease,transform .08s ease}
+.keypad-wrap{display:grid;gap:6px}
+.keypad-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.kp-btn{display:flex;align-items:center;justify-content:center;padding:0;line-height:1;height:46px;border-radius:14px;background:var(--surface-soft);font-size:21px;font-weight:700;color:var(--text-main);font-variant-numeric:tabular-nums;transition:background-color .12s ease,transform .08s ease}
 .kp-btn:active{background:var(--accent-soft);transform:scale(.97)}
 .kp-btn.kp-op{color:var(--accent-strong);font-size:18px}
 .kp-btn.kp-done{background:var(--accent-fill);color:var(--on-accent);font-size:16px;font-weight:800;box-shadow:var(--primary-shadow)}
 .shell .kp-btn.kp-done[disabled]{background:var(--accent-fill);color:var(--on-accent)}
-.kp-another{width:100%;min-height:42px;font-size:14px;color:var(--text-muted);background:transparent;border:1px dashed var(--border)}
-@media(max-width:600px){.kp-btn{height:48px}}
-@media(max-height:700px){.kp-btn{height:42px;font-size:19px}}
+.kp-btn.kp-another{font-size:15px}
+@media(max-width:600px){.kp-btn{height:44px}}
+@media(max-height:700px){.kp-btn{height:40px;font-size:19px}}
 </style>

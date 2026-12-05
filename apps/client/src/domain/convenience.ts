@@ -44,6 +44,18 @@ export const RECURRING_LIBRARY: Omit<RecurringItem, 'id' | 'enabled' | 'cents'>[
 ]
 
 export function suggestDefaultCategory(data: Ledger, flow: Flow, now = new Date()): string {
+  if (flow === 'income') {
+    // Pay is often recorded as its own type; count it as 工资 and take the most common recent category.
+    const recent = data.entries.filter(item => item.flow === 'income' || item.flow === 'salary').slice(-20)
+    const counts = new Map<string, { count: number; last: number }>()
+    recent.forEach((item, index) => {
+      const name = item.flow === 'salary' ? '工资' : item.category
+      counts.set(name, { count: (counts.get(name)?.count ?? 0) + 1, last: index })
+    })
+    // Ties go to the one used most recently.
+    const best = [...counts].sort((a, b) => b[1].count - a[1].count || b[1].last - a[1].last)[0]
+    if (best) return best[0]
+  }
   if (flow !== 'expense') {
     const recentSame = [...data.entries].reverse().find(item => item.flow === flow)?.category
     if (recentSame) return recentSame
@@ -145,6 +157,12 @@ export function parseQuickSentence(raw: string, data: Ledger, today: string): Pa
       foundAccounts.push({ id: acct.id, name: acct.name, pos: idx })
       continue
     }
+    // "微信" finds 微信零钱 and "银行卡" finds a debit card.
+    const short = accountShortNames(acct).find(name => text.includes(name))
+    if (short && !foundAccounts.some(found => found.id === acct.id)) {
+      foundAccounts.push({ id: acct.id, name: short, pos: text.indexOf(short) })
+      continue
+    }
     // A preset account such as 支付宝 is typed by its English name.
     const shown = english ? t(acct.name) : acct.name
     const at = shown === acct.name ? -1 : text.toLowerCase().indexOf(shown.toLowerCase())
@@ -161,10 +179,30 @@ export function parseQuickSentence(raw: string, data: Ledger, today: string): Pa
 
   const cleanText = text.replace(/[到转去向为从了元块，,。.\s]+/g, ' ').trim()
   const rule = matchMerchantRule(data, flow, cleanText || raw)
-  const category = rule?.category || guessCategory(flow, cleanText, raw)
+  const category = rule?.category || categoryFromHistory(data, flow, cleanText, today) || guessCategory(flow, cleanText, raw)
   const note = cleanText.slice(0, 120)
 
   return { flow, cents, category, date, note, accountId: accountId || rule?.accountId, toAccountId, ...(tags.length ? { tags } : {}) }
+}
+
+const kindShortNames: Partial<Record<string, string[]>> = { debit: ['银行卡', '借记卡'], cash: ['现金'], credit: ['信用卡'] }
+/** Shorter names people type for an account: the name without 零钱 / 余额 / 卡 suffixes, and common names for its kind. */
+function accountShortNames(account: { name: string; kind: string }) {
+  const names = [account.name.replace(/(零钱|余额|钱包|账户|卡)$/, ''), ...(kindShortNames[account.kind] ?? [])]
+  return [...new Set(names)].filter(name => name.length >= 2 && name !== account.name)
+}
+
+/** The category most often used in the last 90 days for an entry whose note appears in the text. */
+function categoryFromHistory(data: Ledger, flow: Flow, text: string, today: string) {
+  if (!text) return undefined
+  const since = moveDays(today, -90)
+  const counts = new Map<string, number>()
+  for (const entry of data.entries) {
+    const note = entry.note.trim()
+    if (entry.flow !== flow || entry.date < since || note.length < 2 || !text.includes(note)) continue
+    counts.set(entry.category, (counts.get(entry.category) ?? 0) + 1)
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0]
 }
 
 function englishFlow(text: string): Flow {

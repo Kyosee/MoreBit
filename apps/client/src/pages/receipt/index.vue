@@ -138,5 +138,5 @@ function remove() {
   </view><text v-else>{{t('该项资产已移除')}}</text>
 </PageShell></template>
 <style>
-.receipt-amount-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}.receipt-amount-head .field-label{margin:0}.suggest-chip{min-height:30px;padding:3px 10px;font-size:11px!important;background:var(--accent-soft)!important;color:var(--accent)!important;font-weight:600}
+.receipt-amount-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}.receipt-amount-head .field-label{margin:0}.suggest-chip{min-height:30px;padding:3px 10px;font-size:12px!important;background:var(--accent-soft)!important;color:var(--accent)!important;font-weight:600}
 </style>

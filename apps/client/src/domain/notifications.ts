@@ -64,6 +64,7 @@ export function collectDueReminders(data: Ledger, today: string): ReminderItem[]
   }
 
   const recurring = dueRecurring(data, today)
+  recurring.items = recurring.items.filter(item => !item.recorded)
   if (recurring.salary) {
     list.push({
       id: 'salary:' + recurring.salary.month,

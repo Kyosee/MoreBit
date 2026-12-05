@@ -383,9 +383,11 @@ function removeDebt(id: string) {
 
 <template>
   <PageShell :title="t('还款计划')" active="debts" parent="assets">
+    <template #more>
+      <button class="secondary" @click="irrOpen = !irrOpen">{{ irrOpen ? t('收起 IRR 测算') : t('分期真实年化') }}</button>
+    </template>
     <template #action>
       <view class="choices">
-        <button class="secondary" @click="irrOpen = !irrOpen">{{ irrOpen ? t('收起 IRR 测算') : t('分期真实年化') }}</button>
         <button class="primary" @click="toggleAddPanel">
           <AppIcon v-if="!(formOpen && !editingId)" class="button-icon" src="/static/ui/plus.svg" />
           {{ formOpen && !editingId ? t('收起表单') : t('新增还款计划') }}
@@ -726,14 +728,14 @@ function removeDebt(id: string) {
 .debt-form-panel { margin-bottom: 22px }
 .debt-form-actions { margin-bottom: 0 }
 .debt-filter-bar { justify-content: space-between; margin: 20px 0 16px }
-.debt-tab-count { margin-left: 5px; font-size: 11px; opacity: .8 }
+.debt-tab-count { margin-left: 5px; font-size: 12px; opacity: .8 }
 .debt-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px }
 .debt-card { display: flex; flex-direction: column; padding: 22px }
 .debt-card.settled { opacity: .88 }
 .debt-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px }
 .debt-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 3px }
-.debt-kind-tag { border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; font-size: 11px; color: var(--text-muted); font-weight: 500 }
-.debt-due-badge { flex: none; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 650; background: var(--surface-soft); color: var(--text-muted) }
+.debt-kind-tag { border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; font-size: 12px; color: var(--text-muted); font-weight: 500 }
+.debt-due-badge { flex: none; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 650; background: var(--surface-soft); color: var(--text-muted) }
 .debt-due-badge.tone-paid, .debt-due-badge.tone-settled { background: var(--accent-soft); color: var(--positive) }
 .debt-due-badge.tone-warn { background: var(--warm-soft); color: var(--warm-text) }
 .debt-due-badge.tone-overdue { background: var(--danger-soft); color: var(--negative) }
@@ -753,7 +755,7 @@ function removeDebt(id: string) {
 .debt-delete-notice .toolbar { margin-bottom: 0 }
 .debt-record-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border) }
 .debt-record-row:last-child { border-bottom: 0; padding-bottom: 0 }
-.debt-period-pill { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 5px; font-size: 11px; font-weight: 500; background: var(--surface-soft); color: var(--text-muted) }
+.debt-period-pill { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 5px; font-size: 12px; font-weight: 500; background: var(--surface-soft); color: var(--text-muted) }
 .record-undo-icon { width: 14px; height: 14px; margin-right: 4px }
 .debt-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 42px 20px }
 .debt-empty .primary { margin-top: 8px }

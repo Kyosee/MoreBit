@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import PageShell from '../../components/PageShell.vue'
 import { budget, saved } from '../../domain/finance'
 import { debtSummary } from '../../domain/debts'
-import { bookRecurring, dueRecurring, recurringCycleLabel } from '../../domain/recurring'
+import { bookRecurring, dueRecurring, markRecurringBooked, recurringCycleLabel } from '../../domain/recurring'
 import { edit, formatMoney, ledger, today, uuid } from '../../domain/store'
 import { go, notify } from '../../domain/navigation'
 import { uiArt, wishArt, wishIcon, wishIconTone } from '../../domain/finance-art'
@@ -23,10 +23,11 @@ const debtPct = computed(() => {
   return Math.max(0, Math.min(100, Math.round((1 - debts.value.totalRemaining / total) * 100)))
 })
 
-function quickBook(id: string, name: string) {
+// A bill already recorded by hand this cycle is only marked, so it is not booked twice.
+function quickBook(id: string, name: string, recorded: boolean) {
   try {
-    edit(data => bookRecurring(data, id, today.value, uuid()))
-    notify(t('已入账：{name}', { name: t(name) }))
+    edit(data => recorded ? markRecurringBooked(data, id, today.value) : bookRecurring(data, id, today.value, uuid()))
+    notify(recorded ? t('已标记入账：{name}', { name: t(name) }) : t('已入账：{name}', { name: t(name) }))
   } catch (err) {
     notify((err as Error).message)
   }
@@ -67,8 +68,8 @@ function quickBook(id: string, name: string) {
         <view class="plan-head"><view class="plan-icon blue"><AppIcon src="/static/ui/calendar-check.svg"/></view><text class="h2">{{t('周期账单')}}</text><text class="plan-count">{{ (ledger.recurring ?? []).length }}</text><view class="grow"/><button class="text-btn" @click="go('budget', { tab: 'recurring' })">{{t('管理')}}</button></view>
         <view v-if="!recurringDue.items.length" class="plan-empty"><image :src="uiArt('empty-plan')" mode="aspectFit"/><text class="meta">{{t('本月到期的账单都处理好了')}}</text></view>
         <view v-for="item in recurringDue.items.slice(0, 4)" :key="item.id" class="plan-row">
-          <view class="grow"><text class="strong">{{ t(item.name) }}</text><text class="meta">{{ recurringCycleLabel(item) }} · {{ dMoney(item.cents) }}</text></view>
-          <button class="secondary compact-btn" @click="quickBook(item.id, item.name)">{{t('入账')}}</button>
+          <view class="grow"><text class="strong">{{ t(item.name) }}</text><text class="meta">{{ item.recorded ? t('已记 {amount}（{date}）', { amount: dMoney(item.recorded.cents), date: item.recorded.date.slice(5) }) : recurringCycleLabel(item) + ' · ' + dMoney(item.cents) }}</text></view>
+          <button class="secondary compact-btn" @click="quickBook(item.id, item.name, !!item.recorded)">{{ item.recorded ? t('标记已入账') : t('入账') }}</button>
         </view>
       </view>
     </view>
@@ -107,7 +108,7 @@ function quickBook(id: string, name: string) {
 .plan-row:last-child{border-bottom:0}
 .plan-row .strong,.plan-row .meta{display:block}
 .bar-fill.violet{background:linear-gradient(90deg,#8f7bff,#6a4fd6)}
-.plan-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.plan-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .plan-link{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px;border-radius:20px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--card-shadow);font-size:13px;font-weight:700}
 .plan-link .plan-icon{width:44px;height:44px;border-radius:15px}
 @media(max-width:760px){.plan-grid{grid-template-columns:minmax(0,1fr)}}

@@ -2,7 +2,6 @@
 import { t } from '../../domain/i18n'
 import { uiArt } from '../../domain/finance-art'
 import {computed,ref,watch} from 'vue'
-import ListPager from '../../components/ListPager.vue'
 import PageShell from '../../components/PageShell.vue'
 import MonthSelector from '../../components/MonthSelector.vue'
 import Transactions from '../../components/Transactions.vue'
@@ -10,22 +9,59 @@ import {monthlyYields} from '../../domain/bookkeeping'
 import {formatMoney,ledger,today} from '../../domain/store'
 import {go} from '../../domain/navigation'
 const dMoney=(cents:number)=>formatMoney(cents)
-const tab=ref('资产'),page=ref(1)
+const tab=ref('资产'),infoOpen=ref(false)
+// Up to 20 holdings show at once; more appear on request instead of pages of four.
+const shownCount=ref(20)
 const month=ref(today.value.slice(0,7))
-watch(month,()=>{page.value=1})
+watch(month,()=>{shownCount.value=20})
 const rows=computed(()=>monthlyYields(ledger.value,month.value,today.value))
+const shownRows=computed(()=>rows.value.slice(0,shownCount.value))
+function estimateText(row:typeof rows.value[number]){
+  if(row.asset.type==='other')return t('按实际到账登记')
+  if(row.asset.rateUnknown)return t('未填写收益率')
+  if(row.info.floating)return t('净值型 · 分红按实收登记')
+  return row.info.reference?t('全月参考 {amount}', { amount: dMoney(row.info.estimate) }):t('全月估算 {amount}', { amount: dMoney(row.info.estimate) })
+}
 const totals=computed(()=>rows.value.reduce((sum,row)=>({received:sum.received+row.received,fixed:sum.fixed+(row.info.reference?0:row.info.estimate),reference:sum.reference+(row.info.reference?row.info.estimate:0)}),{received:0,fixed:0,reference:0}))
 </script>
-<template><PageShell :title="t('资产收益')" active="earnings" parent="assets"><template #action><view class="choices"><button class="primary" @click="go('payments',{month})">{{t('付息计划')}}</button><button class="secondary" @click="go('assets')">{{t('管理资产')}}</button></view></template>
-  <MonthSelector v-model="month"/>
-  <view class="summary-band earnings-summary"><view class="earnings-received" :class="{'long-value':dMoney(totals.received).length>12}"><view class="yield-icon"><AppIcon src="/static/ui/hand-coins.svg"/></view><text class="meta">{{t('本月实际到账')}}</text><text class="amount positive">{{dMoney(totals.received)}}</text><text class="meta">{{t('按到账日期计入本月收入与预算')}}</text></view><view class="earnings-estimates" :class="{'wide-values':[totals.fixed,totals.reference].some(value=>dMoney(value).length>12)}"><view class="estimate-row"><view><text class="meta">{{t('全月合同利息估算')}}</text><text class="value">{{dMoney(totals.fixed)}}</text></view><text class="estimate-tag">{{t('合同利率')}}</text></view><view class="estimate-row"><view><text class="meta">{{t('全月理财参考估算')}}</text><text class="value">{{dMoney(totals.reference)}}</text></view><text class="estimate-tag muted-tag">{{t('参考年化')}}</text></view><text class="meta yield-note">{{t('估算含本月后续日期，不会自动记为收入。')}}</text></view></view>
-  <view class="toolbar"><view class="seg"><button v-for="name in ['资产','到账']" :key="name" class="chip" :class="{on:tab===name}" :aria-pressed="tab===name" @click="tab=name">{{name==='资产'?t('各项资产'):t('到账记录')}}</button></view></view><view class="earnings-columns"><view v-if="tab==='资产'" class="panel"><view class="section-title"><text>{{t('各项资产')}}</text><text class="meta">{{t('{length} 项', { length: rows.length })}}</text></view>
-    <view v-for="row in rows.slice((page-1)*4,page*4)" :key="row.asset.id" class="yield-asset"><button class="row" :class="{'long-value':dMoney(row.received).length>12}" @click="go('holding',{id:row.asset.id})"><view class="yield-asset-icon"><AppIcon src="/static/ui/assets.svg"/></view><view class="stack grow"><text class="name" :title="t(row.asset.name)">{{t(row.asset.name)}}</text><text class="meta">{{t(row.asset.institution)}}</text></view><view class="stack yield-number"><text class="meta">{{t('本月到账')}}</text><text class="strong num">{{dMoney(row.received)}}</text></view></button><view class="yield-asset-footer"><view><text class="meta">{{row.asset.type==='other'?t('仅记录金额 · 收益按实际到账登记'):row.asset.rateUnknown?t('未填写收益率，暂无估算'):row.info.floating?t('净值型 · 分红按实收登记'):(row.info.reference?t('全月参考 '):t('全月估算 '))+dMoney(row.info.estimate)}}</text><text class="yield-budget-state">{{row.info.floating?t('浮盈未计入可花预算'):row.asset.include?t('计入均摊预算'):t('未计入均摊预算')}}</text></view><button class="text-btn" @click="go('receipt',{id:row.asset.id})"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>{{t('登记到账')}}</button></view></view>
-    <ListPager v-model="page" :total="rows.length" :size="4"/><view v-if="!rows.length" class="empty"><image class="empty-art" :src="uiArt('empty-assets')" mode="aspectFit"/>{{ledger.holdings.length?t('该月份暂无持有资产'):t('添加存款或理财，开始记录第一份收益。')}}<view class="toolbar"><button class="primary" @click="go('holding-edit')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>{{t('新增资产')}}</button></view></view>
-  </view><view v-else class="panel"><view class="section-title"><text>{{t('到账记录')}}</text><text class="meta">{{t('点击查看详情')}}</text></view><Transactions :month="month" filter="yield" grouped paginated/></view></view>
+<template><PageShell :title="t('收益到账')" active="earnings" section="earnings">
+  <view class="panel earnings-summary">
+    <view class="line"><text class="meta">{{t('本月实际到账')}}</text><button class="icon-button earnings-info" :aria-label="t('口径说明')" :aria-expanded="infoOpen" @click="infoOpen=!infoOpen"><AppIcon src="/static/ui/info.svg"/></button></view>
+    <view class="earnings-top"><text class="amount positive">{{dMoney(totals.received)}}</text><view class="earnings-estimates"><text class="meta">{{t('合同利息估算 {amount}', { amount: dMoney(totals.fixed) })}}</text><text class="meta">{{t('理财参考估算 {amount}', { amount: dMoney(totals.reference) })}}</text></view></view>
+    <text v-if="infoOpen" class="meta earnings-note">{{t('按到账日期计入本月收入与预算')}} · {{t('估算含本月后续日期，不会自动记为收入。')}}</text>
+  </view>
+  <!-- Month and view on one line. -->
+  <view class="line earnings-controls"><MonthSelector v-model="month"/><view class="seg"><button v-for="name in ['资产','到账']" :key="name" class="chip" :class="{on:tab===name}" :aria-pressed="tab===name" @click="tab=name">{{name==='资产'?t('各项资产'):t('到账记录')}}</button></view></view>
+  <view class="earnings-columns">
+    <view class="panel earnings-assets" :class="{'tab-hidden':tab!=='资产'}"><view class="section-title"><text>{{t('各项资产')}}</text><text class="meta">{{t('{length} 项', { length: rows.length })}}</text></view>
+      <view v-for="row in shownRows" :key="row.asset.id" class="yield-row">
+        <button class="yield-main" @click="go('holding',{id:row.asset.id})"><view class="stack grow"><view class="line yield-title"><text class="name" :title="t(row.asset.name)">{{t(row.asset.name)}}</text><text class="budget-tag" :class="{off:!row.asset.include||row.info.floating}">{{row.info.floating?t('浮盈不计预算'):row.asset.include?t('计入预算'):t('不计预算')}}</text></view><text class="meta">{{[t(row.asset.institution), estimateText(row)].filter(Boolean).join(' · ')}}</text></view><view class="stack yield-number"><text class="strong num">{{dMoney(row.received)}}</text><text class="meta">{{t('本月到账')}}</text></view></button>
+        <button class="icon-button yield-add" :aria-label="t('登记到账')" :title="t('登记到账')" @click="go('receipt',{id:row.asset.id})"><AppIcon src="/static/ui/plus.svg"/></button>
+      </view>
+      <view v-if="rows.length>shownCount" class="toolbar"><button class="secondary" @click="shownCount+=20">{{t('继续查看 {0} 项', { '0': rows.length-shownCount })}}</button></view>
+      <view v-if="!rows.length" class="empty"><image class="empty-art" :src="uiArt('empty-assets')" mode="aspectFit"/>{{ledger.holdings.length?t('该月份暂无持有资产'):t('添加存款或理财，开始记录第一份收益。')}}<view class="toolbar"><button class="primary" @click="go('holding-edit')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>{{t('新增资产')}}</button></view></view>
+    </view>
+    <view class="panel earnings-records" :class="{'tab-hidden':tab!=='到账'}"><view class="section-title"><text>{{t('到账记录')}}</text><text class="meta">{{t('点击查看详情')}}</text></view><Transactions :month="month" filter="yield" grouped paginated/></view>
+  </view>
 </PageShell></template>
 <style>
-.earnings-summary{display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:center;padding:28px 30px}.yield-icon{width:39px;height:39px;border-radius:12px;background:var(--accent-soft);display:grid;place-items:center;margin-bottom:15px}.yield-icon image,.yield-icon .app-icon{width:21px;height:21px}.earnings-received .amount{margin:6px 0 7px;font-size:41px;color:var(--accent)}.earnings-received>.meta{font-size:11px}.earnings-estimates{border-left:1px solid var(--border);padding-left:32px}.estimate-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0}.estimate-row .value{display:block;font-size:23px;font-weight:600}.estimate-row .meta{font-size:11px}.estimate-tag{padding:3px 7px;color:var(--text-muted);background:var(--accent-soft);border-radius:5px;font-size:10px;flex:none}.muted-tag{background:var(--surface-soft);color:var(--text-muted)}.yield-note{font-size:10px;margin-top:7px}.earnings-columns{align-items:start}.yield-asset{padding:6px 0 18px;border-bottom:1px solid var(--border)}.yield-asset:last-child{border-bottom:0;padding-bottom:0}.yield-asset>.row{border:0;gap:12px;padding:11px 0 15px}.yield-asset .name{font-size:14px}.yield-asset .meta{font-size:11px}.yield-asset-icon{width:37px;height:37px;background:var(--surface-soft);border-radius:11px;display:grid;place-items:center;flex:none}.yield-asset-icon image,.yield-asset-icon .app-icon{width:19px;height:19px;opacity:.7}.yield-number{text-align:right;flex:none}.yield-number .strong{font-size:19px}.yield-asset-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface-soft);border-radius:10px;padding:11px 13px}.yield-budget-state{font-size:10px;color:var(--text-muted)}.yield-asset-footer .text-btn{font-size:11px;flex:none;min-height:30px}
-@media(max-width:600px){.earnings-summary{gap:20px;grid-template-columns:minmax(0,1fr);padding:24px}.earnings-received{position:relative}.yield-icon{position:absolute;right:0;top:8px;width:49px;height:49px;border-radius:16px}.yield-icon image,.yield-icon .app-icon{width:25px;height:25px}.earnings-received .amount{font-size:37px;max-width:calc(100% - 50px)}.earnings-estimates{padding-left:0;border-left:0;padding-top:16px;border-top:1px solid var(--border);display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}.estimate-row{display:block;padding:0}.estimate-row .value{font-size:21px;margin:3px 0}.estimate-tag{display:inline-block;font-size:9px}.yield-note{grid-column:1/-1}.earnings-columns{gap:20px}.yield-asset>.row{gap:9px}.yield-number .strong{font-size:18px}.yield-asset-footer{padding:10px}}
-.yield-asset .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.yield-asset .row>.grow>.meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.yield-asset-footer>view{min-width:0}.yield-number{max-width:50%;min-width:0}.yield-asset>.row.long-value{display:grid;grid-template-columns:37px minmax(0,1fr);gap:5px 12px}.yield-asset>.row.long-value .yield-asset-icon{grid-row:1/3}.yield-asset>.row.long-value .yield-number{grid-column:2;max-width:none;text-align:left}.yield-asset>.row.long-value .yield-number .meta{display:none}.yield-asset>.row.long-value .yield-number .strong{font-size:16px;white-space:nowrap}.earnings-received.long-value .amount{font-size:clamp(20px,3vw,34px)}@media(max-width:600px){.earnings-received.long-value .yield-icon{display:none}.earnings-received.long-value .amount{max-width:100%;font-size:clamp(20px,5.5vw,30px);white-space:nowrap}.earnings-estimates.wide-values{grid-template-columns:minmax(0,1fr)}.earnings-estimates.wide-values .value{font-size:20px}.earnings-estimates.wide-values .estimate-tag{display:none}}
+.earnings-summary{display:grid;gap:2px;margin-bottom:12px}
+.earnings-info{color:var(--text-faint)}.earnings-info .app-icon{width:18px;height:18px}
+.earnings-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.earnings-top .amount{font-size:28px;color:var(--accent)}
+.earnings-estimates{display:grid;gap:2px;text-align:right}
+.earnings-note{margin-top:6px}
+.earnings-controls{flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.earnings-columns{display:grid;gap:16px;align-items:start}
+.yield-row{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--border)}.yield-row:last-child{border-bottom:0}
+.yield-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:60px;padding:8px 0;text-align:left}
+.yield-title{justify-content:flex-start;gap:6px;min-width:0}.yield-title .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.yield-main .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.budget-tag{flex:none;font-size:12px;line-height:1.5;padding:0 6px;border-radius:6px;background:var(--accent-soft);color:var(--accent-strong)}.budget-tag.off{background:var(--surface-soft);color:var(--text-muted)}
+.yield-number{flex:none;max-width:45%;text-align:right}.yield-number .strong{font-size:16px}
+.yield-add{flex:none;color:var(--accent-strong)}
+/* Wide screens show both lists side by side instead of tabs. */
+@media(min-width:1100px){.earnings-columns{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.earnings-controls .seg{display:none}.tab-hidden{display:block}}
+@media(max-width:1099px){.tab-hidden{display:none}}
+@media(max-width:600px){.earnings-top .amount{font-size:26px}.earnings-estimates{text-align:left}}
 </style>

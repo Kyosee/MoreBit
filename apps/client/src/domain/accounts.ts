@@ -264,6 +264,19 @@ export function receivableSummary(data: Ledger, today: string) {
   return { lent, collected, outstanding: Math.max(0, lent - collected), rows }
 }
 
+/** The account most recently used for this category (and type), if it is still open. */
+export function accountForCategory(data: Ledger, category: string, flow?: string): string | undefined {
+  const activeIds = new Set((data.accounts ?? []).filter(item => !item.archived).map(item => item.id))
+  let fallback: string | undefined
+  for (let index = data.entries.length - 1; index >= 0; index--) {
+    const entry = data.entries[index]
+    if (entry.category !== category || !entry.accountId || !activeIds.has(entry.accountId)) continue
+    if (!flow || entry.flow === flow) return entry.accountId
+    fallback ??= entry.accountId
+  }
+  return fallback
+}
+
 export function preferredAccountId(data: Ledger): string {
   const active = (data.accounts ?? []).filter(item => !item.archived).sort((a, b) => a.order - b.order)
   if (!active.length) return ''

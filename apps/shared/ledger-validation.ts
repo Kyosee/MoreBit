@@ -75,6 +75,7 @@ export function validateChange(change:any) {
     &&(value.tags===undefined||Array.isArray(value.tags)&&value.tags.length<=10&&value.tags.every((tag:any)=>text(tag,24)))
     &&(value.reimburse===undefined||['pending','done'].includes(value.reimburse))
     &&(value.wishId===undefined||id(value.wishId))&&(value.debtId===undefined||id(value.debtId))
+    &&(value.refundOf===undefined||id(value.refundOf))
     &&(value.currency===undefined||text(value.currency,8))
     &&(value.originalCents===undefined||cash(value.originalCents,1))
     &&(value.attachment===undefined||text(value.attachment,50000,1))

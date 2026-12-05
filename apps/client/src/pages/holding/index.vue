@@ -57,6 +57,33 @@ const activeWishes = computed(() => ledger.value.wishes.filter(item => item.stat
 
 const needsMature = computed(() => Boolean(asset.value && asset.value.end && asset.value.end <= today.value && asset.value.status !== 'matured'))
 
+type HoldingAction = { id: 'receipt' | 'daily' | 'amount' | 'nav' | 'payments'; label: string; primary?: boolean }
+/** The main action follows the kind of asset; the others stay one tap away. */
+const holdingActions = computed<HoldingAction[]>(() => {
+  const item = asset.value
+  if (!item || item.status === 'matured') return []
+  const floating = Boolean(info.value?.floating)
+  const receipt: HoldingAction = { id: 'receipt', label: floating ? t('登记分红到账') : t('登记到账') }
+  const daily: HoldingAction = { id: 'daily', label: t('记录每日收益') }
+  const amount: HoldingAction = { id: 'amount', label: t('更新当前金额') }
+  const list: HoldingAction[] = floating ? [{ id: 'nav', label: t('更新净值'), primary: true }, receipt, daily]
+    : item.type === 'term' || item.type === 'bond' ? [{ ...receipt, primary: true }, amount]
+    : item.type === 'wealth' ? [{ ...daily, primary: true }, amount, receipt]
+    : [{ ...amount, primary: true }, receipt, daily]
+  if (item.payment) list.push({ id: 'payments', label: t('付息计划') })
+  return list
+})
+const actionOpen = (action: HoldingAction['id']) => action === 'daily' ? dailyOpen.value : action === 'amount' ? amountOpen.value : action === 'nav' ? updatingNav.value : false
+function runAction(action: HoldingAction['id']) {
+  if (action === 'receipt') { go('receipt', { id: id.value }); return }
+  if (action === 'payments') { go('payments', { id: id.value }); return }
+  const open = !actionOpen(action)
+  dailyOpen.value = action === 'daily' && open
+  amountOpen.value = action === 'amount' && open
+  updatingNav.value = action === 'nav' && open
+}
+const quoteInfoOpen = ref(false)
+
 watch(asset, item => {
   if (!item) return
   if (!['term', 'demand', 'bond'].includes(item.type) && tab.value === '付息') tab.value = '资料'
@@ -194,13 +221,15 @@ function remove() {
   }
 }
 </script>
-<template><PageShell active="assets" :title="asset?.name||t('资产详情')" parent="assets"><template #action><button v-if="asset" class="secondary" @click="go('holding-edit',{id})">{{t('编辑资产')}}</button></template><view v-if="asset" class="limited">
-  <view class="holding-current"><text class="meta">{{info?.floating?t('持仓市值'):t('当前记录金额')}}</text><text class="amount">{{dMoney(info?.value??0)}}</text><text v-if="asset.amountOnly" class="meta">{{t('只记录金额，成本与收益可后续补充')}}</text></view>
-  <view class="holding-daily-panel"><view class="line"><view><text class="meta">{{t('{dailyDate} 收益', { dailyDate: dailyDate })}}</text><text class="h2">{{dailyInfo?.cents==null?t('待更新'):dMoney(dailyInfo.cents)}}</text><text v-if="dailyInfo?.cents!=null" class="meta">{{dailyInfo?.note}}</text></view><button class="secondary" @click="dailyOpen=!dailyOpen">{{dailyOpen?t('收起'):t('记录每日收益')}}</button></view>
-    <view v-if="dailyOpen" class="form-grid"><DateField v-model="dailyDate" :label="t('收益对应日期')" :start="asset.start" :end="today"/><label class="field"><text class="field-label">{{t('当日收益（元，亏损填负数）')}}</text><input v-model="dailyAmount" :placeholder="t('例如 12.34 或 -5.20')"/></label><text class="meta full">{{t('填写购买平台公布的这一天收益，同一天再次保存会修正原值。不会增加账户余额，也不会在到账时再算一次每日收益。')}}</text><text v-if="dailyError" class="error full">{{dailyError}}</text><button class="primary" @click="saveDaily">{{t('保存每日收益')}}</button></view>
+<template><PageShell active="assets" :title="asset?.name||t('资产详情')" parent="assets"><template #action><button v-if="asset" class="secondary" @click="go('holding-edit',{id})">{{t('编辑资产')}}</button></template><view v-if="asset" class="limited holding-layout"><view class="holding-main">
+  <view class="holding-current"><view class="holding-value"><text class="meta">{{info?.floating?t('持仓市值'):t('当前记录金额')}}</text><text class="amount">{{dMoney(info?.value??0)}}</text><text v-if="asset.amountOnly" class="meta">{{t('只记录金额，成本与收益可后续补充')}}</text></view><view class="holding-day"><text class="meta">{{t('{dailyDate} 收益', { dailyDate: dailyDate })}}</text><text class="h2">{{dailyInfo?.cents==null?t('待更新'):dMoney(dailyInfo.cents)}}</text><text v-if="dailyInfo?.cents!=null" class="meta">{{dailyInfo?.note}}</text></view></view>
+  <view v-if="holdingActions.length" class="holding-actions"><button v-for="action in holdingActions" :key="action.id" :class="action.primary?'primary':'secondary'" :aria-expanded="['daily','amount','nav'].includes(action.id)?actionOpen(action.id):undefined" @click="runAction(action.id)">{{action.label}}</button></view>
+  <view v-if="dailyOpen" class="holding-daily-panel">
+    <view class="form-grid"><DateField v-model="dailyDate" :label="t('收益对应日期')" :start="asset.start" :end="today"/><label class="field"><text class="field-label">{{t('当日收益（元，亏损填负数）')}}</text><input v-model="dailyAmount" :placeholder="t('例如 12.34 或 -5.20')"/></label><text class="meta full">{{t('填写购买平台公布的这一天收益，同一天再次保存会修正原值。不会增加账户余额，也不会在到账时再算一次每日收益。')}}</text><text v-if="dailyError" class="error full">{{dailyError}}</text><button class="primary" @click="saveDaily">{{t('保存每日收益')}}</button></view>
   </view>
-  <view v-if="!info?.floating&&asset.status!=='matured'" class="holding-daily-panel"><button class="text-btn" @click="amountOpen=!amountOpen">{{amountOpen?t('收起金额更新'):t('更新当前金额')}}</button><view v-if="amountOpen" class="form-grid"><label class="field"><text class="field-label">{{t('平台显示的当前金额（元）')}}</text><input v-model="currentAmount" type="digit"/></label><DateField v-model="amountDate" :label="t('金额对应日期')" :start="asset.start" :end="today"/><text class="meta full">{{t('只更新这笔资产的金额与日期，不重扣原资金账户。金额变化可能含本金进出，因此不会自动当作收益。')}}</text><text v-if="amountError" class="error full">{{amountError}}</text><button class="primary" @click="saveAmount">{{t('保存当前金额')}}</button></view></view>
-  <view v-if="asset.quote" class="notice holding-quote"><text>{{t(asset.quote.name)}} · {{asset.quote.code}} · {{asset.quote.auto?t('自动行情已开启'):t('手动更新')}}</text><text class="meta">{{t('{0} · {1}；仅供记录参考，实际收益以购买平台为准。', { '0': (asset.quote.kind==='stock'?t('腾讯财经'):t('天天基金')), '1': (asset.quote.date?t('数据日期 {date}', { date: asset.quote.date }):t('暂无自动行情日期')) })}}</text><button class="secondary" :disabled="marketRefreshing" @click="refreshMarketQuotes(true,id)">{{marketRefreshing?t('更新中…'):t('立即更新行情')}}</button><text v-if="marketErrors[id]" class="error" role="alert">{{marketErrors[id]}}</text><text v-else-if="marketMessage" class="meta" role="status">{{marketMessage}}</text></view>
+  <view v-if="amountOpen&&!info?.floating&&asset.status!=='matured'" class="holding-daily-panel"><view class="form-grid"><label class="field"><text class="field-label">{{t('平台显示的当前金额（元）')}}</text><input v-model="currentAmount" type="digit"/></label><DateField v-model="amountDate" :label="t('金额对应日期')" :start="asset.start" :end="today"/><text class="meta full">{{t('只更新这笔资产的金额与日期，不重扣原资金账户。金额变化可能含本金进出，因此不会自动当作收益。')}}</text><text v-if="amountError" class="error full">{{amountError}}</text><button class="primary" @click="saveAmount">{{t('保存当前金额')}}</button></view></view>
+  <!-- Quote status in one line; the source note sits behind the info button. -->
+  <view v-if="asset.quote" class="holding-quote"><view class="line"><text class="meta grow">{{asset.quote.kind==='stock'?t('腾讯财经'):t('天天基金')}} · {{asset.quote.code}} · {{asset.quote.date?t('数据日期 {date}', { date: asset.quote.date }):t('暂无自动行情日期')}} · {{asset.quote.auto?t('自动更新'):t('手动更新')}}</text><button class="icon-button quote-info" :aria-label="t('口径说明')" :aria-expanded="quoteInfoOpen" @click="quoteInfoOpen=!quoteInfoOpen"><AppIcon src="/static/ui/info.svg"/></button><button class="secondary compact-btn" :disabled="marketRefreshing" @click="refreshMarketQuotes(true,id)">{{marketRefreshing?t('更新中…'):t('更新行情')}}</button></view><text v-if="quoteInfoOpen" class="meta">{{t('{0} · {1}；仅供记录参考，实际收益以购买平台为准。', { '0': t(asset.quote.name), '1': asset.quote.code })}}</text><text v-if="marketErrors[id]" class="error" role="alert">{{marketErrors[id]}}</text><text v-else-if="marketMessage" class="meta" role="status">{{marketMessage}}</text></view>
   <view v-if="asset.rateUnknown" class="notice">{{t('已记录金额，收益率尚未填写。可点击“编辑资产”补充。')}}</view>
   <view v-if="asset.type==='other'" class="notice">{{t('这项资产仅记录金额，不估算收益。确定类型后，可在“编辑资产 → 更多设置”中修改。')}}</view>
   <view v-if="needsMature" class="notice mature-banner">
@@ -255,11 +284,6 @@ function remove() {
     </view>
   </view>
 
-  <view class="toolbar">
-    <button v-if="asset.status !== 'matured'" class="primary" @click="go('receipt',{id})">{{info?.floating?t('登记分红到账'):t('登记到账')}}</button>
-    <button v-if="info?.floating && asset.status !== 'matured'" class="secondary" @click="updatingNav=!updatingNav">{{updatingNav?t('收起估值'):t('更新净值')}}</button>
-    <button v-if="asset.payment && asset.status !== 'matured'" class="secondary" @click="go('payments',{id})">{{t('付息计划')}}</button>
-  </view>
   <view v-if="updatingNav&&info?.floating" class="quick-nav-box">
     <view class="quick-nav-row">
       <label class="field grow"><text class="field-label">{{t('最新单位净值 / 股价（当前 {price}，自动保留上次对比）', { price: asset.price })}}</text><input v-model="newPrice" type="digit" :placeholder="t('输入最新净值')" @confirm="quickUpdateNav"/></label>
@@ -267,6 +291,7 @@ function remove() {
     </view>
     <text v-if="navError" class="error">{{navError}}</text>
   </view>
+  </view><view class="holding-detail">
   <view class="seg holding-tabs"><button v-for="name in scheduled?['资料','到账','付息']:['资料','到账']" :key="name" class="chip" :class="{on:tab===name}" :aria-pressed="tab===name" @click="tab=name">{{name==='资料'?t('资产资料'):name==='到账'?t('收益到账（{length}）', { length: receipts.length }):t('付息计划（{length}）', { length: holdingSchedules.length })}}</button></view>
   <template v-if="tab==='资料'">
     <view v-if="navChart" class="panel nav-history-panel">
@@ -296,19 +321,25 @@ function remove() {
     <text v-if="!holdingSchedules.length" class="empty">{{t('当前持仓未配置周期付息计划或近期无付息节点')}}</text>
   </view>
   <button class="text-btn" @click="removing=!removing">{{t('删除资产')}}</button><view v-if="removing" class="notice"><text>{{t('同时删除该项资产的 {length} 笔到账记录，并重新计算预算。', { length: asset.receipts.length })}}</text><button class="danger" @click="remove">{{t('确认删除')}}</button></view>
-</view><text v-else class="empty">{{t('该项资产已移除')}}</text></PageShell></template>
+</view></view><text v-else class="empty">{{t('该项资产已移除')}}</text></PageShell></template>
 <style>
-.holding-current{display:grid;gap:6px;margin-bottom:18px}.holding-daily-panel{padding:14px 0;border-top:1px solid var(--border)}.holding-daily-panel>.line{flex-wrap:wrap;gap:12px}.holding-daily-panel>.line>view{display:grid;gap:5px}.holding-daily-panel .form-grid{margin-top:14px}
+.holding-current{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px;margin-bottom:12px}.holding-value,.holding-day{display:grid;gap:2px;min-width:0}.holding-day{text-align:right}
+.holding-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.holding-actions .primary,.holding-actions .secondary{padding:8px 12px;font-size:14px}
+.holding-daily-panel{padding:12px 0;margin-bottom:12px;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.quote-info{color:var(--text-faint)}.quote-info .app-icon{width:18px;height:18px}
+.holding-layout{display:block}
+@media(min-width:1100px){.page-content>.limited.holding-layout{max-width:1180px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}.holding-detail{border-left:1px solid var(--border);padding-left:28px}}
+@media(max-width:600px){.holding-day{text-align:left}}
 .mature-banner{margin-top:0}.mature-panel{margin:0 0 18px;background:var(--surface-soft)}
-.holding-quote{display:grid;gap:8px;margin-top:0}
+.holding-quote{display:grid;gap:4px;margin:0 0 12px;padding:6px 10px;border-radius:12px;background:var(--surface-soft)}.holding-quote>.line{gap:6px}
 .holding-tabs{width:100%;margin:2px 0 12px}.holding-tabs .chip{flex:1}.page-content .metric-list .pair>text{flex:1}.page-content .metric-list .pair>text:first-child{max-width:46%}.metric-list .pair.wide-value{flex-direction:column;align-items:stretch;gap:5px}.metric-list .pair.wide-value>text:last-child{white-space:nowrap}
 .quick-nav-box{padding:16px;margin:0 0 16px;background:var(--surface-soft);border:1px solid var(--border);border-radius:14px}.quick-nav-row{display:flex;align-items:flex-end;gap:10px}@media(max-width:480px){.quick-nav-row{flex-direction:column;align-items:stretch}}
 .nav-history-panel{margin:0 0 14px;padding:16px;display:grid;gap:10px}
 .nav-bars{display:flex;align-items:flex-end;gap:6px;height:126px;padding-top:4px;overflow-x:auto}
 .nav-bar-col{flex:1;min-width:34px;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
-.nav-bar-val{font-size:10px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.nav-bar-val{font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums}
 .nav-bar-track{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--border)}
 .nav-bar-fill{width:14px;max-width:70%;border-radius:5px 5px 0 0;background:var(--accent-fill)}
 .nav-bar-fill.down{background:var(--negative)}
-.nav-bar-date{font-size:10px;color:var(--text-muted);white-space:nowrap}
+.nav-bar-date{font-size:12px;color:var(--text-muted);white-space:nowrap}
 </style>

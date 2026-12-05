@@ -3,10 +3,18 @@ import { t } from '../domain/i18n'
 import { computed, ref, watch } from 'vue'
 import { flowLabels, saveEntry, transactions } from '../domain/bookkeeping'
 import { parseQuickSentence } from '../domain/convenience'
+import { accountForCategory, preferredAccountId } from '../domain/accounts'
 import { edit, formatMoney, ledger, today, uuid } from '../domain/store'
 import { go, menu, notify } from '../domain/navigation'
 
 const dMoney = (cents: number) => formatMoney(cents)
+// A sentence without an account uses the one 记一笔 would pick, and says so before saving.
+const quickAccountId = computed(() => {
+  const parsed = parsedQuick.value
+  if (!parsed) return ''
+  return parsed.accountId || accountForCategory(ledger.value, parsed.category, parsed.flow) || ledger.value.preferences.defaultAccountId || preferredAccountId(ledger.value)
+})
+const quickAccountName = computed(() => t((ledger.value.accounts ?? []).find(item => item.id === quickAccountId.value)?.name))
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -51,7 +59,7 @@ function quickRecord() {
         category: parsed.category,
         note: parsed.note,
         tags: parsed.tags,
-        accountId: parsed.accountId,
+        accountId: quickAccountId.value || undefined,
         toAccountId: parsed.toAccountId,
       }, today.value)
     })
@@ -94,7 +102,7 @@ function submitTop() {
 
       <view v-if="parsedQuick" class="palette-section">
         <button class="primary palette-quick-btn" @click="quickRecord">
-          {{t('快速记一笔：{0} · {category} {2}（{date}）', { '0': t(flowLabels[parsedQuick.flow]), category: t(parsedQuick.category), '2': (formatMoney(parsedQuick.cents, false)), date: parsedQuick.date })}}<template v-if="parsedQuick.tags?.length"> · {{ parsedQuick.tags.map(t=>'#'+t).join(' ') }}</template>
+          {{t('快速记一笔：{0} · {category} {2}（{date}）', { '0': t(flowLabels[parsedQuick.flow]), category: t(parsedQuick.category), '2': (formatMoney(parsedQuick.cents, false)), date: parsedQuick.date })}}<template v-if="quickAccountName"> · {{quickAccountName}}</template><template v-if="parsedQuick.tags?.length"> · {{ parsedQuick.tags.map(t=>'#'+t).join(' ') }}</template>
         </button>
       </view>
 
@@ -171,7 +179,7 @@ function submitTop() {
   margin-top: 14px;
 }
 .palette-label {
-  font-size: 11px;
+  font-size: 12px;
   margin-bottom: 4px;
 }
 .palette-quick-btn {

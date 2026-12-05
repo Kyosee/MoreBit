@@ -1,5 +1,5 @@
 import { currentLocale, t } from './i18n.ts'
-import { day, type Entry, type Flow, type Ledger, type RecurringItem } from './finance.ts'
+import { day, moveDays, type Entry, type Flow, type Ledger, type RecurringItem } from './finance.ts'
 import { saveEntry, salaryEntries } from './bookkeeping.ts'
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -51,9 +51,33 @@ function isDue(item: RecurringItem, today: string): boolean {
   return item.lastBookedMonth !== month && dueDate(month, item.dayOfMonth) <= today
 }
 
+const spending = (flow: string) => flow === 'expense' || flow === 'fixed'
+const earning = (flow: string) => flow === 'income' || flow === 'salary'
+
+/** An entry for the same category already recorded in this cycle, such as rent typed in 记一笔. */
+export function recordedInCycle(data: Ledger, item: RecurringItem, today: string): Entry | undefined {
+  const interval = item.interval ?? 'monthly'
+  const from = interval === 'weekly' ? moveDays(today, -6) : interval === 'yearly' ? today.slice(0, 4) + '-01-01' : today.slice(0, 7) + '-01'
+  const sameKind = (flow: string) => flow === item.flow || spending(flow) && spending(item.flow) || earning(flow) && earning(item.flow)
+  for (let index = data.entries.length - 1; index >= 0; index--) {
+    const entry = data.entries[index]
+    if (entry.category === item.category && sameKind(entry.flow) && entry.date >= from && entry.date <= today) return entry
+  }
+  return undefined
+}
+
+/** Marks this cycle as recorded without adding another entry. */
+export function markRecurringBooked(data: Ledger, id: string, today: string) {
+  const item = (data.recurring ?? []).find(row => row.id === id)
+  if (!item) throw Error(t('该账单模板已移除'))
+  item.lastBookedDate = today
+  if ((item.interval ?? 'monthly') !== 'weekly') item.lastBookedMonth = today.slice(0, 7)
+}
+
+/** Due items; `recorded` is an entry already in this cycle, so the item should be confirmed rather than booked again. */
 export function dueRecurring(data: Ledger, today: string) {
   const month = today.slice(0, 7)
-  const items = (data.recurring ?? []).filter(item => isDue(item, today))
+  const items = (data.recurring ?? []).filter(item => isDue(item, today)).map(item => ({ ...item, recorded: recordedInCycle(data, item, today) }))
   const plan = data.plans.find(item => item.id === month)
   const salary = plan && plan.salary > 0 && dueDate(month, plan.payday) <= today
     && !salaryEntries(data, month).length && !data.entries.some(entry => entry.id === 'salary-' + month)
@@ -128,6 +152,8 @@ export function autoBookDueRecurring(data: Ledger, today: string, newId: () => s
   const booked: Entry[] = []
   for (const item of data.recurring ?? []) {
     if (!item.autoBook || !isDue(item, today)) continue
+    // Already recorded by hand this cycle: mark it instead of adding a duplicate.
+    if (recordedInCycle(data, item, today)) { markRecurringBooked(data, item.id, today); continue }
     try {
       booked.push(bookRecurring(data, item.id, today, newId()))
     } catch { /* ignore already booked */ }

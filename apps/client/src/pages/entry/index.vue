@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '../../domain/i18n'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 // #ifdef H5
 import { h } from 'vue'
 // #endif
@@ -13,7 +13,7 @@ import AmountKeypad from '../../components/AmountKeypad.vue'
 import { moveDays, parseMoney, type Entry, type EntryTemplate, type Flow } from '../../domain/finance'
 import { evaluateAmountExpression, extractTagsFromNote, flowLabels, saveEntry } from '../../domain/bookkeeping'
 import { guessCategory } from '../../domain/categories'
-import { preferredAccountId } from '../../domain/accounts'
+import { accountForCategory, preferredAccountId } from '../../domain/accounts'
 import { saveDebt } from '../../domain/debts'
 import {
   applyTemplate,
@@ -23,14 +23,14 @@ import {
   deleteTemplate,
   detectTemplateSuggestions,
   frequentAmounts,
+  learnMerchantRule,
   matchMerchantRule,
   parseQuickSentence,
-  renameOrMergeCategory,
   saveTemplate,
   suggestDefaultCategory,
 } from '../../domain/convenience'
 import { edit, formatMoney, ledger, today, uuid } from '../../domain/store'
-import { back, go, notify } from '../../domain/navigation'
+import { back, go, notify, savedEntry } from '../../domain/navigation'
 
 const primaryFlows: { id: Flow; name: string }[] = [
   { id: 'expense', name: '支出' },
@@ -59,13 +59,46 @@ const baseCurrency = computed(() => ledger.value.preferences.currency || 'CNY')
 const entryCurrency = ref(baseCurrency.value)
 const attachment = ref('')
 const tagsText = ref('')
-const catMgrOpen = ref(false)
-const mergeTargetCat = ref('')
 const moreOpen = ref(false)
 const dMoney = (cents: number) => formatMoney(cents, false)
 
 const activeAccounts = computed(() => [...(ledger.value.accounts ?? [])].filter(item => !item.archived).sort((a, b) => a.order - b.order))
 const accountId = ref(ledger.value.preferences.defaultAccountId || preferredAccountId(ledger.value))
+// Until you pick an account yourself, it follows the account last used for the chosen category.
+const accountTouched = ref(false)
+watch(category, name => {
+  if (id.value || accountTouched.value || !name) return
+  const used = accountForCategory(ledger.value, name, flow.value)
+  if (used) accountId.value = used
+}, { immediate: true })
+// A refund can point at the expense it returns; picking one fills category, account, amount and note.
+const refundOf = ref(''), refundQuery = ref('')
+const refundCandidates = computed(() => {
+  if (flow.value !== 'refund' || id.value) return []
+  const since = moveDays(today.value, -30), term = refundQuery.value.trim().toLowerCase()
+  return ledger.value.entries
+    .filter(entry => (entry.flow === 'expense' || entry.flow === 'fixed') && entry.date >= since && entry.date <= today.value
+      && (!term || [entry.note, entry.category, t(entry.category)].some(text => text.toLowerCase().includes(term))))
+    .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12)
+})
+function pickRefundSource(source: Entry) {
+  if (refundOf.value === source.id) { refundOf.value = ''; return }
+  refundOf.value = source.id
+  category.value = source.category
+  if (source.accountId) { accountId.value = source.accountId; accountTouched.value = true }
+  amount.value = String(source.cents / 100)
+  note.value = t('退款：{name}', { name: source.note || t(source.category) }).slice(0, 120)
+}
+// A sentence filled in and then given another category teaches that category for its note.
+const parsedHint = ref<{ note: string; category: string; flow: Flow } | null>(null)
+const parsedAccountLabel = computed(() => {
+  const parsed = parsedSentence.value
+  if (!parsed) return ''
+  const find = (accountKey?: string) => activeAccounts.value.find(item => item.id === accountKey)
+  if (parsed.accountId) return t(find(parsed.accountId)?.name)
+  const current = find(accountId.value)
+  return current ? t('账户：沿用 {name}', { name: t(current.name) }) : ''
+})
 const toAccountId = ref('')
 const reimbursePending = ref(false)
 const syncDebt = ref(true)
@@ -119,6 +152,7 @@ const recentNotes = computed(() => {
 function changeFlow(next: Flow) {
   if (next === flow.value) return
   flow.value = next
+  refundOf.value = ''
   if (extraFlows.some(item => item.id === next) || next === 'adjust') showExtraFlows.value = true
   category.value = suggestDefaultCategory(ledger.value, next)
   if (next === 'transfer' && activeAccounts.value.length >= 2 && (!toAccountId.value || toAccountId.value === accountId.value)) {
@@ -135,9 +169,10 @@ function applyParsedSentence(saveNow: boolean) {
   date.value = parsed.date
   note.value = parsed.note
   tagsText.value = (parsed.tags ?? []).join(' ')
-  if (parsed.accountId) accountId.value = parsed.accountId
+  if (parsed.accountId) { accountId.value = parsed.accountId; accountTouched.value = true }
   if (parsed.toAccountId) toAccountId.value = parsed.toAccountId
   quickSentence.value = ''
+  parsedHint.value = saveNow || !parsed.note ? null : { note: parsed.note, category: parsed.category, flow: parsed.flow }
   if (saveNow) void submit()
 }
 
@@ -204,7 +239,14 @@ function useTemplate(tpl: EntryTemplate, saveNow = false) {
   amount.value = String(tpl.cents / 100)
   category.value = tpl.category
   note.value = tpl.note
-  if (tpl.accountId) accountId.value = tpl.accountId
+  if (tpl.accountId) { accountId.value = tpl.accountId; accountTouched.value = true }
+}
+function fillSuggestion(s: Omit<EntryTemplate, 'id' | 'pinned'>) {
+  flow.value = s.flow
+  amount.value = String(s.cents / 100)
+  category.value = s.category
+  note.value = s.note
+  if (s.accountId) { accountId.value = s.accountId; accountTouched.value = true }
 }
 
 function saveCurrentAsTemplate() {
@@ -244,7 +286,7 @@ function resolveCents(raw: string): number {
 }
 onLoad(options => {
   if (!options?.id) {
-    if (options?.accountId) accountId.value = String(options.accountId)
+    if (options?.accountId) { accountId.value = String(options.accountId); accountTouched.value = true }
     if (options?.toAccountId) toAccountId.value = String(options.toAccountId)
     if (options?.amount) amount.value = String(options.amount)
     if (options?.note) note.value = String(options.note)
@@ -307,21 +349,6 @@ function pickAttachment() {
 }
 // #endif
 
-function mergeCurrentCategory() {
-  try {
-    let cnt = 0
-    edit(data => {
-      cnt = renameOrMergeCategory(data, category.value, mergeTargetCat.value).updatedCount
-    })
-    category.value = mergeTargetCat.value.trim()
-    catMgrOpen.value = false
-    mergeTargetCat.value = ''
-    notify(t('已合并/重命名分类，同步更新 {cnt} 条记录', { cnt: cnt }))
-  } catch (err) {
-    notify((err as Error).message)
-  }
-}
-
 async function submit(another = false) {
   if (saved.value || missing.value) return
   try {
@@ -348,6 +375,7 @@ async function submit(another = false) {
       reimburse: flow.value === 'expense'
         ? (reimbursePending.value ? 'pending' : (existingEntry.value?.reimburse === 'pending' || existingEntry.value?.reimburse === 'done' ? 'done' : undefined))
         : undefined,
+      refundOf: flow.value === 'refund' ? (refundOf.value || existingEntry.value?.refundOf || undefined) : undefined,
     }
     saved.value = true
     edit(data => {
@@ -373,12 +401,20 @@ async function submit(another = false) {
         record.debtId = debtId
       }
       saveEntry(data, record, today.value, wasUpdated)
+      const hint = parsedHint.value
+      if (!wasUpdated && hint && hint.flow === record.flow && hint.category !== record.category && record.note) {
+        learnMerchantRule(data, hint.note.split(/\s+/)[0], record.flow, record.category, uuid())
+      }
     })
+    parsedHint.value = null
     notify(id.value ? t('流水已更新') : t('流水已保存'))
     const stayHere = another || (!wasUpdated && ledger.value.preferences.afterSave === 'stay')
     if (!stayHere) {
       if (!wasUpdated && ledger.value.preferences.afterSave === 'overview') go('overview')
-      else back('ledger')
+      else {
+        savedEntry.value = { id: entryId, created: !wasUpdated }
+        back('ledger')
+      }
       return
     }
     amount.value = ''; note.value = ''; tagsText.value = ''; error.value = ''; amountFocus.value = false; reimbursePending.value = false; attachment.value = ''
@@ -411,17 +447,31 @@ function remove() {
       <view class="quick-sentence-row">
         <AppIcon class="quick-sentence-icon" src="/static/ui/wand-sparkles.svg"/>
         <input v-model="quickSentence" :placeholder="t('一句话记账：昨天打车32.5微信')" @confirm="applyParsedSentence(true)" />
-        <button v-if="parsedSentence" class="primary quick-parse-btn" @click="applyParsedSentence(true)">{{t('保存')}}</button>
+        <button v-if="parsedSentence&&(parsedSentence.accountId||!activeAccounts.length)" class="primary quick-parse-btn" @click="applyParsedSentence(true)">{{t('保存')}}</button>
+        <button v-else-if="parsedSentence" class="primary quick-parse-btn" @click="applyParsedSentence(false)">{{t('填入确认')}}</button>
       </view>
       <view v-if="parsedSentence" class="quick-parse-preview">
-        <text class="meta">{{t(flowLabels[parsedSentence.flow])}} · {{t(parsedSentence.category)}} · {{dMoney(parsedSentence.cents)}} · {{parsedSentence.date}}<template v-if="parsedSentence.tags?.length"> · {{parsedSentence.tags.map(tag=>'#'+tag).join(' ')}}</template></text>
-        <button class="text-btn" @click="applyParsedSentence(false)">{{t('填入微调')}}</button>
+        <text class="meta">{{t(flowLabels[parsedSentence.flow])}} · {{t(parsedSentence.category)}} · {{dMoney(parsedSentence.cents)}} · {{parsedSentence.date}}<template v-if="parsedAccountLabel"> · {{parsedAccountLabel}}</template><template v-if="parsedSentence.note"> · {{t('备注「{note}」', { note: parsedSentence.note })}}</template><template v-if="parsedSentence.tags?.length"> · {{parsedSentence.tags.map(tag=>'#'+tag).join(' ')}}</template></text>
+        <button v-if="parsedSentence.accountId||!activeAccounts.length" class="text-btn" @click="applyParsedSentence(false)">{{t('填入微调')}}</button>
       </view>
     </view>
 
     <scroll-view v-if="!id && pinnedTemplates.length" scroll-x class="entry-templates"><view class="entry-template-row">
       <button v-for="tpl in pinnedTemplates" :key="tpl.id" class="tpl-chip" @click="useTemplate(tpl, true)"><text class="strong">{{t(tpl.name)}}</text><text class="num">{{dMoney(tpl.cents)}}</text></button>
     </view></scroll-view>
+    <!-- Without pinned templates, frequent combinations fill the form; the pin keeps one for one-tap saving. -->
+    <scroll-view v-else-if="!id && templateSuggestions.length" scroll-x class="entry-templates"><view class="entry-template-row">
+      <text class="entry-chip-label">{{t('常记')}}</text>
+      <view v-for="s in templateSuggestions.slice(0, 4)" :key="s.category+'-'+s.cents" class="tpl-chip suggestion-chip"><button class="suggestion-fill" @click="fillSuggestion(s)"><text class="strong">{{t(s.name)}}</text><text class="num">{{dMoney(s.cents)}}</text></button><button class="suggestion-pin" :aria-label="t('置顶为一键模板')" :title="t('置顶为一键模板')" @click="adoptTemplateSuggestion(s)"><AppIcon src="/static/ui/star.svg"/></button></view>
+    </view></scroll-view>
+
+    <view v-if="refundCandidates.length||refundQuery" class="refund-picker">
+      <view class="line"><text class="field-label">{{t('退的是哪一笔？')}}</text><input v-model="refundQuery" class="refund-search" maxlength="40" :placeholder="t('搜索近 30 天的支出')"/></view>
+      <scroll-view scroll-x class="entry-chip-scroll"><view class="entry-chip-row">
+        <button v-for="source in refundCandidates" :key="source.id" class="chip refund-chip" :class="{on:refundOf===source.id}" :aria-pressed="refundOf===source.id" @click="pickRefundSource(source)">{{t(source.note||source.category)}} · {{dMoney(source.cents)}} · {{source.date.slice(5)}}</button>
+        <text v-if="!refundCandidates.length" class="meta">{{t('没有匹配的支出')}}</text>
+      </view></scroll-view>
+    </view>
 
     <CategoryChooser v-if="flow!=='salary'&&flow!=='adjust'" :key="flow" v-model="category" :flow="flow"/>
 
@@ -438,7 +488,7 @@ function remove() {
         <view class="grow">
           <scroll-view scroll-x class="entry-chip-scroll"><view class="entry-chip-row">
             <text v-if="flow==='transfer'" class="entry-chip-label">{{t('转出')}}</text>
-            <button v-for="acct in activeAccounts" :key="'a-'+acct.id" class="chip" :class="{on:accountId===acct.id}" @click="accountId=accountId===acct.id?'':acct.id">{{t(acct.name)}}</button>
+            <button v-for="acct in activeAccounts" :key="'a-'+acct.id" class="chip" :class="{on:accountId===acct.id}" @click="accountId=accountId===acct.id?'':acct.id;accountTouched=true">{{t(acct.name)}}</button>
           </view></scroll-view>
           <scroll-view v-if="flow==='transfer'" scroll-x class="entry-chip-scroll"><view class="entry-chip-row">
             <text class="entry-chip-label">{{t('转入')}}</text>
@@ -482,7 +532,6 @@ function remove() {
           <!-- #endif -->
           <button v-if="attachment" class="text-btn" @click="attachment = ''">{{t('移除附图')}}</button>
           <button v-if="!id&&!missing" class="secondary compact-btn" @click="editingTplId='';saveAsTplOpen=!saveAsTplOpen">{{t('存为快捷模板')}}</button>
-          <button class="secondary compact-btn" @click="catMgrOpen = !catMgrOpen">{{t('重命名 / 合并分类')}}</button>
         </view>
         <image v-if="attachment" class="receipt-preview" :src="attachment" mode="aspectFit" />
         <view v-if="saveAsTplOpen" class="quick-sentence-row tpl-save-box">
@@ -500,15 +549,11 @@ function remove() {
             </view>
           </view>
         </view>
-        <view v-if="!id && templateSuggestions.length" class="field">
+        <view v-if="!id && templateSuggestions.length && pinnedTemplates.length" class="field">
           <text class="field-label">{{t('常记组合推荐（一键存为模板）')}}</text>
           <view class="choices">
             <button v-for="s in templateSuggestions" :key="s.category+'-'+s.cents" class="chip note-chip suggest" @click="adoptTemplateSuggestion(s)">+ {{t(s.name)}} · {{dMoney(s.cents)}}</button>
           </view>
-        </view>
-        <view v-if="catMgrOpen" class="quick-sentence-row tpl-save-box">
-          <input v-model="mergeTargetCat" maxlength="60" :placeholder="t('把「{category}」改为或并入…', { category: category })" />
-          <button class="secondary" @click="mergeCurrentCategory">{{t('批量更新')}}</button>
         </view>
       </view>
     </view>
@@ -556,10 +601,19 @@ function remove() {
 .quick-sentence-row input{flex:1;min-width:0;min-height:40px;height:40px;background:transparent;font-size:14px}
 .quick-parse-btn{min-height:36px!important;padding:6px 14px!important;font-size:13px!important;flex:none}
 .quick-parse-preview{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 2px 0}
+.refund-picker{display:grid;gap:6px;padding:10px 12px;border-radius:16px;background:var(--surface-soft)}
+.refund-picker .field-label{margin:0;flex:none}
+.refund-search{flex:1;min-width:0;height:36px;min-height:36px;padding:0 10px;border-radius:10px;background:var(--surface);font-size:13px}
+.refund-chip{background:var(--surface)!important;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.refund-chip.on{background:var(--accent-soft)!important;color:var(--accent-strong)!important}
 .entry-templates{width:100%;white-space:nowrap}
 .entry-template-row{display:inline-flex;gap:8px}
 .tpl-chip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 14px;border-radius:14px;background:var(--surface-soft);font-size:12px;line-height:1.3}
-.tpl-chip .num{color:var(--text-muted);font-size:11px}
+.tpl-chip .num{color:var(--text-muted);font-size:12px}
+.entry-template-row>*{flex:none}.entry-template-row .entry-chip-label{white-space:nowrap;align-self:center}
+.suggestion-chip{flex-direction:row;align-items:center;gap:4px;padding:0 4px 0 0;white-space:nowrap}
+.suggestion-fill{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 6px 8px 14px;min-height:44px;font-size:12px;line-height:1.3}
+.suggestion-pin{display:inline-flex;align-items:center;justify-content:center;width:32px;height:44px;color:var(--text-faint)}.suggestion-pin .app-icon{width:15px;height:15px}
 .entry-details{display:grid;gap:2px;border-top:1px solid var(--border);padding-top:8px}
 .entry-detail-row{display:flex;align-items:flex-start;gap:10px;padding:6px 0;min-width:0}
 .entry-detail-icon{width:18px;height:18px;margin-top:10px;color:var(--text-faint);flex:none}
@@ -574,7 +628,7 @@ function remove() {
 .entry-chip-label{font-size:12px;font-weight:700;color:var(--text-muted);padding-right:2px}
 .entry-note-input{width:100%;height:40px;min-height:40px;padding:0 12px;border-radius:12px;background:var(--surface-soft);font-size:14px}
 .recent-notes{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
-.note-chip{min-height:30px!important;padding:3px 11px!important;font-size:12px!important;background:var(--surface-soft);color:var(--text-main);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:999px}
+.note-chip{min-height:32px!important;padding:4px 12px!important;font-size:12px!important;background:var(--surface-soft);color:var(--text-main);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:999px}
 .note-chip.suggest{background:var(--accent-soft);color:var(--accent-strong)}
 .entry-more{border-top:1px solid var(--border);padding-top:6px}
 .entry-more-toggle{gap:6px;font-size:13px}
@@ -589,13 +643,13 @@ function remove() {
 .entry-danger .app-icon{width:16px;height:16px}
 
 .entry-dock{position:sticky;top:16px;display:grid;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:14px;box-shadow:var(--card-shadow)}
-.entry-amount{display:flex;align-items:center;gap:10px;padding:10px 6px 10px 14px;border-radius:18px;background:var(--surface-soft)}
+.entry-amount{display:flex;align-items:center;gap:10px;padding:4px 6px 4px 14px;min-height:56px;border-radius:18px;background:var(--surface-soft)}
 .entry-amount-cat{display:flex;flex-direction:column;min-width:0;max-width:40%}
-.entry-amount-flow{font-size:11px;font-weight:700;color:var(--text-muted)}
+.entry-amount-flow{font-size:12px;font-weight:700;color:var(--text-muted)}
 .entry-amount-name{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .entry-amount-value{flex:1;min-width:0;display:flex;align-items:baseline;justify-content:flex-end;gap:2px}
 .entry-currency{font-size:18px;font-weight:800;color:var(--text-muted)}
-.entry-amount-value input{flex:none;min-width:0;max-width:100%;height:48px;min-height:48px;font-size:34px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;background:transparent;border:0;padding:0;letter-spacing:-1px}
+.entry-amount-value input{flex:none;min-width:0;max-width:100%;height:46px;min-height:46px;font-size:34px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;background:transparent;border:0;padding:0;letter-spacing:-1px}
 .entry-amount.tone-out .entry-amount-value input{color:var(--text-main)}
 .entry-amount.tone-in .entry-amount-value input{color:var(--positive)}
 .entry-amount.tone-neutral .entry-amount-value input{color:var(--blue-text)}

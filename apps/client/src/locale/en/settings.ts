@@ -278,4 +278,9 @@ export default {
   '已导入 {added} 笔流水': 'Imported {added} transaction||Imported {added} transactions',
   '自动跳过重复 {duplicates} 笔': 'skipped {duplicates} duplicate||skipped {duplicates} duplicates',
   '忽略无效 {invalid} 笔': 'ignored {invalid} invalid row||ignored {invalid} invalid rows',
+  '批量更新分类': 'Update category',
+  '把「{from}」的 {count} 笔记录改为「{to}」？': 'Change {count} entry from "{from}" to "{to}"?||Change {count} entries from "{from}" to "{to}"?',
+  '重命名或合并分类（会改写这个分类的全部历史记录）': 'Rename or merge a category (rewrites every past entry in it)',
+  '原分类': 'Current category',
+  '新名称或要并入的分类': 'New name, or the category to merge into',
 } as Record<string, string>

@@ -2,10 +2,10 @@
   "pages": [
     { "path": "pages/overview/index", "style": { "navigationBarTitleText": "本月总览" } },
     { "path": "pages/ledger/index", "style": { "navigationBarTitleText": "账本" } },
-    { "path": "pages/assets/index", "style": { "navigationBarTitleText": "我的资产" } },
+    { "path": "pages/assets/index", "style": { "navigationBarTitleText": "存款与投资" } },
     { "path": "pages/accounts/index", "style": { "navigationBarTitleText": "资金账户" } },
-    { "path": "pages/earnings/index", "style": { "navigationBarTitleText": "资产收益" } },
-    { "path": "pages/payments/index", "style": { "navigationBarTitleText": "付息计划" } },
+    { "path": "pages/earnings/index", "style": { "navigationBarTitleText": "收益到账" } },
+    { "path": "pages/payments/index", "style": { "navigationBarTitleText": "付息与到期" } },
     { "path": "pages/debts/index", "style": { "navigationBarTitleText": "还款计划" } },
     { "path": "pages/statistics/index", "style": { "navigationBarTitleText": "收支统计" } },
     { "path": "pages/wishes/index", "style": { "navigationBarTitleText": "我的心愿" } },

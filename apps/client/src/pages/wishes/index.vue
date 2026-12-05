@@ -98,7 +98,7 @@ const pagedWishes = computed(() => visibleRows.value.slice((page.value - 1) * 4,
   display: inline-block;
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   line-height: 1.5;
   background: var(--accent-soft);

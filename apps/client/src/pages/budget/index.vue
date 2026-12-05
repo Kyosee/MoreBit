@@ -560,7 +560,7 @@ function removeTemplate(id: string) {
 .recurring-item.disabled { opacity: .68 }
 .recurring-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--surface); color: var(--accent); flex: none }
 .recurring-title-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 2px }
-.recurring-status { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600 }
+.recurring-status { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600 }
 .recurring-status.is-booked { background: var(--accent-soft); color: var(--positive) }
 .recurring-status.is-pending { background: var(--warm-soft); color: var(--warm-text) }
 .recurring-status.is-off { background: var(--surface); color: var(--text-muted); border: 1px solid var(--border) }

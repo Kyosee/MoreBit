@@ -4,7 +4,7 @@ import { day, isNav, moveDays, moveMonths, valuation, type Entry, type Flow, typ
 export type Transaction = {
   key: string; id: string; assetId?: string; date: string; name: string; note: string;
   category: string; flow: Flow | 'yield'; cents: number;
-  accountId?: string; toAccountId?: string; adjustDirection?: 'in' | 'out'; reimburse?: 'pending' | 'done'; tags?: string[];
+  accountId?: string; toAccountId?: string; adjustDirection?: 'in' | 'out'; reimburse?: 'pending' | 'done'; tags?: string[]; refundOf?: string;
   currency?: string; originalCents?: number
 }
 /** Chinese names that CSV files store and read back; show them through t(). */
@@ -59,9 +59,11 @@ export function evaluateAmountExpression(raw: string): number | null {
   return Number.isSafeInteger(total) && total > 0 && total < 1e13 ? total : null
 }
 
-export function selectTransactions(data: Ledger, month: string, options: { flow?: string; query?: string; category?: string; through?: string; accountId?: string } = {}) {
+/** `month` is YYYY-MM, or '' for every month; `since` keeps rows on or after that day. */
+export function selectTransactions(data: Ledger, month: string, options: { flow?: string; query?: string; category?: string; through?: string; since?: string; accountId?: string } = {}) {
   const query = options.query?.trim().toLocaleLowerCase() || ''
   return monthTransactions(data, month).filter(row => (!options.through || row.date <= options.through)
+    && (!options.since || row.date >= options.since)
     && (!options.category || row.category === options.category)
     && (!options.accountId || row.accountId === options.accountId || row.toAccountId === options.accountId)
     && (!query || [row.name, row.category, row.note, row.date, (row.cents / 100).toFixed(2), ...(row.tags ?? [])].some(value => value.toLocaleLowerCase().includes(query)))
@@ -97,11 +99,18 @@ export function cashflow(rows: Transaction[]) {
   return { income, grossExpense, refunds, expense, yieldIncome, fixed, reimbursePending, transfers, adjustments, net: income - expense, count: rows.length }
 }
 
+/** Spending per category. A refund linked to an expense (`refundOf`) is taken off its category. */
 export function categoryTotals(rows: Transaction[], direction: 'expense' | 'income') {
   const categories = new Map<string, { name: string; cents: number; count: number }>()
   for (const row of rows.filter(row => direction === 'expense' ? isExpense(row) && row.reimburse !== 'pending' : isIncome(row))) {
     const category = categories.get(row.category) || { name: row.category, cents: 0, count: 0 }
     category.cents += row.cents; category.count++; categories.set(row.category, category)
+  }
+  if (direction === 'expense') {
+    for (const row of rows) {
+      const category = row.flow === 'refund' && row.refundOf ? categories.get(row.category) : undefined
+      if (category) category.cents = Math.max(0, category.cents - row.cents)
+    }
   }
   const total = [...categories.values()].reduce((sum, item) => sum + item.cents, 0)
   return [...categories.values()].sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name))

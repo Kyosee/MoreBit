@@ -15,7 +15,8 @@ import { isDesktop } from '../../domain/webdav-transport'
 import { isHttpDav } from '../../domain/webdav'
 import type { Flow } from '../../domain/finance'
 import { categoryGroups } from '../../domain/categories'
-import { CURRENCIES, deleteMerchantRule, learnMerchantRule } from '../../domain/convenience'
+import { CURRENCIES, deleteMerchantRule, learnMerchantRule, renameOrMergeCategory } from '../../domain/convenience'
+import { categoryKey } from '../../domain/categories'
 import { clearAppPin, hasAppPin, setAppPin } from '../../domain/applock'
 import {
   exportLedgerJson,
@@ -226,6 +227,22 @@ function setAfterSave(next: 'back' | 'stay' | 'overview') {
 }
 function setColorScheme(mode: 'green_in' | 'red_in') {
   edit(data => { data.preferences.colorScheme = mode })
+}
+const mergeFrom = ref(''), mergeTo = ref('')
+async function mergeCategories() {
+  const from = categoryKey(mergeFrom.value).trim(), to = categoryKey(mergeTo.value).trim()
+  if (!from || !to || from === to) return
+  const count = ledger.value.entries.filter(entry => entry.category === from).length
+  const { confirm } = await uni.showModal({ title: t('批量更新分类'), content: t('把「{from}」的 {count} 笔记录改为「{to}」？', { from: t(from), count, to: t(to) }), confirmText: t('批量更新') })
+  if (!confirm) return
+  try {
+    let updated = 0
+    edit(data => { updated = renameOrMergeCategory(data, from, to).updatedCount })
+    mergeFrom.value = ''; mergeTo.value = ''
+    notify(t('已合并/重命名分类，同步更新 {cnt} 条记录', { cnt: updated }))
+  } catch (problem) {
+    notify((problem as Error).message)
+  }
 }
 function toggleHiddenGroup(name: string) {
   edit(data => {
@@ -618,6 +635,10 @@ async function toggleReminders(next: boolean) {
               <button v-for="g in groupNames" :key="g" class="chip" :class="{on: hiddenGroups.includes(g)}" @click="toggleHiddenGroup(g)">{{hiddenGroups.includes(g) ? t('已隐藏 · {g}', { g: t(g) }) : t(g)}}</button>
             </view>
           </view>
+          <view class="field">
+            <text class="field-label">{{t('重命名或合并分类（会改写这个分类的全部历史记录）')}}</text>
+            <view class="line merge-line"><input v-model="mergeFrom" class="control" maxlength="60" :placeholder="t('原分类')"/><text class="meta">→</text><input v-model="mergeTo" class="control" maxlength="60" :placeholder="t('新名称或要并入的分类')"/><button class="secondary" :disabled="!mergeFrom.trim()||!mergeTo.trim()" @click="mergeCategories">{{t('批量更新')}}</button></view>
+          </view>
           <view v-if="learnedRules.length" class="field">
             <view class="line">
               <text class="field-label">{{t('已学习的商户归类规则（{length} 条）', { length: learnedRules.length })}}</text>
@@ -792,7 +813,7 @@ async function toggleReminders(next: boolean) {
 </template>
 <style>
 .language-options{flex-wrap:wrap;gap:8px;justify-content:flex-start;margin:8px 0 20px}
-.settings-width{max-width:820px;margin:0 auto}.settings-tabs{margin-bottom:20px}.settings-tabs .chip{min-width:120px}.settings-count{margin-left:6px;font-size:11px}.theme-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.theme-option{text-align:left;min-width:0;padding:10px;border:2px solid var(--border);border-radius:13px;background:var(--surface)}.theme-option.selected{border-color:var(--accent);background:var(--accent-soft)}.theme-option>.strong{display:block;margin:10px 0 2px;font-size:13px}.theme-option>.meta{font-size:11px}.theme-preview{height:78px;border-radius:7px;display:flex;gap:10px;padding:9px;overflow:hidden;background:#f4f6fb}.preview-sidebar{width:18%;border-radius:3px;background:#d2ddef}.preview-content{flex:1;display:grid;gap:6px}.preview-content>view{background:#fff;border-radius:3px}.preview-content>view:first-child{background:#344f80}.preview-dark{background:#111827}.preview-dark .preview-sidebar{background:#344764}.preview-dark .preview-content>view{background:#232e43}.preview-dark .preview-content>view:first-child{background:#5275a8}.preview-system{background:linear-gradient(90deg,#f4f6fb 50%,#111827 50%)}.preview-system .preview-content>view:last-child{background:linear-gradient(90deg,#fff 32%,#232e43 32%)}.theme-note{margin-top:14px}.pref-stack{display:grid;gap:14px}.settings-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.settings-links button{background:var(--surface-soft);display:flex;flex-direction:column;align-items:center;gap:10px;padding:15px 4px;border-radius:12px;font-size:12px;color:var(--text-main)}.settings-links .app-icon{width:22px;height:22px;color:var(--accent)}.connection-address{margin-top:5px}.sync-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;background:var(--surface-soft);border-radius:12px;padding:16px;margin:18px 0}.sync-facts>view>text{display:block}.sync-policy{border-top:1px solid var(--border);padding-top:16px;margin-top:22px}.dav-form{gap:18px}.dav-form .toolbar{margin:0}.settings-width .notice .toolbar{margin-bottom:0}
+.settings-width{max-width:820px;margin:0 auto}.settings-tabs{margin-bottom:20px}.settings-tabs .chip{min-width:120px}.settings-count{margin-left:6px;font-size:12px}.theme-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.theme-option{text-align:left;min-width:0;padding:10px;border:2px solid var(--border);border-radius:13px;background:var(--surface)}.theme-option.selected{border-color:var(--accent);background:var(--accent-soft)}.theme-option>.strong{display:block;margin:10px 0 2px;font-size:13px}.theme-option>.meta{font-size:12px}.theme-preview{height:78px;border-radius:7px;display:flex;gap:10px;padding:9px;overflow:hidden;background:#f4f6fb}.preview-sidebar{width:18%;border-radius:3px;background:#d2ddef}.preview-content{flex:1;display:grid;gap:6px}.preview-content>view{background:#fff;border-radius:3px}.preview-content>view:first-child{background:#344f80}.preview-dark{background:#111827}.preview-dark .preview-sidebar{background:#344764}.preview-dark .preview-content>view{background:#232e43}.preview-dark .preview-content>view:first-child{background:#5275a8}.preview-system{background:linear-gradient(90deg,#f4f6fb 50%,#111827 50%)}.preview-system .preview-content>view:last-child{background:linear-gradient(90deg,#fff 32%,#232e43 32%)}.theme-note{margin-top:14px}.pref-stack{display:grid;gap:14px}.settings-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.settings-links button{background:var(--surface-soft);display:flex;flex-direction:column;align-items:center;gap:10px;padding:15px 4px;border-radius:12px;font-size:12px;color:var(--text-main)}.settings-links .app-icon{width:22px;height:22px;color:var(--accent)}.connection-address{margin-top:5px}.sync-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;background:var(--surface-soft);border-radius:12px;padding:16px;margin:18px 0}.sync-facts>view>text{display:block}.sync-policy{border-top:1px solid var(--border);padding-top:16px;margin-top:22px}.dav-form{gap:18px}.dav-form .toolbar{margin:0}.settings-width .notice .toolbar{margin-bottom:0}
 .backup-stack{display:grid;gap:18px}.backup-desc{margin:-6px 0 16px}.backup-actions{margin:14px 0 0;gap:10px}.file-pick-btn{min-height:36px;padding:7px 13px;font-size:12px}.backup-textarea{min-height:96px;font-size:13px}.backup-feedback{margin-top:10px;font-weight:600}.backup-preview{margin-top:16px;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--surface-soft)}.backup-preview-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px}.backup-preview-rows{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:grid;gap:5px}.backup-preview-caption{font-weight:600}.backup-preview-row .meta{line-height:1.5}.backup-restore-confirm{margin:16px 0 0}
 .profile-pill{display:inline-flex;align-items:center;gap:4px}.profile-add{display:flex;gap:10px;margin-top:10px;align-items:center}.profile-add input{flex:1}
 @media(max-width:480px){.theme-options{gap:7px}.theme-option{padding:7px}.theme-preview{height:62px;gap:5px;padding:6px}.theme-option>.meta{display:none}.settings-tabs{display:flex}.settings-tabs .chip{flex:1;min-width:0;padding-inline:8px;font-size:13px}.settings-width .panel{padding:19px 15px}.settings-links{grid-template-columns:repeat(2,minmax(0,1fr))}.settings-links button{flex-direction:row;padding:12px;font-size:12px}.dav-form{grid-template-columns:minmax(0,1fr);gap:15px}.backup-actions>.primary,.backup-actions>.secondary,.backup-actions>.danger{width:100%}}

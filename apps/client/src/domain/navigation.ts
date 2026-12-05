@@ -25,6 +25,8 @@ export function prepareNavigation(router: Router) {
 }
 // #endif
 export const commandPaletteOpen = ref(false)
+/** The entry 记一笔 just saved, so the ledger can scroll to it and offer undo when it is new. */
+export const savedEntry = ref<{ id: string; created: boolean } | null>(null)
 export function financeHomeModules(saved?: string[]): string[] {
   const available = ['actions', 'pending', 'bottom']
   if (!saved) return available
