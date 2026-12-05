@@ -6,7 +6,7 @@ import Transactions from '../../components/Transactions.vue'
 import MonthSelector from '../../components/MonthSelector.vue'
 import { edit, formatMoney, ledger, today, uuid } from '../../domain/store'
 import { day, parseMoney, type Entry } from '../../domain/finance'
-import { cashflow, confirmZeroDay, flowLabels, saveEntry, selectTransactions, type Transaction } from '../../domain/bookkeeping'
+import { cashflow, confirmZeroDay, flowLabels, saveEntry, selectTransactions, spentOn, type Transaction } from '../../domain/bookkeeping'
 import { commonExpenses } from '../../domain/categories'
 import { deleteFilterPreset, loadLedgerFilters, saveFilterPreset, saveSearchHistory, type FilterPreset } from '../../domain/convenience'
 import { exportTransactionsCsv } from '../../domain/backup'
@@ -72,6 +72,7 @@ onLoad(options => {
 })
 watch(filter, () => { category.value = '' }, { flush: 'sync' })
 const zeroToday = computed(() => ledger.value.zeroDays.includes(today.value))
+const spentToday = computed(() => spentOn(ledger.value, today.value))
 function confirmZero() {
   try {
     edit(data => confirmZeroDay(data, today.value))
@@ -247,7 +248,7 @@ function exportMonth() {
     <view class="ledger-month"><MonthSelector v-model="month"/><text class="meta">{{all.length}} 笔收支记录</text></view>
     <view class="stats ledger-summary"><view class="stat"><text class="meta"><text class="summary-dot"/>本月收入</text><text class="value positive">{{dMoney(totals.income)}}</text></view><view class="stat"><text class="meta"><text class="summary-dot expense-dot"/>本月净支出</text><text class="value">{{dMoney(totals.expense)}}</text></view><view class="stat"><text class="meta">本月结余</text><text class="value" :class="totals.net<0?'negative':''">{{dMoney(totals.net)}}</text></view></view>
     <text class="meta summary-note">支出 {{dMoney(totals.grossExpense)}}，已退回 {{dMoney(totals.refunds)}}。收益到账计入收入。<template v-if="totals.reimbursePending">待收回报销 {{dMoney(totals.reimbursePending)}}（不计入消费）。</template></text>
-    <view v-if="month===today.slice(0,7)" class="line zero-day-note"><text class="meta">{{zeroToday?'今天已确认没有支出，会计入心愿储蓄预测。':'今天没有花钱，也可以补全当天的记账记录。'}}</text><button class="text-btn" :disabled="zeroToday" @click="confirmZero">{{zeroToday?'已确认零支出':'确认今日零支出'}}</button></view>
+    <view v-if="month===today.slice(0,7)&&!spentToday" class="line zero-day-note"><text class="meta">{{zeroToday?'今天已确认没有支出，会计入心愿储蓄预测。':'今天没有花钱，也可以补全当天的记账记录。'}}</text><button class="text-btn" :disabled="zeroToday" @click="confirmZero">{{zeroToday?'已确认零支出':'确认今日零支出'}}</button></view>
     <view v-if="undoEntries" class="notice undo-bar"><text>已删除 {{undoEntries.length}} 笔流水</text><button class="primary compact-undo" @click="undoDelete">撤销删除</button></view>
     <view v-if="batchMode" class="notice batch-bar">
       <text class="strong">已选择 {{selectedIds.length}} 笔流水</text>

@@ -123,9 +123,12 @@ export function monthlyYields(data: Ledger, month: string, today: string) {
 }
 
 function validAmount(cents: number) { return Number.isSafeInteger(cents) && cents > 0 && cents < 1e13 }
+export function spentOn(data: Ledger, date: string) {
+  return data.entries.some(entry => entry.date === date && ['expense', 'fixed'].includes(entry.flow))
+}
 export function confirmZeroDay(data: Ledger, today: string) {
   if (!Number.isFinite(day(today))) throw Error('日期无效')
-  if (data.entries.some(entry => entry.date === today && ['expense', 'fixed'].includes(entry.flow))) throw Error('今天已有支出记录')
+  if (spentOn(data, today)) throw Error('今天已有支出记录')
   if (!data.zeroDays.includes(today)) data.zeroDays.push(today)
 }
 const allowedFlows: Flow[] = ['expense', 'income', 'salary', 'refund', 'fixed', 'transfer', 'borrow', 'lend', 'collect', 'adjust']

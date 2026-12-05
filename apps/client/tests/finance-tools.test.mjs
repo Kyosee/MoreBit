@@ -4,7 +4,7 @@ import { budget, emptyLedger, saved } from '../src/domain/finance.ts'
 import { achieveWish } from '../src/domain/wishes.ts'
 import { recordHoldingNav } from '../src/domain/holdings.ts'
 import { accountBalance, creditCardStatement, defaultCreditAccount, reconcileAccount } from '../src/domain/accounts.ts'
-import { confirmZeroDay, evaluateAmountExpression, saveEntry, selectTransactions } from '../src/domain/bookkeeping.ts'
+import { confirmZeroDay, evaluateAmountExpression, saveEntry, selectTransactions, spentOn } from '../src/domain/bookkeeping.ts'
 import { debtDueDate, debtSummary, deleteDebt, deleteRepayment, recordRepayment, saveDebt } from '../src/domain/debts.ts'
 import { bookRecurring, dueRecurring, saveRecurring, toggleRecurring } from '../src/domain/recurring.ts'
 import { exportLedgerJson, exportTransactionsCsv, importBillRows, parseBillCsv, parseLedgerBackup } from '../src/domain/backup.ts'
@@ -133,8 +133,10 @@ test('零支出确认只记一次，已有支出时拒绝，补录支出时自�
   confirmZeroDay(data, today)
   confirmZeroDay(data, today)
   assert.deepEqual(data.zeroDays, [today])
+  assert.equal(spentOn(data, today), false, '没有支出时账本页提供零支出确认')
   saveEntry(data, { id: 'lunch', date: today, cents: 2800, flow: 'expense', category: '午餐', note: '' }, today)
   assert.deepEqual(data.zeroDays, [])
+  assert.equal(spentOn(data, today), true, '已有支出时账本页隐藏零支出提示')
   assert.throws(() => confirmZeroDay(data, today), /已有支出/)
   assert.throws(() => confirmZeroDay(emptyLedger(), '2026-02-30'), /日期/)
 })
