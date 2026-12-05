@@ -75,7 +75,7 @@ function confirmSearch() {
 .category-toggle{gap:6px;font-size:12px!important;min-height:36px}
 .category-toggle .app-icon,.new-category .app-icon{width:16px;height:16px}
 .category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.category-tile{width:100%;min-width:0;min-height:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 2px;border-radius:16px;font-size:12px;font-weight:600;color:var(--text-main);text-align:center;white-space:normal;overflow-wrap:anywhere;transition:background-color .14s ease}
+.category-tile{width:100%;min-width:0;min-height:68px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding:6px 2px;border-radius:16px;font-size:12px;font-weight:600;color:var(--text-main);text-align:center;white-space:normal;overflow-wrap:anywhere;transition:background-color .14s ease}
 .category-icon{width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:13px;background:var(--accent-soft);color:var(--accent-strong);transition:transform .14s ease,box-shadow .14s ease}
 .category-icon .app-icon{width:19px;height:19px}
 .warm-icon{background:var(--coral-soft);color:var(--negative)}

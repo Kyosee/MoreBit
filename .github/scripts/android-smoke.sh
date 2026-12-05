@@ -22,7 +22,9 @@ for attempt in {1..12}; do
       echo 'Closing the unresponsive emulator launcher before checking MoreBit.'
       adb shell am force-stop com.google.android.apps.nexuslauncher
       adb shell am start -W -n app.morebit.mobile/.MainActivity
-    elif grep -Eq '总览|账本|记一笔|可花' "$RUNNER_TEMP/morebit-ui.xml"; then
+    # MoreBit follows the system language, and the emulator image is English.
+    elif grep -Fq 'package="app.morebit.mobile"' "$RUNNER_TEMP/morebit-ui.xml" &&
+      grep -Eq '总览|账本|记一笔|可花|text="(Overview|Ledger)"|Left to spend' "$RUNNER_TEMP/morebit-ui.xml"; then
       exit 0
     fi
   fi

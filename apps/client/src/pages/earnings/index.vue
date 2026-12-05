@@ -56,6 +56,8 @@ const totals=computed(()=>rows.value.reduce((sum,row)=>({received:sum.received+r
 .yield-row{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--border)}.yield-row:last-child{border-bottom:0}
 .yield-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:60px;padding:8px 0;text-align:left}
 .yield-title{justify-content:flex-start;gap:6px;min-width:0}.yield-title .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* The budget tag takes at most half the line, so a long tag cannot squeeze the name away. */
+.yield-title .name{flex:0 1 auto}.yield-title .budget-tag{max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .yield-main .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .budget-tag{flex:none;font-size:12px;line-height:1.5;padding:0 6px;border-radius:6px;background:var(--accent-soft);color:var(--accent-strong)}.budget-tag.off{background:var(--surface-soft);color:var(--text-muted)}
 .yield-number{flex:none;max-width:45%;text-align:right}.yield-number .strong{font-size:16px}

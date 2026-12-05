@@ -23,7 +23,7 @@ export default {
   '账本': 'Ledger',
   '资产': 'Assets',
   '计划': 'Plan',
-  '存款与投资': 'Savings & investments',
+  '存款与投资': 'Portfolio',
   '资金账户': 'Accounts',
   '收益到账': 'Payouts',
   '付息与到期': 'Interest & maturity',

@@ -287,7 +287,7 @@ export default {
   '账户：沿用 {name}': 'Account: {name} (as last time)',
   '填入确认': 'Fill in to check',
   '备注「{note}」': 'note "{note}"',
-  '常记': 'Frequent',
+  '常记': 'Quick picks',
   '置顶为一键模板': 'Pin as a one-tap template',
   '退的是哪一笔？': 'Which expense is refunded?',
   '搜索近 30 天的支出': 'Search the last 30 days',

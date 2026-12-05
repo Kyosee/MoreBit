@@ -65,7 +65,7 @@ export default {
   '核对到账': 'Check payout',
   '最近流水': 'Recent transactions',
   '{count} 笔': '{count} entry||{count} entries',
-  '全部流水': 'All transactions',
+  '全部流水': 'View all',
   '从今天的第一笔开始': "Start with today's first entry",
   '午饭、通勤，或者刚收到的工资。': 'Lunch, the commute, or the pay that just came in.',
   '记下第一笔': 'Add your first entry',

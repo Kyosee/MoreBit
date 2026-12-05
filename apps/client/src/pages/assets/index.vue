@@ -102,7 +102,7 @@ function holdingReturn(row:typeof assets.value[number]){
 .portfolio-total{display:grid;gap:4px;margin-bottom:12px}
 .portfolio-count{gap:2px}.portfolio-info{color:var(--text-faint)}.portfolio-info .app-icon{width:18px;height:18px}
 .portfolio-total .amount{overflow-wrap:anywhere;margin:0 0 6px}
-.portfolio-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.portfolio-breakdown>view{min-width:0}.portfolio-breakdown text{display:block}.portfolio-breakdown .meta{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.portfolio-breakdown .strong{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.portfolio-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.portfolio-breakdown>view{min-width:0}.portfolio-breakdown text{display:block}.portfolio-breakdown .meta{font-size:12px;line-height:1.35}.portfolio-breakdown>view{display:flex;flex-direction:column;justify-content:flex-end}.portfolio-breakdown .strong{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .portfolio-note{display:block;margin-top:6px}
 .portfolio-income{margin-top:10px;padding-top:8px;border-top:1px solid var(--border);gap:8px}
 .income-link{display:flex;align-items:baseline;gap:8px;flex:1;min-width:0;min-height:44px;text-align:left}.income-link .strong{font-size:16px;flex:none}.income-link .meta{flex:none}.income-link .income-count{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.income-link .inline-chevron{align-self:center;flex:none}

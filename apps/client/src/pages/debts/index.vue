@@ -748,6 +748,7 @@ function removeDebt(id: string) {
 .debt-card-actions { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--border); gap: 8px }
 .debt-card-actions .primary, .debt-card-actions .secondary { padding: 9px 14px; min-height: 38px; font-size: 13px }
 .debt-card-actions .text-btn { font-size: 13px; min-height: 38px }
+.debt-card-actions > * { white-space: nowrap }
 .debt-subpanel, .debt-history { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border) }
 .debt-subpanel .section-title, .debt-history .section-title { margin-bottom: 14px }
 .debt-subpanel-actions { margin-bottom: 0 }

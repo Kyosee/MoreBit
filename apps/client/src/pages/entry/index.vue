@@ -608,6 +608,7 @@ function remove() {
 .refund-chip.on{background:var(--accent-soft)!important;color:var(--accent-strong)!important}
 .entry-templates{width:100%;white-space:nowrap}
 .entry-template-row{display:inline-flex;gap:8px}
+.entry-templates .uni-scroll-view{scrollbar-width:none}.entry-templates .uni-scroll-view::-webkit-scrollbar{display:none}
 .tpl-chip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 14px;border-radius:14px;background:var(--surface-soft);font-size:12px;line-height:1.3}
 .tpl-chip .num{color:var(--text-muted);font-size:12px}
 .entry-template-row>*{flex:none}.entry-template-row .entry-chip-label{white-space:nowrap;align-self:center}

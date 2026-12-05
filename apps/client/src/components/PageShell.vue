@@ -12,6 +12,7 @@ onShow(applyPageAppearance)
 import { getCurrentInstance, onMounted, onUnmounted } from 'vue'
 const instance=getCurrentInstance()
 let observer:MutationObserver|undefined
+let resizer:ResizeObserver|undefined
 function accessibleButton(button:Element){
   button.setAttribute('role','button')
   button.setAttribute('tabindex',button.hasAttribute('disabled')?'-1':'0')
@@ -32,8 +33,21 @@ onMounted(()=>{
     }
   })
   observer.observe(shell,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']})
+  // A long title (often in English) keeps its room: page actions with an icon drop their label.
+  const header=shell.querySelector<HTMLElement>('.page-header'), title=header?.querySelector<HTMLElement>('.title')
+  if(header&&title&&typeof ResizeObserver!=='undefined'){
+    const fit=()=>{
+      header.classList.remove('icon-actions')
+      if(title.scrollWidth>title.clientWidth+1)header.classList.add('icon-actions')
+    }
+    // Measure in the next frame so the class change does not resize what is being observed.
+    resizer=new ResizeObserver(()=>requestAnimationFrame(fit))
+    resizer.observe(header)
+    const actions=header.querySelector('.page-actions')
+    if(actions)resizer.observe(actions)
+  }
 })
-onUnmounted(()=>observer?.disconnect())
+onUnmounted(()=>{observer?.disconnect();resizer?.disconnect()})
 // #endif
 // `section` names the page inside a tab group (账本 / 资产), so sibling pages show the same tabs.
 const props=defineProps<{ active: string; title: string; parent?: string; editing?: boolean; section?: string }>()

@@ -589,8 +589,8 @@ function removeTemplate(id: string) {
   .recurring-actions { width: 100%; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--border) }
 }
 @media (max-width: 480px) {
-  .budget-tabs .seg { width: 100%; display: flex }
-  .budget-tabs .chip { flex: 1; min-width: 0; font-size: 12px; padding-inline: 6px }
+  .budget-tabs .seg { width: 100%; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none }
+  .budget-tabs .chip { flex: 1 0 auto; font-size: 12px; padding-inline: 6px }
   .budget-layout .toolbar > .primary, .budget-layout .toolbar > .secondary { flex: 1; font-size: 13px; padding-inline: 12px }
   .budget-layout .metric-list .pair { font-size: 13px }
 }

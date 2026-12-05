@@ -320,7 +320,7 @@ function confirmRecurring(id: string, name: string) {
 .ob-dot.on{background:var(--accent)}
 .ob-dots .meta{margin-left:4px}
 .ob-chips{margin:12px 0}
-.pinned-tpl-bar{margin:0 0 12px;padding:14px 16px}.pinned-tpl-bar .section-title{margin-bottom:8px}
+.pinned-tpl-bar{margin:0 0 12px;padding:14px 16px}.pinned-tpl-bar .section-title{margin-bottom:8px}.pinned-tpl-bar .section-title>text:first-child{white-space:nowrap}
 .amount-fix{min-height:32px;padding:2px 0;font-size:12px;color:var(--accent-strong)}
 .overview-flow-stack{display:flex;flex-direction:column}
 .overview-top{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;align-items:stretch}
@@ -345,7 +345,7 @@ function confirmRecurring(id: string, name: string) {
 .budget-breakdown text:last-child{font-size:15px;font-weight:700;opacity:1;margin-top:3px;font-variant-numeric:tabular-nums}
 .budget-mobile-flow{display:none;color:#fff;text-align:left}
 .budget-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding-top:6px;border-top:1px solid rgba(255,255,255,.16);font-size:13px;opacity:.95}
-.budget-footer .text-btn{color:#fff;font-size:13px;min-height:44px;padding:4px 0 4px 8px;font-weight:700}
+.budget-footer .text-btn{color:#fff;font-size:13px;min-height:44px;padding:4px 0 4px 8px;font-weight:700;white-space:nowrap;flex:none}
 
 /* Cashflow side */
 .overview-cashflow{padding:22px 22px}
@@ -396,7 +396,7 @@ function confirmRecurring(id: string, name: string) {
 @media(max-width:900px){
   .overview-top,.overview-bottom{grid-template-columns:minmax(0,1fr)}
   .overview-cashflow,.asset-glance,.budget-breakdown,.overview-side{display:none}
-  .budget-mobile-flow{display:flex;align-items:center;gap:10px;text-align:left;margin-top:14px;width:100%;padding:0}
+  .budget-mobile-flow{display:flex;align-items:stretch;gap:10px;text-align:left;margin-top:14px;width:100%;padding:0}
   .budget-mobile-flow>view{flex:1;min-width:0;background:rgba(255,255,255,.14);border-radius:14px;padding:9px 12px}
   .budget-mobile-flow text{display:block;font-size:12px;opacity:.85}
   .budget-mobile-flow .num{font-size:16px;font-weight:750;opacity:1;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -412,6 +412,8 @@ function confirmRecurring(id: string, name: string) {
   .quick-actions text{font-size:12px;white-space:normal;line-height:1.25}
   .pinned-tpl-bar .choices{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.pinned-tpl-bar .chip{flex:none}
   .pending-item{flex-wrap:wrap}
+  /* The text keeps a readable width; long button labels move under it instead of squeezing it. */
+  .pending-item>.grow{flex:1 1 150px}
 }
 .budget-card.long-value .amount{font-size:clamp(20px,3.4vw,42px)}
 @media(max-width:900px){.budget-card.long-value .amount{font-size:clamp(20px,5.3vw,34px);white-space:nowrap}.budget-mobile-flow.wide-values{flex-wrap:wrap}}
