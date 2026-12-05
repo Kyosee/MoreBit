@@ -2,13 +2,15 @@
 
 <img src="apps/desktop/app-icon.png" width="144" height="144" alt="余点 MoreBit 应用 Logo：锦鲤与金色圆点">
 
+**简体中文** · [English](README.en.md)
+
 # 余点 MoreBit
 
 **每天余一点，心愿近一点。**
 
 本地优先的个人财务应用，轻松记录收支、管理资产、规划储蓄。
 
-[![最新版本](https://img.shields.io/github/v/release/Kyosee/MoreBit?style=flat-square&color=F36A3D&label=Release)](https://github.com/Kyosee/MoreBit/releases/latest) [![数据存储](https://img.shields.io/badge/数据-本机优先-557568?style=flat-square)](#数据与同步) [![可选同步](https://img.shields.io/badge/同步-WebDAV-64748B?style=flat-square)](#数据与同步) [![iOS 侧载](https://img.shields.io/badge/iOS-AltStore_Classic-64748B?style=flat-square)](#ios-侧载)
+[![Release](https://img.shields.io/github/v/release/Kyosee/MoreBit?style=flat-square&color=F36A3D&label=Release)](https://github.com/Kyosee/MoreBit/releases/latest) [![Storage: Local-first](https://img.shields.io/badge/Storage-Local--first-557568?style=flat-square)](#数据与同步) [![Sync: WebDAV](https://img.shields.io/badge/Sync-WebDAV-64748B?style=flat-square)](#数据与同步) [![iOS: AltStore Classic](https://img.shields.io/badge/iOS-AltStore_Classic-64748B?style=flat-square)](#ios-侧载)
 
 Android · iOS · Windows · macOS · Linux · Web · 微信小程序
 
