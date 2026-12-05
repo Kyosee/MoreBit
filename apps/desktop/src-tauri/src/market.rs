@@ -4,8 +4,13 @@ use std::time::Duration;
 fn quote_url(resource: &str, code: &str) -> Result<String, String> {
     let fund_code = code.len() == 6 && code.bytes().all(|byte| byte.is_ascii_digit());
     match resource {
-        "fund" | "fund-info" if fund_code => {
-            let endpoint = if resource == "fund" { "FundMNFInfo?FCODES=" } else { "FundMNDetailInformation?FCODE=" };
+        "fund" | "fund-info" | "fund-history" if fund_code => {
+            let endpoint = match resource {
+                "fund" => "FundMNFInfo?FCODES=",
+                "fund-info" => "FundMNDetailInformation?FCODE=",
+                // Money funds publish weekend income ahead; history holds the row for today.
+                _ => "FundMNHisNetList?IsShareNet=true&pageIndex=1&pagesize=20&FCODE=",
+            };
             Ok(format!("https://fundmobapi.eastmoney.com/FundMNewApi/{endpoint}{code}&deviceid=Wap&plat=Wap&product=EFund&version=2.0.0"))
         }
         "stock" if code.len() == 8 && (code.starts_with("sh") || code.starts_with("sz")) && code.as_bytes()[2..].iter().all(u8::is_ascii_digit) => {
@@ -46,6 +51,8 @@ mod tests {
                 let body = market_request(resource.into(), "000693".into()).await.unwrap();
                 assert!(body.contains("\"Success\":true") && body.contains("\"FCODE\":\"000693\""), "fund service returned no usable data");
             }
+            let body = market_request("fund-history".into(), "000693".into()).await.unwrap();
+            assert!(body.contains("\"Success\":true") && body.contains("\"FSRQ\""), "fund history returned no usable data");
             let body = market_request("stock".into(), "sh600036".into()).await.unwrap();
             assert!(body.contains("\"code\":0") && body.contains("\"sh600036\""));
         });
@@ -53,8 +60,10 @@ mod tests {
     #[test]
     fn restricts_requests_to_public_quote_endpoints() {
         assert!(quote_url("fund", "000693").unwrap().contains("FCODES=000693"));
+        let history = quote_url("fund-history", "000693").unwrap();
+        assert!(history.contains("FundMNHisNetList?") && history.contains("FCODE=000693&"));
         assert!(quote_url("stock", "sh600036").unwrap().contains("param=sh600036,"));
-        for (resource, code) in [("fund", "000693&x=1"), ("fund-info", "../"), ("stock", "hk00700"), ("https://example.com", "000693"), ("stock", "sh汉字")] {
+        for (resource, code) in [("fund", "000693&x=1"), ("fund-info", "../"), ("fund-history", "00069"),("stock", "hk00700"), ("https://example.com", "000693"), ("stock", "sh汉字")] {
             assert!(quote_url(resource, code).is_err());
         }
     }

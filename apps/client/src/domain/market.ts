@@ -2,7 +2,7 @@ import { day, isNav, type Holding, type QuoteBinding } from './finance.ts'
 import { recordHoldingNav } from './holdings.ts'
 
 export type MarketQuote = { kind: QuoteBinding['kind']; code: string; name: string; date: string; price?: number; rate?: number; incomePer10k?: number }
-export type MarketResource = 'fund-info' | 'fund' | 'stock'
+export type MarketResource = 'fund-info' | 'fund' | 'fund-history' | 'stock'
 export type MarketRequest = (resource: MarketResource, code: string) => Promise<unknown>
 
 export function marketCode(kind: QuoteBinding['kind'], raw: string): string {
@@ -18,7 +18,9 @@ export function marketCode(kind: QuoteBinding['kind'], raw: string): string {
 export function marketUrl(resource: MarketResource, code: string): string {
   if (resource === 'stock') return `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${marketCode('stock', code)},day,,,2,qfq`
   const fund = marketCode('fund', code)
-  return `https://fundmobapi.eastmoney.com/FundMNewApi/${resource === 'fund-info' ? 'FundMNDetailInformation?FCODE=' : 'FundMNFInfo?FCODES='}${fund}&deviceid=Wap&plat=Wap&product=EFund&version=2.0.0`
+  const endpoint = resource === 'fund-info' ? 'FundMNDetailInformation?FCODE='
+    : resource === 'fund-history' ? 'FundMNHisNetList?IsShareNet=true&pageIndex=1&pagesize=20&FCODE=' : 'FundMNFInfo?FCODES='
+  return `https://fundmobapi.eastmoney.com/FundMNewApi/${endpoint}${fund}&deviceid=Wap&plat=Wap&product=EFund&version=2.0.0`
 }
 
 function number(value: unknown, min: number, max = 1e12): number {
@@ -28,9 +30,28 @@ function number(value: unknown, min: number, max = 1e12): number {
   return parsed
 }
 
+/** Quotes carry China's trading date, which runs up to one day ahead of devices west of UTC+8. */
 function quoteDate(value: unknown, today: string): string {
-  if (typeof value !== 'string' || !Number.isFinite(day(value)) || value > today) throw Error('行情日期异常，已保留原记录')
-  return value
+  if (typeof value !== 'string' || !Number.isFinite(day(value)) || day(value) > day(today) + 1) throw Error('行情日期异常，已保留原记录')
+  return value > today ? today : value
+}
+
+function fundRow(code: string, payload: any) {
+  return Array.isArray(payload?.Datas) ? payload.Datas.find((item: any) => item?.FCODE === code) : undefined
+}
+
+/** Money funds publish weekend and holiday income in advance, so their latest row can be dated after today. */
+export function fundPublishedAhead(code: string, info: any, payload: any, today: string): boolean {
+  const row = fundRow(code, payload)
+  return typeof info?.Datas?.FTYPE === 'string' && info.Datas.FTYPE.startsWith('货币型') && typeof row?.PDATE === 'string' && row.PDATE > today
+}
+
+function moneyOnOrBefore(history: any, today: string) {
+  if (history?.Success !== true || !Array.isArray(history.Datas)) throw Error('基金行情暂不可用，请稍后重试；也可手动填写')
+  const row = history.Datas.filter((item: any) => typeof item?.FSRQ === 'string' && Number.isFinite(day(item.FSRQ)) && item.FSRQ <= today)
+    .sort((a: any, b: any) => b.FSRQ.localeCompare(a.FSRQ))[0]
+  if (!row) throw Error('行情日期异常，已保留原记录')
+  return { date: row.FSRQ as string, rate: number(row.LJJZ, 0, 100), incomePer10k: number(row.DWJZ, -10000, 10000) }
 }
 
 function quoteName(value: unknown): string {
@@ -38,16 +59,19 @@ function quoteName(value: unknown): string {
   return value.trim()
 }
 
-export function parseFundQuote(code: string, info: any, payload: any, today: string): MarketQuote {
+/** `history` is only needed when the money-fund row was published ahead of today. */
+export function parseFundQuote(code: string, info: any, payload: any, today: string, history?: any): MarketQuote {
   if (info?.Success !== true || payload?.Success !== true) throw Error('基金行情暂不可用，请稍后重试；也可手动填写')
   const product = info.Datas
-  const row = Array.isArray(payload.Datas) ? payload.Datas.find((item: any) => item?.FCODE === code) : undefined
+  const row = fundRow(code, payload)
   if (!product || product.FCODE !== code || !row || typeof product.FTYPE !== 'string') throw Error('未找到该基金，请核对代码与份额类别')
-  const base = { code, name: quoteName(row.SHORTNAME), date: quoteDate(row.PDATE, today) }
+  const name = quoteName(row.SHORTNAME)
   if (product.FTYPE.startsWith('货币型')) {
-    return { ...base, kind: 'money', rate: number(row.ACCNAV, 0, 100), incomePer10k: number(row.NAV, -10000, 10000) }
+    if (history !== undefined && fundPublishedAhead(code, info, payload, today)) return { kind: 'money', code, name, ...moneyOnOrBefore(history, today) }
+    if (typeof row.PDATE !== 'string' || row.PDATE > today) throw Error('行情日期异常，已保留原记录')
+    return { kind: 'money', code, name, date: quoteDate(row.PDATE, today), rate: number(row.ACCNAV, 0, 100), incomePer10k: number(row.NAV, -10000, 10000) }
   }
-  return { ...base, kind: 'fund', price: number(row.NAV, 0.000001) }
+  return { kind: 'fund', code, name, date: quoteDate(row.PDATE, today), price: number(row.NAV, 0.000001) }
 }
 
 export function parseStockQuote(code: string, payload: any, today: string): MarketQuote {
@@ -61,7 +85,8 @@ export async function fetchMarketQuote(kind: QuoteBinding['kind'], raw: string, 
   const code = marketCode(kind, raw)
   if (kind === 'stock') return parseStockQuote(code, await request('stock', code), today)
   const [info, data] = await Promise.all([request('fund-info', code), request('fund', code)])
-  return parseFundQuote(code, info, data, today)
+  const history = fundPublishedAhead(code, info, data, today) ? await request('fund-history', code) : undefined
+  return parseFundQuote(code, info, data, today, history)
 }
 
 export function quoteFitsHolding(holding: Holding, kind: QuoteBinding['kind']): boolean {

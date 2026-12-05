@@ -6,7 +6,7 @@ import { accountBalance } from '../src/domain/accounts.ts'
 import { ASSET_PRESETS, createHoldingWithFunding, updateHolding, settleMaturedHolding, rememberedAssetRate } from '../src/domain/holdings.ts'
 import { exportLedgerJson, parseLedgerBackup } from '../src/domain/backup.ts'
 import { validateChange } from '../../shared/ledger-validation.ts'
-import { marketCode, marketUrl, parseFundQuote, parseStockQuote, applyMarketQuote, sameQuoteTarget, collectMarketQuotes } from '../src/domain/market.ts'
+import { marketCode, marketUrl, parseFundQuote, parseStockQuote, applyMarketQuote, sameQuoteTarget, collectMarketQuotes, fetchMarketQuote } from '../src/domain/market.ts'
 
 const today = '2026-12-03'
 const asset = (extra = {}) => ({ id: 'h1', type: 'wealth', name: '现金理财', institution: '银行', principal: 1000000, rate: 0, rateUnknown: true, start: '2026-12-01', end: '', basis: 0, certificate: '银行卡 / 电子账户', renew: 0, reminder: null, include: false, method: 'reference', face: 0, units: 0, price: 0, previous: null, priceDate: today, receipts: [], cashManagement: true, ...extra })
@@ -61,6 +61,40 @@ test('行情缺失、异常、未来日期或错代码都拒绝，不将空值�
   assert.throws(() => parseFundQuote('000693', info('000694'), payload(), today))
   assert.throws(() => parseFundQuote('000693', info(), { Success: false, Datas: null }, today))
   assert.throws(() => parseFundQuote('110022', info('110022', '股票型'), payload({ FCODE: '110022', NAV: '0' }), today))
+})
+
+test('货币基金提前公布周末收益时，取今天及以前最近一天的收益，不报日期异常', async () => {
+  const saturday = '2026-12-05', calls = []
+  const history = { Success: true, Datas: [
+    { FSRQ: '2026-12-06', DWJZ: '0.2511', LJJZ: '0.9310' },
+    { FSRQ: '2026-12-05', DWJZ: '0.2511', LJJZ: '0.9340' },
+    { FSRQ: '2026-12-04', DWJZ: '0.2536', LJJZ: '0.9370' },
+  ] }
+  const ahead = payload({ PDATE: '2026-12-06', NAV: '0.2511', ACCNAV: '0.9310' })
+  const quote = await fetchMarketQuote('money', '000693', saturday, async resource => {
+    calls.push(resource)
+    return resource === 'fund-info' ? info() : resource === 'fund' ? ahead : history
+  })
+  assert.deepEqual(quote, { kind: 'money', code: '000693', name: '建信现金添利货币A', date: saturday, rate: .934, incomePer10k: .2511 })
+  assert.deepEqual(calls.sort(), ['fund', 'fund-history', 'fund-info'])
+  assert.throws(() => parseFundQuote('000693', info(), ahead, saturday, { Success: true, Datas: [history.Datas[0]] }), /行情日期异常/)
+  assert.throws(() => parseFundQuote('000693', info(), ahead, saturday, { Success: false, Datas: null }))
+  assert.throws(() => parseFundQuote('000693', info(), ahead, saturday, { Success: true, Datas: [{ ...history.Datas[1], LJJZ: '--' }] }))
+  calls.length = 0
+  await fetchMarketQuote('money', '000693', today, async resource => { calls.push(resource); return resource === 'fund-info' ? info() : payload() })
+  assert.equal(calls.includes('fund-history'), false, '当天收益已公布时不多发请求')
+  const url = marketUrl('fund-history', '000693')
+  assert.ok(url.startsWith('https://fundmobapi.eastmoney.com/FundMNewApi/FundMNHisNetList?') && url.includes('FCODE=000693&'))
+  assert.throws(() => marketUrl('fund-history', '000693&x=1'))
+})
+
+test('本机在东八区以西时股价日期可早到一天，按本机今天记录；更远的未来日期仍拒绝', () => {
+  const quote = parseStockQuote('sh600036', stock(), '2026-12-01')
+  assert.equal(quote.date, '2026-12-01')
+  assert.throws(() => parseStockQuote('sh600036', stock(), '2026-11-30'), /行情日期异常/)
+  const holding = asset({ type: 'stock', method: 'nav', cashManagement: false, rateUnknown: false, units: 100, price: 40, start: '2026-11-30', priceDate: '2026-11-30', quote: { kind: 'stock', code: 'sh600036', name: '招商银行', auto: true } })
+  assert.equal(applyMarketQuote(holding, quote), true)
+  assert.equal(holding.priceDate, '2026-12-01'); assert.equal(holding.price, 41.99)
 })
 
 test('沪深代码标准化且请求不能拼入任意网址；股票读未复权报价和公布日期', () => {
