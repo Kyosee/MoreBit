@@ -25,6 +25,13 @@ test('外币明确标记，负收益保留，累计净值不覆盖单位净值',
   const draft=parseAssetText('币种 USD\n持仓金额 100.00\n当日收益 -1.25\n收益日期 2026-12-03\n累计净值 5.0\n单位净值 1.23',today)
   assert.equal(draft.currency,'USD');assert.equal(draft.dailyReturn,'-1.25');assert.equal(draft.price,'1.23');assert.equal(draft.returnDate,'2026-12-03')
 })
+test('现金产品详情页的总金额作为单笔金额；同一行并排的收益按标签取值',()=>{
+  const draft=parseAssetText(['朝朝宝','总金额(元)','52,300.00','昨日收益(元) 1.93 累计收益(元) 286.41','七日年化收益率 1.35%','万份收益 0.3712'],today)
+  assert.equal(draft.amount,'52300.00');assert.equal(draft.dailyReturn,'1.93');assert.equal(draft.type,'wealth');assert.equal(draft.rate,undefined)
+  for(const source of ['总金额 52,300.00','总资产 200,000.00\n总金额 200,000.00\n七日年化 2.1%','持有金额 1,2,34.00累计收益 5.00']){
+    assert.equal(parseAssetText(source,today).amount,undefined,source)
+  }
+})
 test('文字框按同行位置合并，包含金额的原文不自动纠错',()=>{
   const rows=ocrRows([{text:'100.25',poly:[[100,10],[150,10],[150,30],[100,30]]},{text:'持有金额',poly:[[0,10],[80,10],[80,30],[0,30]]}])
   assert.deepEqual(rows,['持有金额 100.25']);assert.equal(parseAssetText(rows,today).amount,'100.25')

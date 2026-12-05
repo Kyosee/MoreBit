@@ -27,15 +27,17 @@ export function parseAssetText(input: string | string[], today: string): AssetDr
   const lines = (Array.isArray(input) ? input : input.split(/\r?\n/)).map(line=>line.trim()).filter(Boolean)
   const text = lines.join('\n'), compact = text.replace(/\s/g,''), warnings: string[] = []
   const draft: AssetDraft = { text, warnings }
-  const pick = (aliases: string[], pattern: RegExp, label: string): string | undefined => {
+  // `inline`: a number may be followed by the next label on the same row, e.g. "昨日收益 1.93 累计收益 286.41".
+  const pick = (aliases: string[], pattern: RegExp, label: string, inline = false): string | undefined => {
     const values: string[] = []
+    const beforeLabel = new RegExp(pattern.source.replace(/\$$/, '(?=[\\u4e00-\\u9fff])'))
     for (let i=0;i<lines.length;i++) {
       const line=lines[i].replace(/\s/g,'')
       for(const alias of aliases) {
         if(!line.startsWith(alias))continue
         let tail=line.slice(alias.length).replace(/^[（(](?:元|人民币|%|份|股)[）)]/,'').replace(/^[:：]/,'')
         if(!tail)tail=(lines[i+1]||'').replace(/\s/g,'')
-        const match=tail.match(pattern)
+        const match=tail.match(pattern)??(inline?tail.match(beforeLabel):null)
         if(match)values.push(match[1])
       }
     }
@@ -45,7 +47,9 @@ export function parseAssetText(input: string | string[], today: string): AssetDr
   }
   const amountPattern=/^[¥￥]?([+−-]?(?:\d{1,3}(?:[,，]\d{3})+|\d+)(?:\.\d{1,2})?)(?:元|人民币)?$/
   const cleanMoney=(raw?:string)=>raw?.replace(/[,，]/g,'').replace(/^−/,'-').replace(/^\+/,'')
-  draft.amount=cleanMoney(pick(['持有金额','持仓金额','当前金额','持仓市值','当前市值','现有市值','资产余额','存款本金','存入金额','本金','余额'],amountPattern,'金额'))
+  // Cash products such as 余额宝, 零钱通 and 朝朝宝 label their own balance 总金额; portfolio pages say 总资产.
+  const cashProduct=/七日年化|7日年化|万份收益/.test(compact)&&!/总资产|资产总额/.test(compact)
+  draft.amount=cleanMoney(pick(['持有金额','持仓金额','当前金额','持仓市值','当前市值','现有市值','资产余额','存款本金','存入金额','本金','余额',...(cashProduct?['总金额']:[])],amountPattern,'金额',true))
   // A portfolio total is never a product amount.
   if(!draft.amount&&/总资产|总金额|资产总额/.test(compact))warnings.push('截图可能是资产汇总页，请补充单笔持仓详情')
   draft.name=pick(['产品名称','基金名称','存款名称','证券名称'],/^([^:：]{2,60})$/,'产品名称')
@@ -65,7 +69,7 @@ export function parseAssetText(input: string | string[], today: string): AssetDr
   draft.end=cleanDate(pick(['到期日期','到期日'],datePattern,'到期日'))
   draft.priceDate=cleanDate(pick(['净值日期','净值日','估值日期'],datePattern,'净值日期'))
   draft.returnDate=cleanDate(pick(['收益日期','收益日'],datePattern,'收益日期'))
-  draft.dailyReturn=cleanMoney(pick(['昨日收益','当日收益','日收益'],amountPattern,'每日收益'))
+  draft.dailyReturn=cleanMoney(pick(['昨日收益','当日收益','日收益'],amountPattern,'每日收益',true))
   if(draft.dailyReturn&&!draft.returnDate)warnings.push('已识别收益金额，请确认对应日期；“昨日”以截图拍摄日为准')
   draft.units=pick(['持有份额','持仓份额','总份额','持有股数'],/^(\d[\d,，]*(?:\.\d{1,6})?)(?:份|股)?$/,'份额')?.replace(/[,，]/g,'')
   draft.price=pick(['单位净值','每份净值','当前价格'],/^[¥￥]?(\d+(?:\.\d{1,6})?)(?:元)?$/,'价格')

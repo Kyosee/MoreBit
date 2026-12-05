@@ -79,9 +79,33 @@ function ocrRuntimePlugin(): Plugin {
   }
 }
 
+// In worker mode the SDK page entry only posts images to ocr-runtime/paddle-worker.js, yet it
+// statically imports OpenCV and ONNX Runtime. OpenCV builds functions with `new Function`, which
+// the app CSP blocks, so the import failed in the Tauri apps. Stub both for the page bundle and
+// skip the SDK's own worker copy; this also keeps ~48 MB of duplicate files out of the build.
+function ocrPageBundlePlugin(): Plugin {
+  const sdkEntry = /@paddleocr[\\/]paddleocr-js[\\/]dist[\\/]index\.mjs$/
+  const stub = '\0morebit-ocr-worker-only'
+  const defaultWorker = 'new URL("./assets/worker-entry-C9UNuyOJ.js", import.meta.url)'
+  return {
+    name: 'morebit:ocr-page-bundle',
+    enforce: 'pre',
+    apply: 'build',
+    resolveId(source, importer) {
+      if (importer && sdkEntry.test(importer) && (source === '@techstark/opencv-js' || source === 'onnxruntime-web')) return stub
+    },
+    load(id) { if (id === stub) return 'export default {}' },
+    transform(code, id) {
+      if (!sdkEntry.test(id)) return
+      if (!code.includes(defaultWorker)) this.error('PaddleOCR SDK changed: review ocrPageBundlePlugin before upgrading')
+      return code.replace(defaultWorker, '(() => { throw Error("OCR worker is created by asset-ocr.ts") })()')
+    },
+  }
+}
+
 export default defineConfig({
   base: './',
-  plugins: [uni(), readyPagesPlugin(), ...(process.env.UNI_PLATFORM === 'h5' ? [pwaFilesPlugin(), ocrRuntimePlugin()] : [])],
+  plugins: [uni(), readyPagesPlugin(), ...(process.env.UNI_PLATFORM === 'h5' ? [pwaFilesPlugin(), ocrRuntimePlugin(), ocrPageBundlePlugin()] : [])],
   worker: { format: 'es' },
   server: {
     host: '127.0.0.1',

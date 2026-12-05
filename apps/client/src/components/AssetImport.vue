@@ -13,19 +13,36 @@ function releaseImage(){imageUrls.value.forEach(url=>URL.revokeObjectURL(url));i
 onUnmounted(()=>{cancel();releaseImage()})
 function applyText(){error.value='';emit('draft',parseAssetText(text.value,today.value))}
 function previewImage(url:string){uni.previewImage({urls:imageUrls.value,current:url})}
+const imageTypes=['image/png','image/jpeg','image/webp']
+function sniffImage(b:Uint8Array){
+  if(b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47)return 'image/png'
+  if(b[0]===0xff&&b[1]===0xd8&&b[2]===0xff)return 'image/jpeg'
+  if(String.fromCharCode(...b.subarray(0,4))==='RIFF'&&String.fromCharCode(...b.subarray(8,12))==='WEBP')return 'image/webp'
+  return ''
+}
+// Android picker files are backed by a content URI that can stop being readable later, so keep
+// our own copy at selection time. Some pickers also report an empty type; check the bytes instead.
+async function readImage(file:File):Promise<Blob>{
+  let buffer:ArrayBuffer
+  try{buffer=await file.arrayBuffer()}catch{throw Error('无法读取所选图片，请重新选择')}
+  const type=imageTypes.includes(file.type)?file.type:sniffImage(new Uint8Array(buffer,0,Math.min(12,buffer.byteLength)))
+  if(!type)throw Error('请选择 PNG、JPEG 或 WebP 图片')
+  return new Blob([buffer],{type})
+}
 async function chooseImage(){
   // #ifdef H5
-  const input=document.createElement('input');input.type='file';input.accept='image/png,image/jpeg,image/webp';input.multiple=true
+  const input=document.createElement('input');input.type='file';input.accept=imageTypes.join(',');input.multiple=true
   input.onchange=async()=>{
     const files=Array.from(input.files??[]);if(!files.length)return
     if(files.length+imageUrls.value.length>4){error.value='同一笔资产最多补充4张截图，请先清除旧图';return}
     if(files.some(file=>file.size>20*1024*1024)){error.value='每张截图请小于20MB，或裁切成单笔持仓';return}
-    if(files.some(file=>!['image/png','image/jpeg','image/webp'].includes(file.type))){error.value='请选择 PNG、JPEG 或 WebP 图片';return}
+    let images:Blob[]
+    try{images=await Promise.all(files.map(readImage))}catch(problem){error.value=(problem as Error).message;return}
     const version=++operation;busy.value=true;error.value='';abort=new AbortController()
     try{
-      for(let i=0;i<files.length;i++){
-        const file=files[i];imageUrls.value.push(URL.createObjectURL(file))
-        const lines=await recognizeAssetImage(file,message=>{if(version===operation)status.value=`第 ${i+1}/${files.length} 张 · ${message}`},abort.signal)
+      for(let i=0;i<images.length;i++){
+        const image=images[i];imageUrls.value.push(URL.createObjectURL(image))
+        const lines=await recognizeAssetImage(image,message=>{if(version===operation)status.value=`第 ${i+1}/${images.length} 张 · ${message}`},abort.signal)
         if(version!==operation)return
         text.value=[text.value,ocrRows(lines).join('\n')].filter(Boolean).join('\n')
       }
