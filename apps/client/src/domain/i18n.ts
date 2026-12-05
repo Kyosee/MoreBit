@@ -15,8 +15,11 @@ export type LocaleSetting = 'system' | Locale
 const storageKey = 'morebit-locale'
 const dictionaries: Record<Locale, Record<string, string>> = { 'zh-CN': {}, en }
 
+// Unit tests run in Node, which also has a navigator and may stub `uni`; they always use the source language.
+const inNode = Boolean((globalThis as { process?: { versions?: { node?: string } } }).process?.versions?.node)
+
 function systemLocale(): Locale {
-  if (typeof uni === 'undefined') return 'zh-CN'
+  if (typeof uni === 'undefined' || inNode) return 'zh-CN'
   let language = ''
   // #ifdef H5
   language = navigator.languages?.[0] || navigator.language || ''
@@ -28,7 +31,7 @@ function systemLocale(): Locale {
 }
 
 function readSetting(): LocaleSetting {
-  if (typeof uni === 'undefined') return 'system'
+  if (typeof uni === 'undefined' || inNode) return 'system'
   try {
     const saved = uni.getStorageSync(storageKey)
     return saved === 'zh-CN' || saved === 'en' ? saved : 'system'
