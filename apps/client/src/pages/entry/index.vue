@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../../domain/i18n'
 import { computed, nextTick, ref } from 'vue'
 // #ifdef H5
 import { h } from 'vue'
@@ -98,7 +99,7 @@ const suggestedNoteCategory = computed(() => {
   return hit
 })
 
-const flowName = computed(() => [...primaryFlows, ...extraFlows].find(kind => kind.id === flow.value)?.name ?? flowLabels[flow.value])
+const flowName = computed(() => t([...primaryFlows, ...extraFlows].find(kind => kind.id === flow.value)?.name ?? flowLabels[flow.value]))
 const flowTone = computed(() => ['income', 'salary', 'refund', 'collect', 'borrow'].includes(flow.value) ? 'tone-in' : ['transfer', 'adjust'].includes(flow.value) ? 'tone-neutral' : 'tone-out')
 const isExpression = computed(() => /[+\-−－＋]/.test(amount.value.trim().slice(1)))
 const expressionPreview = computed(() => isExpression.value ? evaluateAmountExpression(amount.value) : null)
@@ -174,13 +175,13 @@ function cancelEditTemplate() {
 function removeTemplateItem(tplId: string) {
   if (editingTplId.value === tplId) cancelEditTemplate()
   edit(data => deleteTemplate(data, tplId))
-  notify('已删除快捷模板')
+  notify(t('已删除快捷模板'))
 }
 
 function adoptTemplateSuggestion(s: Omit<EntryTemplate, 'id' | 'pinned'>) {
   try {
     edit(data => saveTemplate(data, { ...s, id: uuid(), pinned: true }))
-    notify(`已存为置顶模板：${s.name}`)
+    notify(t('已存为置顶模板：{name}', { name: t(s.name) }))
   } catch (problem) {
     error.value = (problem as Error).message
   }
@@ -190,7 +191,7 @@ function useTemplate(tpl: EntryTemplate, saveNow = false) {
   if (saveNow) {
     try {
       edit(data => { applyTemplate(data, tpl.id, today.value, uuid()) })
-      notify(`已一键记入：${tpl.name}`)
+      notify(t('已一键记入：{name}', { name: t(tpl.name) }))
       const target = ledger.value.preferences.afterSave
       if (target === 'overview') go('overview')
       else if (target !== 'stay') back('ledger')
@@ -227,7 +228,7 @@ function saveCurrentAsTemplate() {
     saveAsTplOpen.value = false
     editingTplId.value = ''
     tplName.value = ''
-    notify(wasEdit ? '快捷模板已更新' : '已保存为置顶快捷模板')
+    notify(wasEdit ? t('快捷模板已更新') : t('已保存为置顶快捷模板'))
   } catch (problem) {
     error.value = (problem as Error).message
   }
@@ -236,7 +237,7 @@ function saveCurrentAsTemplate() {
 function resolveCents(raw: string): number {
   if (/[+\-−－＋]/.test(raw.trim().slice(1))) {
     const evaluated = evaluateAmountExpression(raw)
-    if (evaluated === null) throw new Error('请检查加减算式，结果需大于零且最多两位小数')
+    if (evaluated === null) throw new Error(t('请检查加减算式，结果需大于零且最多两位小数'))
     return evaluated
   }
   return parseMoney(raw)
@@ -256,7 +257,7 @@ onLoad(options => {
     return
   }
   const entry = ledger.value.entries.find(item => item.id === options.id)
-  if (!entry) { missing.value = true; error.value = '该笔记录已移除'; return }
+  if (!entry) { missing.value = true; error.value = t('该笔记录已移除'); return }
   existingEntry.value = entry
   id.value = entry.id; flow.value = entry.flow
   entryCurrency.value = entry.currency || baseCurrency.value
@@ -288,7 +289,7 @@ function onReceiptFileChange(ev: Event) {
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
       const dataUrl = canvas.toDataURL('image/jpeg', 0.65)
       if (dataUrl.length <= 50000) attachment.value = dataUrl
-      else notify('图片过大，未能压缩至 50KB 内')
+      else notify(t('图片过大，未能压缩至 50KB 内'))
     }
     img.src = String(reader.result)
   }
@@ -315,7 +316,7 @@ function mergeCurrentCategory() {
     category.value = mergeTargetCat.value.trim()
     catMgrOpen.value = false
     mergeTargetCat.value = ''
-    notify(`已合并/重命名分类，同步更新 ${cnt} 条记录`)
+    notify(t('已合并/重命名分类，同步更新 {cnt} 条记录', { cnt: cnt }))
   } catch (err) {
     notify((err as Error).message)
   }
@@ -355,7 +356,7 @@ async function submit(another = false) {
         saveDebt(data, {
           id: debtId,
           name: record.note || record.category,
-          institution: record.note || '亲友',
+          institution: record.note || t('亲友'),
           kind: 'personal',
           totalCents: cents,
           remainingCents: cents,
@@ -364,7 +365,7 @@ async function submit(another = false) {
           paidPeriods: 0,
           dueDay: Number(date.value.slice(8, 10)) || 10,
           apr: 0,
-          note: '借入流水同步创建',
+          note: t('借入流水同步创建'),
           active: true,
           records: [],
           repayMethod: 'custom',
@@ -373,7 +374,7 @@ async function submit(another = false) {
       }
       saveEntry(data, record, today.value, wasUpdated)
     })
-    notify(id.value ? '流水已更新' : '流水已保存')
+    notify(id.value ? t('流水已更新') : t('流水已保存'))
     const stayHere = another || (!wasUpdated && ledger.value.preferences.afterSave === 'stay')
     if (!stayHere) {
       if (!wasUpdated && ledger.value.preferences.afterSave === 'overview') go('overview')
@@ -397,29 +398,29 @@ function remove() {
 }
 </script>
 <template>
-<PageShell active="ledger" :title="id?'编辑流水':'记一笔'" parent="ledger" editing><view class="entry-surface" :class="{'keypad-closed':!keypadOpen}">
+<PageShell active="ledger" :title="id?t('编辑流水'):t('记一笔')" parent="ledger" editing><view class="entry-surface" :class="{'keypad-closed':!keypadOpen}">
   <view class="entry-main">
     <view v-if="flow!=='salary'&&flow!=='adjust'" class="entry-flows">
-      <view class="seg entry-flow-seg"><button v-for="kind in primaryFlows" :key="kind.id" class="chip" :class="{on:flow===kind.id}" :aria-pressed="flow===kind.id" @click="changeFlow(kind.id)">{{kind.name}}</button><button class="chip entry-more-flow" :class="{on:showExtraFlows||extraFlows.some(k=>k.id===flow)}" :aria-expanded="showExtraFlows" @click="showExtraFlows=!showExtraFlows">更多<AppIcon class="inline-chevron" :src="showExtraFlows?'/static/ui/chevron-up.svg':'/static/ui/chevron-down.svg'"/></button></view>
+      <view class="seg entry-flow-seg"><button v-for="kind in primaryFlows" :key="kind.id" class="chip" :class="{on:flow===kind.id}" :aria-pressed="flow===kind.id" @click="changeFlow(kind.id)">{{t(kind.name)}}</button><button class="chip entry-more-flow" :class="{on:showExtraFlows||extraFlows.some(k=>k.id===flow)}" :aria-expanded="showExtraFlows" @click="showExtraFlows=!showExtraFlows">{{t('更多')}}<AppIcon class="inline-chevron" :src="showExtraFlows?'/static/ui/chevron-up.svg':'/static/ui/chevron-down.svg'"/></button></view>
       <view v-if="showExtraFlows" class="seg entry-flow-seg entry-extra-seg">
-        <button v-for="kind in extraFlows" :key="kind.id" class="chip" :class="{on:flow===kind.id}" :aria-pressed="flow===kind.id" @click="changeFlow(kind.id)">{{kind.name}}</button>
+        <button v-for="kind in extraFlows" :key="kind.id" class="chip" :class="{on:flow===kind.id}" :aria-pressed="flow===kind.id" @click="changeFlow(kind.id)">{{t(kind.name)}}</button>
       </view>
     </view>
 
     <view v-if="!id" class="quick-sentence-box">
       <view class="quick-sentence-row">
         <AppIcon class="quick-sentence-icon" src="/static/ui/wand-sparkles.svg"/>
-        <input v-model="quickSentence" placeholder="一句话记账：昨天打车32.5微信" @confirm="applyParsedSentence(true)" />
-        <button v-if="parsedSentence" class="primary quick-parse-btn" @click="applyParsedSentence(true)">保存</button>
+        <input v-model="quickSentence" :placeholder="t('一句话记账：昨天打车32.5微信')" @confirm="applyParsedSentence(true)" />
+        <button v-if="parsedSentence" class="primary quick-parse-btn" @click="applyParsedSentence(true)">{{t('保存')}}</button>
       </view>
       <view v-if="parsedSentence" class="quick-parse-preview">
-        <text class="meta">{{flowLabels[parsedSentence.flow]}} · {{parsedSentence.category}} · {{dMoney(parsedSentence.cents)}} · {{parsedSentence.date}}<template v-if="parsedSentence.tags?.length"> · {{parsedSentence.tags.map(t=>'#'+t).join(' ')}}</template></text>
-        <button class="text-btn" @click="applyParsedSentence(false)">填入微调</button>
+        <text class="meta">{{t(flowLabels[parsedSentence.flow])}} · {{t(parsedSentence.category)}} · {{dMoney(parsedSentence.cents)}} · {{parsedSentence.date}}<template v-if="parsedSentence.tags?.length"> · {{parsedSentence.tags.map(tag=>'#'+tag).join(' ')}}</template></text>
+        <button class="text-btn" @click="applyParsedSentence(false)">{{t('填入微调')}}</button>
       </view>
     </view>
 
     <scroll-view v-if="!id && pinnedTemplates.length" scroll-x class="entry-templates"><view class="entry-template-row">
-      <button v-for="tpl in pinnedTemplates" :key="tpl.id" class="tpl-chip" @click="useTemplate(tpl, true)"><text class="strong">{{tpl.name}}</text><text class="num">{{dMoney(tpl.cents)}}</text></button>
+      <button v-for="tpl in pinnedTemplates" :key="tpl.id" class="tpl-chip" @click="useTemplate(tpl, true)"><text class="strong">{{t(tpl.name)}}</text><text class="num">{{dMoney(tpl.cents)}}</text></button>
     </view></scroll-view>
 
     <CategoryChooser v-if="flow!=='salary'&&flow!=='adjust'" :key="flow" v-model="category" :flow="flow"/>
@@ -428,29 +429,29 @@ function remove() {
       <view class="entry-detail-row">
         <AppIcon class="entry-detail-icon" src="/static/ui/calendar.svg"/>
         <view class="entry-date">
-          <button v-for="(label,i) in ['今天','昨天','前天']" :key="label" class="chip" :class="{on:date===moveDays(today,-i)}" :aria-pressed="date===moveDays(today,-i)" @click="date=moveDays(today,-i)">{{label}}</button>
-          <DateField v-model="date" label="选择其他日期" compact :end="today"/>
+          <button v-for="(label,i) in ['今天','昨天','前天']" :key="label" class="chip" :class="{on:date===moveDays(today,-i)}" :aria-pressed="date===moveDays(today,-i)" @click="date=moveDays(today,-i)">{{t(String(label))}}</button>
+          <DateField v-model="date" :label="t('选择其他日期')" compact :end="today"/>
         </view>
       </view>
       <view v-if="activeAccounts.length" class="entry-detail-row">
         <AppIcon class="entry-detail-icon" src="/static/ui/wallet.svg"/>
         <view class="grow">
           <scroll-view scroll-x class="entry-chip-scroll"><view class="entry-chip-row">
-            <text v-if="flow==='transfer'" class="entry-chip-label">转出</text>
-            <button v-for="acct in activeAccounts" :key="'a-'+acct.id" class="chip" :class="{on:accountId===acct.id}" @click="accountId=accountId===acct.id?'':acct.id">{{acct.name}}</button>
+            <text v-if="flow==='transfer'" class="entry-chip-label">{{t('转出')}}</text>
+            <button v-for="acct in activeAccounts" :key="'a-'+acct.id" class="chip" :class="{on:accountId===acct.id}" @click="accountId=accountId===acct.id?'':acct.id">{{t(acct.name)}}</button>
           </view></scroll-view>
           <scroll-view v-if="flow==='transfer'" scroll-x class="entry-chip-scroll"><view class="entry-chip-row">
-            <text class="entry-chip-label">转入</text>
-            <button v-for="acct in activeAccounts" :key="'b-'+acct.id" class="chip" :class="{on:toAccountId===acct.id}" :disabled="acct.id===accountId" @click="toAccountId=toAccountId===acct.id?'':acct.id">{{acct.name}}</button>
+            <text class="entry-chip-label">{{t('转入')}}</text>
+            <button v-for="acct in activeAccounts" :key="'b-'+acct.id" class="chip" :class="{on:toAccountId===acct.id}" :disabled="acct.id===accountId" @click="toAccountId=toAccountId===acct.id?'':acct.id">{{t(acct.name)}}</button>
           </view></scroll-view>
         </view>
       </view>
       <view class="entry-detail-row entry-note-row">
         <AppIcon class="entry-detail-icon" src="/static/ui/pencil.svg"/>
         <view class="grow">
-          <input v-model="note" class="entry-note-input" maxlength="120" placeholder="备注（也可直接写 #标签，如：#日本旅行）" @confirm="submit()"/>
+          <input v-model="note" class="entry-note-input" maxlength="120" :placeholder="t('备注（也可直接写 #标签，如：#日本旅行）')" @confirm="submit()"/>
           <view v-if="suggestedNoteCategory||recentNotes.length" class="recent-notes">
-            <button v-if="suggestedNoteCategory" class="chip note-chip suggest" @click="category=suggestedNoteCategory">改为「{{suggestedNoteCategory}}」</button>
+            <button v-if="suggestedNoteCategory" class="chip note-chip suggest" @click="category=suggestedNoteCategory">{{t('改为「{suggestedNoteCategory}」', { suggestedNoteCategory: suggestedNoteCategory })}}</button>
             <button v-for="item in recentNotes" :key="item" class="chip note-chip" @click="note=item">{{item}}</button>
           </view>
         </view>
@@ -458,84 +459,84 @@ function remove() {
       <view v-if="moreOpen||tagsText" class="entry-detail-row entry-note-row">
         <AppIcon class="entry-detail-icon" src="/static/ui/tag.svg"/>
         <view class="grow">
-          <input v-model="tagsText" class="entry-note-input" maxlength="120" placeholder="专项标签（空格分隔，如：日本旅行 报销）" />
+          <input v-model="tagsText" class="entry-note-input" maxlength="120" :placeholder="t('专项标签（空格分隔，如：日本旅行 报销）')" />
           <view v-if="recentTags.length" class="recent-notes">
-            <button v-for="t in recentTags" :key="t" class="chip note-chip" :class="{suggest: parseTagsInput(tagsText, '').includes(t)}" @click="appendTagChip(t)">#{{t}}</button>
+            <button v-for="tag in recentTags" :key="tag" class="chip note-chip" :class="{suggest: parseTagsInput(tagsText, '').includes(tag)}" @click="appendTagChip(tag)">#{{tag}}</button>
           </view>
         </view>
       </view>
-      <SwitchField v-if="flow==='expense'&&(moreOpen||reimbursePending)" v-model="reimbursePending" label="这是待报销或代付" tip="账户会扣款，但暂不计入个人消费和预算；收到报销后再核销。"/>
-      <SwitchField v-if="flow==='borrow'&&!id" v-model="syncDebt" label="同步加入还款计划" tip="打开后为这笔借入建立待还记录；借入本金不算收入。"/>
+      <SwitchField v-if="flow==='expense'&&(moreOpen||reimbursePending)" v-model="reimbursePending" :label="t('这是待报销或代付')" :tip="t('账户会扣款，但暂不计入个人消费和预算；收到报销后再核销。')"/>
+      <SwitchField v-if="flow==='borrow'&&!id" v-model="syncDebt" :label="t('同步加入还款计划')" :tip="t('打开后为这笔借入建立待还记录；借入本金不算收入。')"/>
     </view>
 
     <view class="entry-more">
-      <button class="text-btn entry-more-toggle" :aria-expanded="moreOpen" @click="moreOpen=!moreOpen"><AppIcon src="/static/ui/sliders-horizontal.svg"/>{{moreOpen?'收起更多选项':'报销、标签与更多选项'}}</button>
+      <button class="text-btn entry-more-toggle" :aria-expanded="moreOpen" @click="moreOpen=!moreOpen"><AppIcon src="/static/ui/sliders-horizontal.svg"/>{{moreOpen?t('收起更多选项'):t('报销、标签与更多选项')}}</button>
       <view v-if="moreOpen" class="entry-more-body">
-        <view class="field"><text class="field-label">币种</text><view class="choices">
+        <view class="field"><text class="field-label">{{t('币种')}}</text><view class="choices">
           <button v-for="c in CURRENCIES" :key="c.code" class="chip" :class="{on: entryCurrency === c.code}" @click="entryCurrency = c.code">{{ c.code }}</button>
         </view></view>
         <view class="choices">
           <!-- #ifdef H5 -->
           <AttachmentPicker />
-          <button class="secondary compact-btn" @click="pickAttachment">{{ attachment ? '更换小票附图' : '添加小票附图' }}</button>
+          <button class="secondary compact-btn" @click="pickAttachment">{{ attachment ? t('更换小票附图') : t('添加小票附图') }}</button>
           <!-- #endif -->
-          <button v-if="attachment" class="text-btn" @click="attachment = ''">移除附图</button>
-          <button v-if="!id&&!missing" class="secondary compact-btn" @click="editingTplId='';saveAsTplOpen=!saveAsTplOpen">存为快捷模板</button>
-          <button class="secondary compact-btn" @click="catMgrOpen = !catMgrOpen">重命名 / 合并分类</button>
+          <button v-if="attachment" class="text-btn" @click="attachment = ''">{{t('移除附图')}}</button>
+          <button v-if="!id&&!missing" class="secondary compact-btn" @click="editingTplId='';saveAsTplOpen=!saveAsTplOpen">{{t('存为快捷模板')}}</button>
+          <button class="secondary compact-btn" @click="catMgrOpen = !catMgrOpen">{{t('重命名 / 合并分类')}}</button>
         </view>
         <image v-if="attachment" class="receipt-preview" :src="attachment" mode="aspectFit" />
         <view v-if="saveAsTplOpen" class="quick-sentence-row tpl-save-box">
-          <input v-model="tplName" maxlength="60" :placeholder="editingTplId ? '修改模板名称后点更新' : '模板名称（留空用备注或分类）'" />
-          <button class="secondary" @click="saveCurrentAsTemplate">{{ editingTplId ? '更新模板' : '保存' }}</button>
-          <button v-if="editingTplId" class="text-btn" @click="cancelEditTemplate">取消</button>
+          <input v-model="tplName" maxlength="60" :placeholder="editingTplId ? t('修改模板名称后点更新') : t('模板名称（留空用备注或分类）')" />
+          <button class="secondary" @click="saveCurrentAsTemplate">{{ editingTplId ? t('更新模板') : t('保存') }}</button>
+          <button v-if="editingTplId" class="text-btn" @click="cancelEditTemplate">{{t('取消')}}</button>
         </view>
         <view v-if="allTemplates.length" class="field">
-          <text class="field-label">已保存快捷模板（点模板填入，点「改」原地编辑，点 × 删除）</text>
+          <text class="field-label">{{t('已保存快捷模板（点模板填入，点「改」原地编辑，点 × 删除）')}}</text>
           <view class="choices">
             <view v-for="tpl in allTemplates" :key="'mgr-'+tpl.id" class="tpl-mgr-pill">
-              <button class="chip" :class="{on: editingTplId === tpl.id}" @click="useTemplate(tpl, false)">{{tpl.name}} · {{dMoney(tpl.cents)}}</button>
-              <button class="text-btn" @click="editTemplateItem(tpl)">改</button>
+              <button class="chip" :class="{on: editingTplId === tpl.id}" @click="useTemplate(tpl, false)">{{t(tpl.name)}} · {{dMoney(tpl.cents)}}</button>
+              <button class="text-btn" @click="editTemplateItem(tpl)">{{t('改')}}</button>
               <button class="text-btn" @click="removeTemplateItem(tpl.id)">×</button>
             </view>
           </view>
         </view>
         <view v-if="!id && templateSuggestions.length" class="field">
-          <text class="field-label">常记组合推荐（一键存为模板）</text>
+          <text class="field-label">{{t('常记组合推荐（一键存为模板）')}}</text>
           <view class="choices">
-            <button v-for="s in templateSuggestions" :key="s.category+'-'+s.cents" class="chip note-chip suggest" @click="adoptTemplateSuggestion(s)">+ {{s.name}} · {{dMoney(s.cents)}}</button>
+            <button v-for="s in templateSuggestions" :key="s.category+'-'+s.cents" class="chip note-chip suggest" @click="adoptTemplateSuggestion(s)">+ {{t(s.name)}} · {{dMoney(s.cents)}}</button>
           </view>
         </view>
         <view v-if="catMgrOpen" class="quick-sentence-row tpl-save-box">
-          <input v-model="mergeTargetCat" maxlength="60" :placeholder="`把「${category}」改为或并入…`" />
-          <button class="secondary" @click="mergeCurrentCategory">批量更新</button>
+          <input v-model="mergeTargetCat" maxlength="60" :placeholder="t('把「{category}」改为或并入…', { category: category })" />
+          <button class="secondary" @click="mergeCurrentCategory">{{t('批量更新')}}</button>
         </view>
       </view>
     </view>
 
     <view v-if="id" class="entry-danger">
-      <button class="text-btn" @click="removing=!removing"><AppIcon src="/static/ui/trash-2.svg"/>删除这笔流水</button>
-      <button v-if="removing" class="danger" @click="remove">确认删除</button>
+      <button class="text-btn" @click="removing=!removing"><AppIcon src="/static/ui/trash-2.svg"/>{{t('删除这笔流水')}}</button>
+      <button v-if="removing" class="danger" @click="remove">{{t('确认删除')}}</button>
     </view>
   </view>
 
   <view class="entry-dock">
     <view class="entry-amount" :class="flowTone">
-      <view class="entry-amount-cat"><text class="entry-amount-flow">{{flowName}}</text><text class="entry-amount-name">{{flow==='salary'?'工资':flow==='adjust'?'余额校准':category}}</text></view>
+      <view class="entry-amount-cat"><text class="entry-amount-flow">{{flowName}}</text><text class="entry-amount-name">{{flow==='salary'?t('工资'):flow==='adjust'?t('余额校准'):t(category)}}</text></view>
       <view class="entry-amount-value">
         <text class="entry-currency">{{ currencySymbol(entryCurrency) }}</text>
-        <input v-model="amount" type="text" :inputmode="keypadOpen?'none':'decimal'" aria-label="金额（元）" placeholder="0.00" :style="{width:Math.max(4,(amount||'0.00').length)+1+'ch'}" :focus="amountFocus" @blur="amountFocus=false" @confirm="submit()"/>
+        <input v-model="amount" type="text" :inputmode="keypadOpen?'none':'decimal'" :aria-label="t('金额（元）')" placeholder="0.00" :style="{width:Math.max(4,(amount||'0.00').length)+1+'ch'}" :focus="amountFocus" @blur="amountFocus=false" @confirm="submit()"/>
       </view>
-      <button class="icon-button entry-kb-toggle" :aria-label="keypadOpen?'收起键盘':'打开计算键盘'" @click="keypadOpen=!keypadOpen"><AppIcon :src="keypadOpen?'/static/ui/chevron-down.svg':'/static/ui/chevron-up.svg'"/></button>
+      <button class="icon-button entry-kb-toggle" :aria-label="keypadOpen?t('收起键盘'):t('打开计算键盘')" @click="keypadOpen=!keypadOpen"><AppIcon :src="keypadOpen?'/static/ui/chevron-down.svg':'/static/ui/chevron-up.svg'"/></button>
     </view>
     <view v-if="isExpression||topAmounts.length" class="entry-amount-hints">
-      <text v-if="isExpression" class="calc-preview" :class="{invalid:expressionPreview===null}">{{expressionPreview!==null?'= '+dMoney(expressionPreview):'继续输入完成算式'}}</text>
+      <text v-if="isExpression" class="calc-preview" :class="{invalid:expressionPreview===null}">{{expressionPreview!==null?'= '+dMoney(expressionPreview):t('继续输入完成算式')}}</text>
       <template v-else><button v-for="cents in topAmounts" :key="cents" class="chip note-chip" @click="amount=String(cents/100)">{{dMoney(cents)}}</button></template>
     </view>
     <text v-if="error" class="error" role="alert">{{error}}</text>
-    <AmountKeypad v-if="keypadOpen && !missing" v-model="amount" :confirm-label="id?'保存':'完成'" :show-another="!id" :disabled="saved||missing" @confirm="submit()" @another="submit(true)" />
+    <AmountKeypad v-if="keypadOpen && !missing" v-model="amount" :confirm-label="id?t('保存'):t('完成')" :show-another="!id" :disabled="saved||missing" @confirm="submit()" @another="submit(true)" />
     <view v-else class="entry-submit">
-      <button v-if="!id&&!missing" class="secondary" :disabled="saved" @click="submit(true)">再记一笔</button>
-      <button class="primary" :disabled="saved||missing" @click="submit()">{{id?'保存修改':'保存'}}</button>
+      <button v-if="!id&&!missing" class="secondary" :disabled="saved" @click="submit(true)">{{t('再记一笔')}}</button>
+      <button class="primary" :disabled="saved||missing" @click="submit()">{{id?t('保存修改'):t('保存')}}</button>
     </view>
   </view>
 </view></PageShell>

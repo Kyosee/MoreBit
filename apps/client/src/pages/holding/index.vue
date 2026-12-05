@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../../domain/i18n'
 import { uiArt } from '../../domain/finance-art'
 import { computed, ref, watch } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
@@ -23,18 +24,18 @@ const amountOpen=ref(false), amountDate=ref(today.value), currentAmount=ref(''),
 const dailyInfo=computed(()=>asset.value?holdingDailyReturn(asset.value,dailyDate.value,today.value):null)
 function saveDaily(){
   try{
-    if(profile!==activeProfileId.value)throw Error('账本已切换，请重新打开资产')
+    if(profile!==activeProfileId.value)throw Error(t('账本已切换，请重新打开资产'))
     const raw=dailyAmount.value.trim();const cents=parseMoney(raw.replace(/^[-+]/,''),true)*(raw.startsWith('-')?-1:1)
-    edit(data=>{const target=data.holdings.find(item=>item.id===id.value);if(!target)throw Error('资产已移除');recordHoldingReturn(target,{date:dailyDate.value,cents,source:'manual'},today.value)})
-    dailyOpen.value=false;dailyError.value='';notify('每日收益已记录，不改变账户余额')
+    edit(data=>{const target=data.holdings.find(item=>item.id===id.value);if(!target)throw Error(t('资产已移除'));recordHoldingReturn(target,{date:dailyDate.value,cents,source:'manual'},today.value)})
+    dailyOpen.value=false;dailyError.value='';notify(t('每日收益已记录，不改变账户余额'))
   }catch(error){dailyError.value=(error as Error).message}
 }
 function saveAmount(){
   try{
-    if(profile!==activeProfileId.value)throw Error('账本已切换，请重新打开资产')
+    if(profile!==activeProfileId.value)throw Error(t('账本已切换，请重新打开资产'))
     const cents=parseMoney(currentAmount.value)
-    edit(data=>{const target=data.holdings.find(item=>item.id===id.value);if(!target)throw Error('资产已移除');recordHoldingAmount(target,cents,amountDate.value,today.value)})
-    amountOpen.value=false;amountError.value='';notify('金额已更新，原买入流水不变')
+    edit(data=>{const target=data.holdings.find(item=>item.id===id.value);if(!target)throw Error(t('资产已移除'));recordHoldingAmount(target,cents,amountDate.value,today.value)})
+    amountOpen.value=false;amountError.value='';notify(t('金额已更新，原买入流水不变'))
   }catch(error){amountError.value=(error as Error).message}
 }
 
@@ -79,28 +80,30 @@ const scheduled = computed(() => asset.value && ['term', 'demand', 'bond'].inclu
 const rows = computed(() => {
   const item = asset.value, v = info.value
   if (!item || !v) return []
-  const fields = [['所属机构', item.institution || '未填写'], ['资产类型', kinds[item.type] + (['term', 'demand'].includes(item.type) ? ' · ' + item.certificate : '')], ['起始日', item.start], [item.amountOnly || item.type === 'other' || v.reference ? '当前记录金额' : '本金 / 成本', dMoney(item.principal)]]
-  if (v.floating) fields.push(['持有份额', String(item.units)], ['单位价格', String(item.price)], ['估值日期', item.priceDate], ['持仓市值', dMoney(v.value)], ['持仓浮盈', dMoney(v.pnl)], ['较上次估值', v.change === null ? '待录入' : dMoney(v.change)])
+  const fields = [[t('所属机构'), t(item.institution) || t('未填写')], [t('资产类型'), t(kinds[item.type]) + (['term', 'demand'].includes(item.type) ? ' · ' + t(item.certificate) : '')], [t('起始日'), item.start], [item.amountOnly || item.type === 'other' || v.reference ? t('当前记录金额') : t('本金 / 成本'), dMoney(item.principal)]]
+  if (v.floating) fields.push([t('持有份额'), String(item.units)], [t('单位价格'), String(item.price)], [t('估值日期'), item.priceDate], [t('持仓市值'), dMoney(v.value)], [t('持仓浮盈'), dMoney(v.pnl)], [t('较上次估值'), v.change === null ? t('待录入') : dMoney(v.change)])
   else if (item.type !== 'other'&&!item.amountOnly) {
-    if (item.type === 'bond') fields.push(['债券面值', dMoney(item.face)])
-    const pending=item.rateUnknown?'待补充收益率':item.basisConfirmed===false?'待确认计息方式':''
-    fields.push([v.reference ? '参考年化' : '合同年利率', item.rateUnknown ? '待补充' : item.rate + '%'], ['计息方式', item.basisConfirmed===false?'待确认':bases[item.basis]], [v.reference ? '参考日收益' : '日均利息', pending||dMoney(v.daily)], ['本月预计', pending||dMoney(v.estimate)], ['均摊预算', item.include ? '计入' : '未计入'])
-    if (v.maturity !== null && !pending) { fields.push(['全期预计收益', dMoney(v.maturity)]); if (item.type === 'term') fields.push(['预计到期本息', dMoney(item.principal + v.maturity)]) }
+    if (item.type === 'bond') fields.push([t('债券面值'), dMoney(item.face)])
+    const pending=item.rateUnknown?t('待补充收益率'):item.basisConfirmed===false?t('待确认计息方式'):''
+    fields.push([v.reference ? t('参考年化') : t('合同年利率'), item.rateUnknown ? t('待补充') : item.rate + '%'], [t('计息方式'), item.basisConfirmed===false?t('待确认'):t(bases[item.basis])], [v.reference ? t('参考日收益') : t('日均利息'), pending||dMoney(v.daily)], [t('本月预计'), pending||dMoney(v.estimate)], [t('均摊预算'), item.include ? t('计入') : t('未计入')])
+    if (v.maturity !== null && !pending) { fields.push([t('全期预计收益'), dMoney(v.maturity)]); if (item.type === 'term') fields.push([t('预计到期本息'), dMoney(item.principal + v.maturity)]) }
   }
-  if (item.end) fields.push(['到期日', item.end], ['状态', item.status === 'matured' ? '已到期结清' : '持有中'], ['应用内到期提醒', item.reminder === null ? '关闭' : '提前 ' + item.reminder + ' 天'])
-  if (item.type === 'term') fields.push(['续存方式', renewals[item.renew]])
-  if (['term', 'demand', 'bond'].includes(item.type)) fields.push(['合同付息周期', paymentLabel(item)])
-  if (item.payment) fields.push(['首次付息日', item.payment.first])
+  if (item.end) fields.push([t('到期日'), item.end], [t('状态'), item.status === 'matured' ? t('已到期结清') : t('持有中')], [t('应用内到期提醒'), item.reminder === null ? t('关闭') : t('提前 {days} 天', { days: item.reminder })])
+  if (item.type === 'term') fields.push([t('续存方式'), t(renewals[item.renew])])
+  if (['term', 'demand', 'bond'].includes(item.type)) fields.push([t('合同付息周期'), paymentLabel(item)])
+  if (item.payment) fields.push([t('首次付息日'), item.payment.first])
   return fields
 })
-const shownRows = computed(() => details.value ? rows.value : rows.value.filter(([label]) => ['所属机构', '资产类型', '当前记录金额', '本金 / 成本', '持仓市值', '日均利息', '参考日收益', '本月预计', '持仓浮盈', '估值日期', '到期日', '状态', '合同付息周期'].includes(label)))
+// Rows are built with translated labels, so the summary picks them the same way.
+const summaryLabels = ['所属机构', '资产类型', '当前记录金额', '本金 / 成本', '持仓市值', '日均利息', '参考日收益', '本月预计', '持仓浮盈', '估值日期', '到期日', '状态', '合同付息周期'].map(label => t(label))
+const shownRows = computed(() => details.value ? rows.value : rows.value.filter(([label]) => summaryLabels.includes(label)))
 
 const navPoints = computed(() => {
   const item = asset.value
   if (!item || !info.value?.floating) return []
   if (item.priceHistory?.length) return item.priceHistory.slice(-14)
   const pts: { date: string; price: number }[] = []
-  if (item.previous !== null && item.previous > 0) pts.push({ date: '上次', price: item.previous })
+  if (item.previous !== null && item.previous > 0) pts.push({ date: t('上次'), price: item.previous })
   if (item.price > 0) pts.push({ date: item.priceDate, price: item.price })
   return pts
 })
@@ -130,17 +133,17 @@ const navChart = computed(() => {
 function quickUpdateNav() {
   navError.value = ''
   const raw = newPrice.value.trim()
-  if (!/^\d{1,12}(?:\.\d{1,6})?$/.test(raw) || Number(raw) <= 0) { navError.value = '请填写大于零的单位净值或股价'; return }
+  if (!/^\d{1,12}(?:\.\d{1,6})?$/.test(raw) || Number(raw) <= 0) { navError.value = t('请填写大于零的单位净值或股价'); return }
   const nextPrice = Number(raw)
   try {
     edit(data => {
       const target = data.holdings.find(item => item.id === id.value)
-      if (!target) throw new Error('资产已移除')
+      if (!target) throw new Error(t('资产已移除'))
       recordHoldingNav(target, nextPrice, today.value)
       if (target.quote) delete target.quote.date
     })
     updatingNav.value = false
-    notify('已更新最新净值并记录历史走势')
+    notify(t('已更新最新净值并记录历史走势'))
   } catch (problem) {
     navError.value = (problem as Error).message
   }
@@ -175,7 +178,7 @@ function submitMature() {
       nextId = res.newHolding?.id || ''
     })
     matureOpen.value = false
-    notify(nextId ? '已完成到期续存，已生成新一期持仓' : '已完成到期转出处理')
+    notify(nextId ? t('已完成到期续存，已生成新一期持仓') : t('已完成到期转出处理'))
     if (nextId) go('holding', { id: nextId }, true)
   } catch (problem) {
     matureError.value = (problem as Error).message
@@ -185,115 +188,115 @@ function submitMature() {
 function remove() {
   try {
     edit(data => { data.holdings = data.holdings.filter(item => item.id !== id.value) })
-    notify('资产已删除'); go('assets', {}, true)
+    notify(t('资产已删除')); go('assets', {}, true)
   } catch (problem) {
     notify((problem as Error).message)
   }
 }
 </script>
-<template><PageShell active="assets" :title="asset?.name||'资产详情'" parent="assets"><template #action><button v-if="asset" class="secondary" @click="go('holding-edit',{id})">编辑资产</button></template><view v-if="asset" class="limited">
-  <view class="holding-current"><text class="meta">{{info?.floating?'持仓市值':'当前记录金额'}}</text><text class="amount">{{dMoney(info?.value??0)}}</text><text v-if="asset.amountOnly" class="meta">只记录金额，成本与收益可后续补充</text></view>
-  <view class="holding-daily-panel"><view class="line"><view><text class="meta">{{dailyDate}} 收益</text><text class="h2">{{dailyInfo?.cents==null?'待更新':dMoney(dailyInfo.cents)}}</text><text v-if="dailyInfo?.cents!=null" class="meta">{{dailyInfo?.note}}</text></view><button class="secondary" @click="dailyOpen=!dailyOpen">{{dailyOpen?'收起':'记录每日收益'}}</button></view>
-    <view v-if="dailyOpen" class="form-grid"><DateField v-model="dailyDate" label="收益对应日期" :start="asset.start" :end="today"/><label class="field"><text class="field-label">当日收益（元，亏损填负数）</text><input v-model="dailyAmount" placeholder="例如 12.34 或 -5.20"/></label><text class="meta full">填写购买平台公布的这一天收益，同一天再次保存会修正原值。不会增加账户余额，也不会在到账时再算一次每日收益。</text><text v-if="dailyError" class="error full">{{dailyError}}</text><button class="primary" @click="saveDaily">保存每日收益</button></view>
+<template><PageShell active="assets" :title="asset?.name||t('资产详情')" parent="assets"><template #action><button v-if="asset" class="secondary" @click="go('holding-edit',{id})">{{t('编辑资产')}}</button></template><view v-if="asset" class="limited">
+  <view class="holding-current"><text class="meta">{{info?.floating?t('持仓市值'):t('当前记录金额')}}</text><text class="amount">{{dMoney(info?.value??0)}}</text><text v-if="asset.amountOnly" class="meta">{{t('只记录金额，成本与收益可后续补充')}}</text></view>
+  <view class="holding-daily-panel"><view class="line"><view><text class="meta">{{t('{dailyDate} 收益', { dailyDate: dailyDate })}}</text><text class="h2">{{dailyInfo?.cents==null?t('待更新'):dMoney(dailyInfo.cents)}}</text><text v-if="dailyInfo?.cents!=null" class="meta">{{dailyInfo?.note}}</text></view><button class="secondary" @click="dailyOpen=!dailyOpen">{{dailyOpen?t('收起'):t('记录每日收益')}}</button></view>
+    <view v-if="dailyOpen" class="form-grid"><DateField v-model="dailyDate" :label="t('收益对应日期')" :start="asset.start" :end="today"/><label class="field"><text class="field-label">{{t('当日收益（元，亏损填负数）')}}</text><input v-model="dailyAmount" :placeholder="t('例如 12.34 或 -5.20')"/></label><text class="meta full">{{t('填写购买平台公布的这一天收益，同一天再次保存会修正原值。不会增加账户余额，也不会在到账时再算一次每日收益。')}}</text><text v-if="dailyError" class="error full">{{dailyError}}</text><button class="primary" @click="saveDaily">{{t('保存每日收益')}}</button></view>
   </view>
-  <view v-if="!info?.floating&&asset.status!=='matured'" class="holding-daily-panel"><button class="text-btn" @click="amountOpen=!amountOpen">{{amountOpen?'收起金额更新':'更新当前金额'}}</button><view v-if="amountOpen" class="form-grid"><label class="field"><text class="field-label">平台显示的当前金额（元）</text><input v-model="currentAmount" type="digit"/></label><DateField v-model="amountDate" label="金额对应日期" :start="asset.start" :end="today"/><text class="meta full">只更新这笔资产的金额与日期，不重扣原资金账户。金额变化可能含本金进出，因此不会自动当作收益。</text><text v-if="amountError" class="error full">{{amountError}}</text><button class="primary" @click="saveAmount">保存当前金额</button></view></view>
-  <view v-if="asset.quote" class="notice holding-quote"><text>{{asset.quote.name}} · {{asset.quote.code}} · {{asset.quote.auto?'自动行情已开启':'手动更新'}}</text><text class="meta">{{asset.quote.kind==='stock'?'腾讯财经':'天天基金'}} · {{asset.quote.date?'数据日期 '+asset.quote.date:'暂无自动行情日期'}}；仅供记录参考，实际收益以购买平台为准。</text><button class="secondary" :disabled="marketRefreshing" @click="refreshMarketQuotes(true,id)">{{marketRefreshing?'更新中…':'立即更新行情'}}</button><text v-if="marketErrors[id]" class="error" role="alert">{{marketErrors[id]}}</text><text v-else-if="marketMessage" class="meta" role="status">{{marketMessage}}</text></view>
-  <view v-if="asset.rateUnknown" class="notice">已记录金额，收益率尚未填写。可点击“编辑资产”补充。</view>
-  <view v-if="asset.type==='other'" class="notice">这项资产仅记录金额，不估算收益。确定类型后，可在“编辑资产 → 更多设置”中修改。</view>
+  <view v-if="!info?.floating&&asset.status!=='matured'" class="holding-daily-panel"><button class="text-btn" @click="amountOpen=!amountOpen">{{amountOpen?t('收起金额更新'):t('更新当前金额')}}</button><view v-if="amountOpen" class="form-grid"><label class="field"><text class="field-label">{{t('平台显示的当前金额（元）')}}</text><input v-model="currentAmount" type="digit"/></label><DateField v-model="amountDate" :label="t('金额对应日期')" :start="asset.start" :end="today"/><text class="meta full">{{t('只更新这笔资产的金额与日期，不重扣原资金账户。金额变化可能含本金进出，因此不会自动当作收益。')}}</text><text v-if="amountError" class="error full">{{amountError}}</text><button class="primary" @click="saveAmount">{{t('保存当前金额')}}</button></view></view>
+  <view v-if="asset.quote" class="notice holding-quote"><text>{{t(asset.quote.name)}} · {{asset.quote.code}} · {{asset.quote.auto?t('自动行情已开启'):t('手动更新')}}</text><text class="meta">{{t('{0} · {1}；仅供记录参考，实际收益以购买平台为准。', { '0': (asset.quote.kind==='stock'?t('腾讯财经'):t('天天基金')), '1': (asset.quote.date?t('数据日期 {date}', { date: asset.quote.date }):t('暂无自动行情日期')) })}}</text><button class="secondary" :disabled="marketRefreshing" @click="refreshMarketQuotes(true,id)">{{marketRefreshing?t('更新中…'):t('立即更新行情')}}</button><text v-if="marketErrors[id]" class="error" role="alert">{{marketErrors[id]}}</text><text v-else-if="marketMessage" class="meta" role="status">{{marketMessage}}</text></view>
+  <view v-if="asset.rateUnknown" class="notice">{{t('已记录金额，收益率尚未填写。可点击“编辑资产”补充。')}}</view>
+  <view v-if="asset.type==='other'" class="notice">{{t('这项资产仅记录金额，不估算收益。确定类型后，可在“编辑资产 → 更多设置”中修改。')}}</view>
   <view v-if="needsMature" class="notice mature-banner">
     <view class="line">
       <view class="grow">
-        <text class="strong">该资产已于 {{ asset.end }} 到期（预设：{{ renewals[asset.renew] }}）</text>
-        <text class="meta">可按预设一键转出到账户，或生成新一期续存持仓。</text>
+        <text class="strong">{{t('该资产已于 {end} 到期（预设：{1}）', { end: asset.end, '1': renewals[asset.renew] })}}</text>
+        <text class="meta">{{t('可按预设一键转出到账户，或生成新一期续存持仓。')}}</text>
       </view>
-      <button class="primary" @click="matureOpen = !matureOpen">{{ matureOpen ? '收起处理' : '立即到期处理' }}</button>
+      <button class="primary" @click="matureOpen = !matureOpen">{{ matureOpen ? t('收起处理') : t('立即到期处理') }}</button>
     </view>
   </view>
 
   <view v-if="matureOpen && needsMature" class="panel mature-panel">
-    <view class="section-title"><text>到期处理向导</text><button class="text-btn" @click="matureOpen = false">取消</button></view>
+    <view class="section-title"><text>{{t('到期处理向导')}}</text><button class="text-btn" @click="matureOpen = false">{{t('取消')}}</button></view>
     <view class="form-grid">
       <view class="field full">
-        <text class="field-label">处理方式</text>
+        <text class="field-label">{{t('处理方式')}}</text>
         <view class="choices">
-          <button v-for="(label, idx) in renewals" :key="label" class="chip" :class="{ on: matureMode === idx }" @click="matureMode = idx as 0 | 1 | 2">{{ label }}</button>
+          <button v-for="(label, idx) in renewals" :key="label" class="chip" :class="{ on: matureMode === idx }" @click="matureMode = idx as 0 | 1 | 2">{{ t(label) }}</button>
         </view>
       </view>
-      <DateField v-model="matureDate" label="处理 / 到账日期" :start="asset.start" :end="today" />
+      <DateField v-model="matureDate" :label="t('处理 / 到账日期')" :start="asset.start" :end="today" />
       <label class="field">
-        <text class="field-label">实收到期利息（元，无新增填 0）</text>
+        <text class="field-label">{{t('实收到期利息（元，无新增填 0）')}}</text>
         <input v-model="matureInterest" type="digit" placeholder="0.00" />
       </label>
       <view v-if="(matureMode === 0 || matureMode === 1) && activeAccounts.length" class="field full">
-        <text class="field-label">{{ matureMode === 0 ? '本息转入账户（可选）' : '利息入账账户（可选，本金继续续存）' }}</text>
+        <text class="field-label">{{ matureMode === 0 ? t('本息转入账户（可选）') : t('利息入账账户（可选，本金继续续存）') }}</text>
         <view class="choices">
-          <button v-for="acct in activeAccounts" :key="acct.id" class="chip" :class="{ on: matureAccountId === acct.id }" @click="matureAccountId = matureAccountId === acct.id ? '' : acct.id">{{ acct.name }}</button>
+          <button v-for="acct in activeAccounts" :key="acct.id" class="chip" :class="{ on: matureAccountId === acct.id }" @click="matureAccountId = matureAccountId === acct.id ? '' : acct.id">{{ t(acct.name) }}</button>
         </view>
       </view>
       <template v-if="matureMode === 0">
         <view v-if="activeWishes.length" class="field full">
-          <text class="field-label">同步拨入心愿（可选，不重复扣减本月预算）</text>
+          <text class="field-label">{{t('同步拨入心愿（可选，不重复扣减本月预算）')}}</text>
           <view class="choices">
-            <button v-for="w in activeWishes" :key="w.id" class="chip" :class="{ on: matureWishId === w.id }" @click="matureWishId = matureWishId === w.id ? '' : w.id">{{ w.name }}</button>
+            <button v-for="w in activeWishes" :key="w.id" class="chip" :class="{ on: matureWishId === w.id }" @click="matureWishId = matureWishId === w.id ? '' : w.id">{{ t(w.name) }}</button>
           </view>
         </view>
       </template>
       <template v-else>
         <label class="field">
-          <text class="field-label">新一期年利率（%）</text>
+          <text class="field-label">{{t('新一期年利率（%）')}}</text>
           <input v-model="matureNewRate" type="digit" placeholder="2.5" />
         </label>
-        <DateField v-model="matureNewEnd" label="新一期到期日" :start="asset.end" />
+        <DateField v-model="matureNewEnd" :label="t('新一期到期日')" :start="asset.end" />
       </template>
       <text v-if="matureError" class="error full" role="alert">{{ matureError }}</text>
       <view class="toolbar full">
-        <button class="primary" @click="submitMature">{{ matureMode === 0 ? '确认转出并归档原资产' : '确认续存并生成新持仓' }}</button>
+        <button class="primary" @click="submitMature">{{ matureMode === 0 ? t('确认转出并归档原资产') : t('确认续存并生成新持仓') }}</button>
       </view>
     </view>
   </view>
 
   <view class="toolbar">
-    <button v-if="asset.status !== 'matured'" class="primary" @click="go('receipt',{id})">{{info?.floating?'登记分红到账':'登记到账'}}</button>
-    <button v-if="info?.floating && asset.status !== 'matured'" class="secondary" @click="updatingNav=!updatingNav">{{updatingNav?'收起估值':'更新净值'}}</button>
-    <button v-if="asset.payment && asset.status !== 'matured'" class="secondary" @click="go('payments',{id})">付息计划</button>
+    <button v-if="asset.status !== 'matured'" class="primary" @click="go('receipt',{id})">{{info?.floating?t('登记分红到账'):t('登记到账')}}</button>
+    <button v-if="info?.floating && asset.status !== 'matured'" class="secondary" @click="updatingNav=!updatingNav">{{updatingNav?t('收起估值'):t('更新净值')}}</button>
+    <button v-if="asset.payment && asset.status !== 'matured'" class="secondary" @click="go('payments',{id})">{{t('付息计划')}}</button>
   </view>
   <view v-if="updatingNav&&info?.floating" class="quick-nav-box">
     <view class="quick-nav-row">
-      <label class="field grow"><text class="field-label">最新单位净值 / 股价（当前 {{asset.price}}，自动保留上次对比）</text><input v-model="newPrice" type="digit" placeholder="输入最新净值" @confirm="quickUpdateNav"/></label>
-      <button class="primary" @click="quickUpdateNav">确认更新</button>
+      <label class="field grow"><text class="field-label">{{t('最新单位净值 / 股价（当前 {price}，自动保留上次对比）', { price: asset.price })}}</text><input v-model="newPrice" type="digit" :placeholder="t('输入最新净值')" @confirm="quickUpdateNav"/></label>
+      <button class="primary" @click="quickUpdateNav">{{t('确认更新')}}</button>
     </view>
     <text v-if="navError" class="error">{{navError}}</text>
   </view>
-  <view class="seg holding-tabs"><button v-for="name in scheduled?['资料','到账','付息']:['资料','到账']" :key="name" class="chip" :class="{on:tab===name}" :aria-pressed="tab===name" @click="tab=name">{{name==='资料'?'资产资料':name==='到账'?'收益到账（'+receipts.length+'）':'付息计划（'+holdingSchedules.length+'）'}}</button></view>
+  <view class="seg holding-tabs"><button v-for="name in scheduled?['资料','到账','付息']:['资料','到账']" :key="name" class="chip" :class="{on:tab===name}" :aria-pressed="tab===name" @click="tab=name">{{name==='资料'?t('资产资料'):name==='到账'?t('收益到账（{length}）', { length: receipts.length }):t('付息计划（{length}）', { length: holdingSchedules.length })}}</button></view>
   <template v-if="tab==='资料'">
     <view v-if="navChart" class="panel nav-history-panel">
       <view class="section-title">
-        <text>历史净值走势（近 {{ navChart.bars.length }} 次）</text>
+        <text>{{t('历史净值走势（近 {length} 次）', { length: navChart.bars.length })}}</text>
         <text class="strong num" :class="navChart.pct < 0 ? 'negative' : 'positive'">{{ navChart.pct >= 0 ? '+' : '' }}{{ navChart.pct.toFixed(2) }}%</text>
       </view>
-      <view class="nav-bars" role="group" aria-label="历史净值走势">
+      <view class="nav-bars" role="group" :aria-label="t('历史净值走势')">
         <view v-for="pt in navChart.bars" :key="pt.date + pt.price" class="nav-bar-col">
           <text class="nav-bar-val">{{ pt.price }}</text>
           <view class="nav-bar-track"><view class="nav-bar-fill" :class="{ down: navChart.pct < 0 }" :style="{ height: pt.height + '%' }" /></view>
           <text class="nav-bar-date">{{ pt.label }}</text>
         </view>
       </view>
-      <text class="meta">区间最低 {{ navChart.min }} · 最高 {{ navChart.max }} · 最新 {{ navChart.latest }}</text>
+      <text class="meta">{{t('区间最低 {min} · 最高 {max} · 最新 {latest}', { min: navChart.min, max: navChart.max, latest: navChart.latest })}}</text>
     </view>
-    <view class="metric-list"><view v-for="field in shownRows" :key="field[0]" class="pair" :class="{'wide-value':field[1].startsWith('¥')&&field[1].length>12}"><text>{{field[0]}}</text><text>{{field[1]}}</text></view></view><button class="text-btn" :aria-expanded="details" @click="details=!details">{{details?'收起详细资料':scheduled?'更多合同与计息资料':'更多资料'}}</button>
+    <view class="metric-list"><view v-for="field in shownRows" :key="field[0]" class="pair" :class="{'wide-value':field[1].startsWith('¥')&&field[1].length>12}"><text>{{field[0]}}</text><text>{{field[1]}}</text></view></view><button class="text-btn" :aria-expanded="details" @click="details=!details">{{details?t('收起详细资料'):scheduled?t('更多合同与计息资料'):t('更多资料')}}</button>
   </template>
-  <view v-if="tab==='到账'" class="section"><view class="section-title"><text>已到账收益</text><text class="meta">点击可修改或删除</text></view><button v-for="receipt in receipts.slice((page-1)*5,page*5)" :key="receipt.id" class="row" @click="go('receipt',{id,receipt:receipt.id})"><view class="stack"><text>{{receipt.date}}</text><text class="meta">归属 {{receiptPeriod(receipt)}}{{receipt.settled?' · 已结清':''}}</text></view><text class="strong num positive">+{{dMoney(receipt.amount)}}</text><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><ListPager v-model="page" :total="receipts.length" :size="5"/><text v-if="!receipts.length" class="empty"><image class="empty-art" :src="uiArt('empty-assets')" mode="aspectFit"/>暂未登记收益到账</text></view>
+  <view v-if="tab==='到账'" class="section"><view class="section-title"><text>{{t('已到账收益')}}</text><text class="meta">{{t('点击可修改或删除')}}</text></view><button v-for="receipt in receipts.slice((page-1)*5,page*5)" :key="receipt.id" class="row" @click="go('receipt',{id,receipt:receipt.id})"><view class="stack"><text>{{receipt.date}}</text><text class="meta">{{t('归属 {0}{1}', { '0': (receiptPeriod(receipt)), '1': (receipt.settled?t(' · 已结清'):'') })}}</text></view><text class="strong num positive">+{{dMoney(receipt.amount)}}</text><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button><ListPager v-model="page" :total="receipts.length" :size="5"/><text v-if="!receipts.length" class="empty"><image class="empty-art" :src="uiArt('empty-assets')" mode="aspectFit"/>{{t('暂未登记收益到账')}}</text></view>
   <view v-if="tab==='付息'" class="section">
-    <view class="section-title"><text>近半年合同付息计划</text><button class="text-btn" @click="go('payments',{id})">完整付息台账</button></view>
+    <view class="section-title"><text>{{t('近半年合同付息计划')}}</text><button class="text-btn" @click="go('payments',{id})">{{t('完整付息台账')}}</button></view>
     <button v-for="p in holdingSchedules" :key="p.due" class="row" @click="go('receipt',{id,from:p.from,to:p.due})">
-      <view class="stack"><text>{{ p.due }}</text><text class="meta">计息区间 {{ p.from }} 至 {{ p.due }} · {{ p.settled ? '已结清' : p.received > 0 ? '部分到账' : '待核对' }}</text></view>
+      <view class="stack"><text>{{ p.due }}</text><text class="meta">{{t('计息区间 {from} 至 {due} · {2}', { from: p.from, due: p.due, '2': (p.settled ? t('已结清') : p.received > 0 ? t('部分到账') : t('待核对')) })}}</text></view>
       <text class="strong num">{{ dMoney(p.remaining || p.expected) }}</text>
       <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/>
     </button>
-    <text v-if="!holdingSchedules.length" class="empty">当前持仓未配置周期付息计划或近期无付息节点</text>
+    <text v-if="!holdingSchedules.length" class="empty">{{t('当前持仓未配置周期付息计划或近期无付息节点')}}</text>
   </view>
-  <button class="text-btn" @click="removing=!removing">删除资产</button><view v-if="removing" class="notice"><text>同时删除该项资产的 {{asset.receipts.length}} 笔到账记录，并重新计算预算。</text><button class="danger" @click="remove">确认删除</button></view>
-</view><text v-else class="empty">该项资产已移除</text></PageShell></template>
+  <button class="text-btn" @click="removing=!removing">{{t('删除资产')}}</button><view v-if="removing" class="notice"><text>{{t('同时删除该项资产的 {length} 笔到账记录，并重新计算预算。', { length: asset.receipts.length })}}</text><button class="danger" @click="remove">{{t('确认删除')}}</button></view>
+</view><text v-else class="empty">{{t('该项资产已移除')}}</text></PageShell></template>
 <style>
 .holding-current{display:grid;gap:6px;margin-bottom:18px}.holding-daily-panel{padding:14px 0;border-top:1px solid var(--border)}.holding-daily-panel>.line{flex-wrap:wrap;gap:12px}.holding-daily-panel>.line>view{display:grid;gap:5px}.holding-daily-panel .form-grid{margin-top:14px}
 .mature-banner{margin-top:0}.mature-panel{margin:0 0 18px;background:var(--surface-soft)}

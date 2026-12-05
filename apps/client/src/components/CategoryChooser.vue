@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../domain/i18n'
 import { computed, ref } from 'vue'
 import { categoryIcon, groupsFor, matchingCategories, quickCategories } from '../domain/categories'
 import type { Flow } from '../domain/finance'
@@ -44,28 +45,28 @@ function confirmSearch() {
 <template>
   <view class="field full category-field" :class="{expanded}">
     <view class="line category-heading">
-      <text class="field-label">{{expanded?'选择分类':'常用分类'}}</text>
+      <text class="field-label">{{expanded?t('选择分类'):t('常用分类')}}</text>
       <button class="text-btn category-toggle" :aria-expanded="expanded" @click="toggle">
         <AppIcon :src="expanded?'/static/ui/chevron-up.svg':'/static/ui/layout-grid.svg'" aria-hidden="true"/>
-        {{expanded?'收起':'全部分类'}}
+        {{expanded?t('收起'):t('全部分类')}}
       </button>
     </view>
     <template v-if="expanded">
       <view class="category-search">
         <AppIcon src="/static/ui/search.svg" aria-hidden="true"/>
-        <input v-model="query" aria-label="搜索分类" maxlength="24" placeholder="搜索分类" confirm-type="search" @confirm="confirmSearch"/>
-        <button v-if="query" class="clear-search" aria-label="清除搜索" @click="query=''">×</button>
+        <input v-model="query" :aria-label="t('搜索分类')" maxlength="24" :placeholder="t('搜索分类')" confirm-type="search" @confirm="confirmSearch"/>
+        <button v-if="query" class="clear-search" :aria-label="t('清除搜索')" @click="query=''">×</button>
       </view>
-    </template><view class="category-browser"><scroll-view v-if="expanded&&!term&&Object.keys(groups).length>1" scroll-y class="category-groups" aria-label="分类分组">
-      <button v-for="(_,name) in groups" :key="name" :aria-pressed="currentGroup===name" :class="{current:currentGroup===name}" @click="group=name">{{name}}</button>
+    </template><view class="category-browser"><scroll-view v-if="expanded&&!term&&Object.keys(groups).length>1" scroll-y class="category-groups" :aria-label="t('分类分组')">
+      <button v-for="(_,name) in groups" :key="name" :aria-pressed="currentGroup===name" :class="{current:currentGroup===name}" @click="group=name">{{t(name)}}</button>
     </scroll-view>
     <scroll-view :scroll-y="expanded" class="category-items"><view class="category-grid">
       <button v-for="item in expanded?choices:quick" :key="item" class="category-tile" :class="{selected:modelValue===item}" :aria-pressed="modelValue===item" @click="select(item)">
-        <view class="category-icon" :class="{'warm-icon':['餐饮','旅行','人情'].includes(groupOf(item)),'blue-icon':['出行','文娱','学习'].includes(groupOf(item))}"><AppIcon :src="categoryIcon(item,flow)" aria-hidden="true"/></view><text>{{item}}</text>
+        <view class="category-icon" :class="{'warm-icon':['餐饮','旅行','人情'].includes(groupOf(item)),'blue-icon':['出行','文娱','学习'].includes(groupOf(item))}"><AppIcon :src="categoryIcon(item,flow)" aria-hidden="true"/></view><text>{{t(item)}}</text>
       </button>
     </view></scroll-view></view>
     <button v-if="expanded&&term&&!choices.includes(term)" class="new-category text-btn" @click="select(term)">
-      <AppIcon src="/static/ui/plus.svg" aria-hidden="true"/>新建「{{term}}」
+      <AppIcon src="/static/ui/plus.svg" aria-hidden="true"/>{{t('新建「{term}」', { term: term })}}
     </button>
   </view>
 </template>

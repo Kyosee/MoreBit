@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../domain/i18n'
 import { computed, ref, watch } from 'vue'
 import { flowLabels, saveEntry, transactions } from '../domain/bookkeeping'
 import { parseQuickSentence } from '../domain/convenience'
@@ -19,11 +20,11 @@ const parsedQuick = computed(() => parseQuickSentence(query.value, ledger.value,
 
 const pagesList = computed(() => [
   ...menu,
-  { id: 'entry', label: '记一笔', icon: 'plus' },
-  { id: 'plan', label: '财务计划（预算/心愿/还款/周期）', icon: 'wishes' },
-  { id: 'budget', label: '本月预算与周期账单', icon: 'wallet' },
-  { id: 'payments', label: '付息计划', icon: 'hand-coins' },
-  { id: 'settings', label: '账本设置', icon: 'settings' },
+  { id: 'entry', label: t('记一笔'), icon: 'plus' },
+  { id: 'plan', label: t('财务计划（预算/心愿/还款/周期）'), icon: 'wishes' },
+  { id: 'budget', label: t('本月预算与周期账单'), icon: 'wallet' },
+  { id: 'payments', label: t('付息计划'), icon: 'hand-coins' },
+  { id: 'settings', label: t('账本设置'), icon: 'settings' },
 ].filter(item => {
   const term = query.value.trim().toLowerCase()
   return !term || item.label.toLowerCase().includes(term) || item.id.toLowerCase().includes(term)
@@ -33,7 +34,7 @@ const matchedEntries = computed(() => {
   const term = query.value.trim().toLowerCase()
   if (!term) return []
   return transactions(ledger.value)
-    .filter(row => [row.name, row.category, row.note, row.date, (row.cents / 100).toFixed(2)].some(v => v.toLowerCase().includes(term)))
+    .filter(row => [row.name, row.category, t(row.name), t(row.category), row.note, row.date, (row.cents / 100).toFixed(2)].some(v => v.toLowerCase().includes(term)))
     .slice(0, 6)
 })
 
@@ -54,7 +55,7 @@ function quickRecord() {
         toAccountId: parsed.toAccountId,
       }, today.value)
     })
-    notify(`已快速记入：${parsed.category} ${formatMoney(parsed.cents, false)}`)
+    notify(t('已快速记入：{category} {1}', { category: t(parsed.category), '1': formatMoney(parsed.cents, false) }))
     emit('close')
   } catch (problem) {
     notify((problem as Error).message)
@@ -85,20 +86,20 @@ function submitTop() {
           v-model="query"
           class="palette-input"
           :focus="open"
-          placeholder="输入页面名、搜索流水，或直接一句话记账（如：午饭28）"
+          :placeholder="t('输入页面名、搜索流水，或直接一句话记账（如：午饭28）')"
           @confirm="submitTop"
         />
-        <button class="text-btn" @click="emit('close')">关闭</button>
+        <button class="text-btn" @click="emit('close')">{{t('关闭')}}</button>
       </view>
 
       <view v-if="parsedQuick" class="palette-section">
         <button class="primary palette-quick-btn" @click="quickRecord">
-          快速记一笔：{{ flowLabels[parsedQuick.flow] }} · {{ parsedQuick.category }} {{ formatMoney(parsedQuick.cents, false) }}（{{ parsedQuick.date }}）<template v-if="parsedQuick.tags?.length"> · {{ parsedQuick.tags.map(t=>'#'+t).join(' ') }}</template>
+          {{t('快速记一笔：{0} · {category} {2}（{date}）', { '0': t(flowLabels[parsedQuick.flow]), category: t(parsedQuick.category), '2': (formatMoney(parsedQuick.cents, false)), date: parsedQuick.date })}}<template v-if="parsedQuick.tags?.length"> · {{ parsedQuick.tags.map(t=>'#'+t).join(' ') }}</template>
         </button>
       </view>
 
       <view v-if="pagesList.length" class="palette-section">
-        <text class="meta palette-label">跳转页面</text>
+        <text class="meta palette-label">{{t('跳转页面')}}</text>
         <view class="palette-list">
           <button v-for="item in pagesList.slice(0, 6)" :key="item.id" class="row palette-row" @click="jump(item.id)">
             <AppIcon :src="'/static/ui/' + item.icon + '.svg'" />
@@ -109,7 +110,7 @@ function submitTop() {
       </view>
 
       <view v-if="matchedEntries.length" class="palette-section">
-        <text class="meta palette-label">匹配流水</text>
+        <text class="meta palette-label">{{t('匹配流水')}}</text>
         <view class="palette-list">
           <button
             v-for="row in matchedEntries"
@@ -118,8 +119,8 @@ function submitTop() {
             @click="jump(row.assetId ? 'receipt' : 'entry', row.assetId ? { id: row.assetId, receipt: row.id } : { id: row.id })"
           >
             <view class="grow stack">
-              <text class="strong">{{ row.name }}</text>
-              <text class="meta">{{ row.date }} · {{ row.category }}</text>
+              <text class="strong">{{ t(row.name) }}</text>
+              <text class="meta">{{ row.date }} · {{ t(row.category) }}</text>
             </view>
             <text class="num strong">{{ dMoney(row.cents) }}</text>
           </button>

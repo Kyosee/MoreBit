@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { day, interest, isNav, moveDays, valuation, type Holding, type HoldingReturn, type HoldingState, type Ledger } from './finance.ts'
 import { accountsSummary } from './accounts.ts'
 
@@ -83,27 +84,27 @@ export function capturePortfolio(data: Ledger, date: string, previous?: Ledger) 
 export type DailyReturn = { holding: Holding; cents: number | null; status: 'published' | 'estimated' | 'missing'; date: string; note: string }
 
 export function holdingDailyReturn(asset: Holding, date: string, today: string): DailyReturn {
-  const result: DailyReturn = { holding: asset, cents: null, status: 'missing', date, note: '待更新' }
+  const result: DailyReturn = { holding: asset, cents: null, status: 'missing', date, note: t('待更新') }
   if (date > today) return result
   const explicit = asset.returns?.find(point => point.date === date)
-  if (explicit) return { ...result, cents: explicit.cents, status: explicit.source==='market'?'estimated':'published', note: explicit.source === 'market' ? '行情计算' : '已记录' }
+  if (explicit) return { ...result, cents: explicit.cents, status: explicit.source==='market'?'estimated':'published', note: explicit.source === 'market' ? t('行情计算') : t('已记录') }
   const state = holdingStateAt(asset, date)
   if (!state?.active || date<state.start || state.end && date >= state.end) return result
   if (state.estimated) {
     const historical = { ...asset, type:state.type, method:'reference' as const, principal: state.principal, rate: state.rate, basis: state.basis, start: state.start, end: state.end, face: state.face, amountOnly: false, rateUnknown: false, basisConfirmed: true }
-    return { ...result, cents: interest(historical, state.start, moveDays(date, 1)) - interest(historical, state.start, date), status: 'estimated', note: '按合同估算' }
+    return { ...result, cents: interest(historical, state.start, moveDays(date, 1)) - interest(historical, state.start, date), status: 'estimated', note: t('按合同估算') }
   }
   const income=asset.incomeHistory?.find(p=>p.date===date)?.incomePer10k
     ??(asset.quote?.kind==='money'&&asset.quote.date===date?asset.quote.incomePer10k:undefined)
   if (!state.nav&&state.type==='wealth'&&income!==undefined) {
-    return { ...result, cents: Math.round(state.principal * income / 10000), status: 'estimated', note: '按万份收益估算' }
+    return { ...result, cents: Math.round(state.principal * income / 10000), status: 'estimated', note: t('按万份收益估算') }
   }
   if (state.nav) {
     const before = holdingStateAt(asset, moveDays(date, -1))
     const currentPrice = state.priceDate===date?state.price:asset.priceHistory?.find(point => point.date === date)?.price
     const previousPrice = before?.priceDate===moveDays(date,-1)?before.price:asset.priceHistory?.find(point => point.date === moveDays(date, -1))?.price
     if (before?.nav && before.units === state.units && before.principal===state.principal && currentPrice !== undefined && previousPrice !== undefined) {
-      return { ...result, cents: Math.round(state.units * (currentPrice - previousPrice) * 100), status: 'estimated', note: '按相邻估值计算，未含费用与分红' }
+      return { ...result, cents: Math.round(state.units * (currentPrice - previousPrice) * 100), status: 'estimated', note: t('按相邻估值计算，未含费用与分红') }
     }
   }
   return result
@@ -119,19 +120,19 @@ export function portfolioDailyReturn(data: Ledger, date: string, today: string) 
 }
 
 export function recordHoldingReturn(asset: Holding, point: HoldingReturn, today: string) {
-  if (!Number.isFinite(day(point.date)) || point.date < asset.start || point.date > today) throw Error('收益日期应在开始记录日至今天之间')
-  if (!Number.isSafeInteger(point.cents) || Math.abs(point.cents) > 1e13) throw Error('请填写有效收益金额，亏损可填负数')
+  if (!Number.isFinite(day(point.date)) || point.date < asset.start || point.date > today) throw Error(t('收益日期应在开始记录日至今天之间'))
+  if (!Number.isSafeInteger(point.cents) || Math.abs(point.cents) > 1e13) throw Error(t('请填写有效收益金额，亏损可填负数'))
   asset.returns = [...(asset.returns ?? []).filter(item => item.date !== point.date), point].sort((a, b) => a.date.localeCompare(b.date))
 }
 
 /** A new valuation is not a correction to the original cash transfer. */
 export function recordHoldingAmount(asset: Holding, cents: number, date: string, today: string) {
-  if(isNav(asset))throw Error('份额模式请更新单位净值或价格')
-  if(asset.status==='matured')throw Error('已结清资产不能更新余额')
-  if(!Number.isSafeInteger(cents)||cents<=0||cents>1e13)throw Error('请输入大于零的有效金额')
-  if(!Number.isFinite(day(date))||date<asset.start||date>today)throw Error('金额日期应在开始记录日至今天之间')
+  if(isNav(asset))throw Error(t('份额模式请更新单位净值或价格'))
+  if(asset.status==='matured')throw Error(t('已结清资产不能更新余额'))
+  if(!Number.isSafeInteger(cents)||cents<=0||cents>1e13)throw Error(t('请输入大于零的有效金额'))
+  if(!Number.isFinite(day(date))||date<asset.start||date>today)throw Error(t('金额日期应在开始记录日至今天之间'))
   const prior=holdingStateAt(asset,date)
-  if(prior?.nav)throw Error('该日期为份额模式，请补充对应日期净值')
+  if(prior?.nav)throw Error(t('该日期为份额模式，请补充对应日期净值'))
   const state=prior?{...prior,date,principal:cents,value:cents}:stateOf({...asset,principal:cents},date)
   asset.history=[...(asset.history??[]).filter(point=>point.date!==date),state].sort((a,b)=>a.date.localeCompare(b.date))
   if(!asset.amountDate||date>=asset.amountDate){

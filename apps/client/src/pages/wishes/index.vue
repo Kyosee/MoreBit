@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../../domain/i18n'
 import { computed, ref, watch } from 'vue'
 import ListPager from '../../components/ListPager.vue'
 import PageShell from '../../components/PageShell.vue'
@@ -23,15 +24,15 @@ const wishRows = computed(() => ledger.value.wishes.map(wish => {
   const percent = isDone ? 100 : Math.min(100, Math.max(0, Math.round(rawRatio)))
   let forecastText = ''
   if (isDone) {
-    forecastText = `已于 ${wish.completedDate || today.value} 实现心愿`
+    forecastText = t('已于 {date} 实现心愿', { date: wish.completedDate || today.value })
   } else if (info.days === 0) {
-    forecastText = '已攒够，可点击实现心愿'
+    forecastText = t('已攒够，可点击实现心愿')
   } else if (info.daysToDeadline !== null && info.requiredDaily !== null) {
     forecastText = info.daysToDeadline <= 0
-      ? '已到目标日期'
-      : `距截止 ${info.daysToDeadline} 天 · 需日存 ${dMoney(info.requiredDaily)}`
+      ? t('已到目标日期')
+      : t('距截止 {days} 天 · 需日存 {amount}', { days: info.daysToDeadline, amount: dMoney(info.requiredDaily) })
   } else {
-    forecastText = info.days === null ? '等待可分配结余' : `预计还需 ${info.days} 天`
+    forecastText = info.days === null ? t('等待可分配结余') : t('预计还需 {days} 天', { days: info.days })
   }
   return { wish, isDone, saved: currentSaved, info, barWidth, percent, forecastText }
 }))
@@ -44,20 +45,20 @@ const pagedWishes = computed(() => visibleRows.value.slice((page.value - 1) * 4,
 </script>
 
 <template>
-  <PageShell active="wishes" title="我的心愿">
+  <PageShell active="wishes" :title="t('我的心愿')">
     <template #action>
       <button class="primary" @click="go('wish-edit')">
-        <AppIcon class="button-icon" src="/static/ui/plus.svg" />新建心愿
+        <AppIcon class="button-icon" src="/static/ui/plus.svg" />{{t('新建心愿')}}
       </button>
     </template>
     <view class="limited">
       <view class="toolbar wish-filter-bar">
         <view class="seg">
-          <button v-for="tab in (['进行中', '已实现', '全部'] as const)" :key="tab" class="chip" :class="{ on: filter === tab }" @click="filter = tab">{{ tab }}</button>
+          <button v-for="tab in (['进行中', '已实现', '全部'] as const)" :key="tab" class="chip" :class="{ on: filter === tab }" @click="filter = tab">{{ t(String(tab)) }}</button>
         </view>
-        <text class="meta">共 {{ visibleRows.length }} 项</text>
+        <text class="meta">{{t('共 {length} 项', { length: visibleRows.length })}}</text>
       </view>
-      <view v-if="!visibleRows.length" class="empty"><image class="empty-art" :src="uiArt('empty-wish')" mode="aspectFit"/>{{ filter === '已实现' ? '还没有已实现的心愿' : '还没有正在攒钱的心愿' }}</view>
+      <view v-if="!visibleRows.length" class="empty"><image class="empty-art" :src="uiArt('empty-wish')" mode="aspectFit"/>{{ filter === '已实现' ? t('还没有已实现的心愿') : t('还没有正在攒钱的心愿') }}</view>
       <button
         v-for="row in pagedWishes"
         :key="row.wish.id"
@@ -69,11 +70,11 @@ const pagedWishes = computed(() => visibleRows.value.slice((page.value - 1) * 4,
           <view v-if="wishIcon(row.wish.image)" class="wish-icon-tile" :class="wishIconTone(row.wish.image)"><AppIcon :src="wishIcon(row.wish.image)" /></view>
           <image v-else class="tile-image" :src="wishArt(row.wish.image)" mode="aspectFit" />
           <view class="grow stack">
-            <text class="h2">{{ row.wish.name }}</text>
+            <text class="h2">{{ t(row.wish.name) }}</text>
             <view class="wish-meta-row">
-              <text class="meta">已攒 {{ dMoney(row.saved) }} / {{ dMoney(row.wish.target) }}</text>
+              <text class="meta">{{t('已攒 {0} / {1}', { '0': (dMoney(row.saved)), '1': (dMoney(row.wish.target)) })}}</text>
               <text class="wish-percent-badge" :class="{ done: row.percent >= 100 }">{{ row.isDone ? '已实现' : row.percent + '%' }}</text>
-              <text v-if="row.wish.linkedHoldingId && !row.isDone" class="wish-yield-badge">含资产生息</text>
+              <text v-if="row.wish.linkedHoldingId && !row.isDone" class="wish-yield-badge">{{t('含资产生息')}}</text>
             </view>
           </view>
           <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg" />

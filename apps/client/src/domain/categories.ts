@@ -1,3 +1,4 @@
+import { currentLocale, t } from './i18n.ts'
 import type { Flow } from './finance.ts'
 
 export const categoryGroups: Record<string, string[]> = {
@@ -80,8 +81,32 @@ export function matchingCategories(groups: Record<string, string[]>, query: stri
   const term = query.trim().toLowerCase()
   if (!term) return []
   return [...new Set(Object.entries(groups).flatMap(([group, items]) => items.filter(name =>
-    [name, group, aliases[name] || ''].some(text => text.toLowerCase().includes(term)),
+    // English names are searchable too; the stored category stays the Chinese name.
+    [name, group, aliases[name] || '', t(name), t(group)].some(text => text.toLowerCase().includes(term)),
   )))]
+}
+
+const presetCategories = [...new Set([
+  ...Object.values(categoryGroups).flat(), ...incomeCategories, ...refundCategories, ...transferCategories, ...debtFlowCategories, ...adjustCategories,
+  ...Object.keys(categoryGroups),
+])]
+
+/** The stored name for category text typed in the current language ("Lunch" is saved as 午餐); other text is kept as typed. */
+export function categoryKey(text: string): string {
+  const typed = text.trim()
+  return presetCategories.find(name => t(name) !== name && t(name) === typed) ?? text
+}
+
+/** An English name in the text ("taxi", "metro"): the whole name first, then a word only one name uses. */
+function englishCategory(names: string[], text: string) {
+  const words = (value: string) => value.toLowerCase().split(/[^a-z']+/).filter(word => word.length >= 4)
+  const typed = new Set(text.toLowerCase().split(/[^a-z']+/))
+  const shown = names.map(name => ({ name, english: t(name).toLowerCase() })).filter(item => item.english !== item.name.toLowerCase())
+  const whole = shown.find(item => new RegExp('(^|[^a-z])' + item.english.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z])').test(text.toLowerCase()))
+  if (whole) return whole.name
+  const count = new Map<string, number>()
+  for (const item of shown) for (const word of new Set(words(item.english))) count.set(word, (count.get(word) ?? 0) + 1)
+  return shown.find(item => words(item.english).some(word => count.get(word) === 1 && typed.has(word)))?.name
 }
 
 /** Picks the most likely stored category for free text such as a merchant or goods name. */
@@ -91,6 +116,7 @@ export function guessCategory(flow: Flow, ...texts: string[]) {
     const text = raw.toLowerCase()
     const hit = names.find(name => text.includes(name.toLowerCase()))
       ?? names.find(name => (aliases[name] || '').split(' ').some(word => word.length >= 2 && text.includes(word.toLowerCase())))
+      ?? (currentLocale() === 'en' ? englishCategory(names, text) : undefined)
     if (hit) return hit
   }
   return flow === 'income' || flow === 'salary'

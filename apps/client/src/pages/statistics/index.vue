@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../../domain/i18n'
 import { uiArt } from '../../domain/finance-art'
 import { computed, ref, watch } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
@@ -63,134 +64,134 @@ const previousComparison = computed(() => {
   const current = trend.value.at(-1), prev = trend.value.at(-2)
   if (!current || !prev || prev.expense <= 0) return ''
   const diff = current.expense - prev.expense
-  if (diff === 0) return '与上月净支出持平'
-  return `较上月净支出${diff > 0 ? '增加 ' : '减少 '}${dMoney(Math.abs(diff))}`
+  if (diff === 0) return t('与上月净支出持平')
+  return diff > 0 ? t('较上月净支出增加 {amount}', { amount: dMoney(diff) }) : t('较上月净支出减少 {amount}', { amount: dMoney(-diff) })
 })
 
 </script>
-<template><PageShell title="收支统计" active="statistics" parent="ledger"><template #action><button class="secondary" @click="go('ledger',{month})">查看流水</button></template>
+<template><PageShell :title="t('收支统计')" active="statistics" parent="ledger"><template #action><button class="secondary" @click="go('ledger',{month})">{{t('查看流水')}}</button></template>
   <MonthSelector v-model="month"/>
-  <view class="panel report-summary"><view class="stats"><view class="stat"><text class="meta">已到账收入</text><text class="value positive">{{dMoney(totals.income)}}</text></view><view class="stat"><text class="meta">净支出</text><text class="value">{{dMoney(totals.expense)}}</text></view><view class="stat"><text class="meta">收支结余</text><text class="value" :class="totals.net<0?'negative':'positive'">{{dMoney(totals.net)}}</text></view></view>
-  <text class="meta report-note">净支出已扣除退款。结余按实际收支计算；预算预留、资产本金与浮动盈亏不计入。{{previousComparison ? ' · ' + previousComparison : ''}}</text></view>
+  <view class="panel report-summary"><view class="stats"><view class="stat"><text class="meta">{{t('已到账收入')}}</text><text class="value positive">{{dMoney(totals.income)}}</text></view><view class="stat"><text class="meta">{{t('净支出')}}</text><text class="value">{{dMoney(totals.expense)}}</text></view><view class="stat"><text class="meta">{{t('收支结余')}}</text><text class="value" :class="totals.net<0?'negative':'positive'">{{dMoney(totals.net)}}</text></view></view>
+  <text class="meta report-note">{{t('净支出已扣除退款。结余按实际收支计算；预算预留、资产本金与浮动盈亏不计入。{0}', { '0': (previousComparison ? ' · ' + previousComparison : '') })}}</text></view>
 
   <view v-if="snapshots.length" class="panel snap-strip">
-    <view class="section-title"><text>近月净资产走势快照</text><button class="text-btn" @click="go('assets')">资产详情</button></view>
+    <view class="section-title"><text>{{t('近月净资产走势快照')}}</text><button class="text-btn" @click="go('assets')">{{t('资产详情')}}</button></view>
     <view class="snap-list">
       <view v-for="s in snapshots" :key="s.id" class="snap-card">
         <text class="meta">{{ s.id }}</text>
         <text class="strong num" :class="s.netWorthCents < 0 ? 'negative' : 'positive'">{{ dMoney(s.netWorthCents) }}</text>
-        <text class="meta">总资产 {{ dMoney(s.accountsCents + s.holdingsCents) }}</text>
+        <text class="meta">{{t('总资产 {0}', { '0': (dMoney(s.accountsCents + s.holdingsCents)) })}}</text>
       </view>
     </view>
   </view>
 
   <view class="toolbar report-tabs"><view class="seg">
     <button v-for="tab in (['分类','趋势','热力图','区间与标签','周报','年报'] as const)" :key="tab" class="chip" :class="{on:report===tab}" :aria-pressed="report===tab" @click="report=tab">
-      {{ tab === '分类' ? '分类分布' : tab === '趋势' ? '月度趋势' : tab === '热力图' ? '消费热力图' : tab === '区间与标签' ? '区间与标签' : tab === '周报' ? '近七天周报' : '年度报告' }}
+      {{ tab === '分类' ? t('分类分布') : tab === '趋势' ? t('月度趋势') : tab === '热力图' ? t('消费热力图') : tab === '区间与标签' ? t('区间与标签') : tab === '周报' ? t('近七天周报') : t('年度报告') }}
     </button>
   </view></view>
 
   <view v-if="report === '分类' || report === '趋势'" class="report-columns" :class="'active-'+report">
-    <view class="panel report-col col-category"><view class="section-title"><text>分类分布</text><view class="seg"><button class="chip" :class="{on:direction==='expense'}" @click="direction='expense'">支出</button><button class="chip" :class="{on:direction==='income'}" @click="direction='income'">收入</button></view></view>
+    <view class="panel report-col col-category"><view class="section-title"><text>{{t('分类分布')}}</text><view class="seg"><button class="chip" :class="{on:direction==='expense'}" @click="direction='expense'">{{t('支出')}}</button><button class="chip" :class="{on:direction==='income'}" @click="direction='income'">{{t('收入')}}</button></view></view>
       <view v-if="categories.length" class="donut-wrap">
         <view class="donut-ring" :style="donutStyle">
           <view class="donut-hole">
-            <text class="meta">{{direction==='expense'?'分类总额':'收入总额'}}</text>
+            <text class="meta">{{direction==='expense'?t('分类总额'):t('收入总额')}}</text>
             <text class="strong num">{{dMoney(direction==='expense'?totals.grossExpense:totals.income)}}</text>
           </view>
         </view>
         <view class="donut-legend">
           <view v-for="(item,index) in categories.slice(0,5)" :key="item.name" class="legend-item">
             <view class="legend-swatch" :style="{background:palette[index%palette.length]}"/>
-            <text class="grow">{{item.name}}</text>
+            <text class="grow">{{t(item.name)}}</text>
             <text class="num">{{item.percent.toFixed(0)}}%</text>
           </view>
         </view>
       </view>
-      <text v-if="direction==='expense'&&totals.refunds" class="meta">按支出原额分类；本月退款 {{dMoney(totals.refunds)}} 单独冲减总支出。</text>
-      <button v-for="(item,index) in categories.slice((categoryPage-1)*6,categoryPage*6)" :key="item.name" class="category-stat" @click="go('ledger',{month,filter:direction==='expense'?'支出':'收入',category:item.name})"><view class="line"><text class="name"><text class="cat-dot" :style="{background:palette[((categoryPage-1)*6+index)%palette.length]}"/>{{item.name}}</text><text class="strong num">{{dMoney(item.cents)}}</text><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></view><view class="bar"><view class="bar-fill" :style="{width:item.percent+'%',background:palette[((categoryPage-1)*6+index)%palette.length]}"/></view><view class="line"><text class="meta">{{item.count}} 笔</text><text class="meta">{{item.percent.toFixed(1)}}%</text></view></button>
-      <ListPager v-model="categoryPage" :total="categories.length" :size="6"/><view v-if="!categories.length" class="empty"><image class="empty-art" :src="uiArt('empty-stats')" mode="aspectFit"/>这个月还没有{{direction==='expense'?'支出':'收入'}}记录</view>
+      <text v-if="direction==='expense'&&totals.refunds" class="meta">{{t('按支出原额分类；本月退款 {0} 单独冲减总支出。', { '0': (dMoney(totals.refunds)) })}}</text>
+      <button v-for="(item,index) in categories.slice((categoryPage-1)*6,categoryPage*6)" :key="item.name" class="category-stat" @click="go('ledger',{month,filter:direction==='expense'?'支出':'收入',category:item.name})"><view class="line"><text class="name"><text class="cat-dot" :style="{background:palette[((categoryPage-1)*6+index)%palette.length]}"/>{{t(item.name)}}</text><text class="strong num">{{dMoney(item.cents)}}</text><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></view><view class="bar"><view class="bar-fill" :style="{width:item.percent+'%',background:palette[((categoryPage-1)*6+index)%palette.length]}"/></view><view class="line"><text class="meta">{{t('{count} 笔', { count: item.count })}}</text><text class="meta">{{item.percent.toFixed(1)}}%</text></view></button>
+      <ListPager v-model="categoryPage" :total="categories.length" :size="6"/><view v-if="!categories.length" class="empty"><image class="empty-art" :src="uiArt('empty-stats')" mode="aspectFit"/>{{t('这个月还没有{0}记录', { '0': (direction==='expense'?t('支出'):t('收入')) })}}</view>
     </view>
-    <view class="panel report-col col-trend"><view class="section-title"><text>近六个月对比</text><text class="meta">点击月份切换</text></view>
-      <view class="trend-chart" role="group" aria-label="近六个月收入与支出对比">
+    <view class="panel report-col col-trend"><view class="section-title"><text>{{t('近六个月对比')}}</text><text class="meta">{{t('点击月份切换')}}</text></view>
+      <view class="trend-chart" role="group" :aria-label="t('近六个月收入与支出对比')">
         <button v-for="row in trend" :key="row.month" class="trend-column" :class="{current:row.month===month}" :aria-pressed="row.month===month" @click="month=row.month">
           <view class="trend-bars"><view class="trend-bar income-bar" :style="{height:Math.max(row.income?4:0,row.income/scale*100)+'%'}"/><view class="trend-bar expense-bar" :style="{height:Math.max(row.expense>0?4:0,Math.max(0,row.expense)/scale*100)+'%'}"/></view>
-          <text class="trend-label">{{Number(row.month.slice(5))}}月</text>
+          <text class="trend-label">{{t('{0}月', { '0': (Number(row.month.slice(5))) })}}</text>
         </button>
       </view>
-      <view class="trend-legend"><text><text class="legend-dot income-bar"/> 收入</text><text><text class="legend-dot expense-bar"/> 净支出</text></view>
-      <button class="text-btn" :aria-expanded="showTrendDetails" @click="showTrendDetails=!showTrendDetails">{{showTrendDetails?'收起月度明细':'查看月度明细'}}</button>
+      <view class="trend-legend"><text><text class="legend-dot income-bar"/> {{t('收入')}}</text><text><text class="legend-dot expense-bar"/> {{t('净支出')}}</text></view>
+      <button class="text-btn" :aria-expanded="showTrendDetails" @click="showTrendDetails=!showTrendDetails">{{showTrendDetails?t('收起月度明细'):t('查看月度明细')}}</button>
       <view v-if="showTrendDetails"><button v-for="row in [...trend].reverse()" :key="row.month" class="row" :class="{selected:row.month===month}" @click="month=row.month"><text>{{row.month}}</text><view class="trend-values"><text class="positive">+{{dMoney(row.income)}}</text><text>−{{dMoney(Math.max(0,row.expense))}}</text></view></button></view>
     </view>
   </view>
 
   <view v-else-if="report === '热力图'" class="panel">
-    <view class="section-title"><text>{{ month }} 日消费热力图</text><text class="meta">点击日期查看当日消费</text></view>
+    <view class="section-title"><text>{{t('{month} 日消费热力图', { month: month })}}</text><text class="meta">{{t('点击日期查看当日消费')}}</text></view>
     <view class="heat-grid">
       <button v-for="cell in heatmap" :key="cell.date" class="heat-cell" :class="['heat-'+cell.level, { zero: cell.zeroDay, picked: selectedHeatDate === cell.date }]" @click="selectedHeatDate = cell.date">
         <text class="heat-num">{{ cell.dayOfMonth }}</text>
-        <text class="meta">{{ cell.zeroDay ? '零' : cell.spentCents ? '·' : '' }}</text>
+        <text class="meta">{{ cell.zeroDay ? t('零') : cell.spentCents ? '·' : '' }}</text>
       </button>
     </view>
     <view v-if="selectedHeatDay" class="heat-detail">
       <text class="strong">{{ selectedHeatDay.date }}</text>
-      <text class="meta">{{ selectedHeatDay.zeroDay ? '已确认零支出 · ' : '' }}共 {{ selectedHeatDay.count }} 笔记录 · 净支出 {{ dMoney(selectedHeatDay.spentCents) }}</text>
+      <text class="meta">{{t('{0}共 {count} 笔记录 · 净支出 {2}', { '0': (selectedHeatDay.zeroDay ? t('已确认零支出 · ') : ''), count: selectedHeatDay.count, '2': (dMoney(selectedHeatDay.spentCents)) })}}</text>
     </view>
   </view>
 
   <view v-else-if="report === '区间与标签'" class="panel case-stack">
-    <view class="section-title"><text>自定义区间与项目标签汇总</text><text class="meta">证据完整度 {{ customRange.evidence.percent }}%</text></view>
+    <view class="section-title"><text>{{t('自定义区间与项目标签汇总')}}</text><text class="meta">{{t('证据完整度 {percent}%', { percent: customRange.evidence.percent })}}</text></view>
     <view class="form-grid">
-      <label class="field"><text class="field-label">开始日期</text><input v-model="rangeFrom" placeholder="YYYY-MM-DD" /></label>
-      <label class="field"><text class="field-label">结束日期</text><input v-model="rangeTo" placeholder="YYYY-MM-DD" /></label>
+      <label class="field"><text class="field-label">{{t('开始日期')}}</text><input v-model="rangeFrom" placeholder="YYYY-MM-DD" /></label>
+      <label class="field"><text class="field-label">{{t('结束日期')}}</text><input v-model="rangeTo" placeholder="YYYY-MM-DD" /></label>
     </view>
     <view class="stats annual-stats">
-      <view class="stat"><text class="meta">区间收入</text><text class="value positive">{{ dMoney(customRange.totals.income) }}</text></view>
-      <view class="stat"><text class="meta">区间净支出</text><text class="value">{{ dMoney(customRange.totals.expense) }}</text></view>
-      <view class="stat"><text class="meta">区间结余</text><text class="value">{{ dMoney(customRange.totals.net) }}</text></view>
-      <view class="stat"><text class="meta">记录天数</text><text class="value">{{ customRange.evidence.coveredDays }}/{{ customRange.evidence.totalDays }}</text></view>
+      <view class="stat"><text class="meta">{{t('区间收入')}}</text><text class="value positive">{{ dMoney(customRange.totals.income) }}</text></view>
+      <view class="stat"><text class="meta">{{t('区间净支出')}}</text><text class="value">{{ dMoney(customRange.totals.expense) }}</text></view>
+      <view class="stat"><text class="meta">{{t('区间结余')}}</text><text class="value">{{ dMoney(customRange.totals.net) }}</text></view>
+      <view class="stat"><text class="meta">{{t('记录天数')}}</text><text class="value">{{ customRange.evidence.coveredDays }}/{{ customRange.evidence.totalDays }}</text></view>
     </view>
     <view v-if="projectTags.length" class="annual-cats">
-      <text class="strong">标签 / 专项支出汇总</text>
-      <view v-for="t in projectTags" :key="t.tag" class="row">
-        <text>#{{ t.tag }}（{{ t.count }} 笔 · {{ t.percent.toFixed(1) }}%）</text>
-        <text class="strong num">{{ dMoney(t.cents) }}</text>
+      <text class="strong">{{t('标签 / 专项支出汇总')}}</text>
+      <view v-for="tagRow in projectTags" :key="tagRow.tag" class="row">
+        <text>{{t('#{tag}（{count} 笔 · {2}%）', { tag: tagRow.tag, count: tagRow.count, '2': (tagRow.percent.toFixed(1)) })}}</text>
+        <text class="strong num">{{ dMoney(tagRow.cents) }}</text>
       </view>
     </view>
-    <text v-else class="meta">该区间内暂无带标签的支出，可在「记一笔」填写专项标签或在备注中输入 #标签（如“#日本旅行”）。</text>
+    <text v-else class="meta">{{t('该区间内暂无带标签的支出，可在「记一笔」填写专项标签或在备注中输入 #标签（如“#日本旅行”）。')}}</text>
   </view>
 
   <view v-else-if="report === '周报'" class="panel">
-    <view class="section-title"><text>近七天收支</text><text class="meta">{{ weeklyReport.from }} 至 {{ weeklyReport.to }}</text></view>
+    <view class="section-title"><text>{{t('近七天收支')}}</text><text class="meta">{{t('{from} 至 {to}', { from: weeklyReport.from, to: weeklyReport.to })}}</text></view>
     <view class="stats">
-      <view class="stat"><text class="meta">收入</text><text class="value positive">{{ dMoney(weeklyReport.totals.income) }}</text></view>
-      <view class="stat"><text class="meta">净支出</text><text class="value">{{ dMoney(weeklyReport.totals.expense) }}</text></view>
-      <view class="stat"><text class="meta">结余</text><text class="value">{{ dMoney(weeklyReport.totals.net) }}</text></view>
+      <view class="stat"><text class="meta">{{t('收入')}}</text><text class="value positive">{{ dMoney(weeklyReport.totals.income) }}</text></view>
+      <view class="stat"><text class="meta">{{t('净支出')}}</text><text class="value">{{ dMoney(weeklyReport.totals.expense) }}</text></view>
+      <view class="stat"><text class="meta">{{t('结余')}}</text><text class="value">{{ dMoney(weeklyReport.totals.net) }}</text></view>
     </view>
-    <text class="meta">有记账或零支出确认的天数：{{ weeklyReport.evidence.coveredDays }} 天</text>
+    <text class="meta">{{t('有记账或零支出确认的天数：{coveredDays} 天', { coveredDays: weeklyReport.evidence.coveredDays })}}</text>
   </view>
 
   <view v-else class="panel annual-panel">
     <view class="section-title">
-      <text>{{ annual.year }} 年度报告</text>
+      <text>{{t('{year} 年度报告', { year: annual.year })}}</text>
       <view class="seg">
         <button v-for="y in yearOptions" :key="y" class="chip" :class="{ on: selectedYear === y }" @click="selectedYear = y">{{ y }}</button>
       </view>
     </view>
     <view class="stats annual-stats">
-      <view class="stat"><text class="meta">年度总收入</text><text class="value positive">{{ dMoney(annual.income) }}</text></view>
-      <view class="stat"><text class="meta">年度净支出</text><text class="value">{{ dMoney(annual.expense) }}</text></view>
-      <view class="stat"><text class="meta">储蓄率</text><text class="value">{{ annual.savingsRate }}%</text></view>
-      <view class="stat"><text class="meta">年度资产收益</text><text class="value positive">{{ dMoney(annual.yieldIncome) }}</text></view>
+      <view class="stat"><text class="meta">{{t('年度总收入')}}</text><text class="value positive">{{ dMoney(annual.income) }}</text></view>
+      <view class="stat"><text class="meta">{{t('年度净支出')}}</text><text class="value">{{ dMoney(annual.expense) }}</text></view>
+      <view class="stat"><text class="meta">{{t('储蓄率')}}</text><text class="value">{{ annual.savingsRate }}%</text></view>
+      <view class="stat"><text class="meta">{{t('年度资产收益')}}</text><text class="value positive">{{ dMoney(annual.yieldIncome) }}</text></view>
     </view>
     <view class="annual-meta-grid">
-      <text class="meta">活跃记账天数：{{ annual.activeDays }} 天（其中零支出 {{ annual.zeroDaysCount }} 天）</text>
-      <text class="meta">当年实现心愿：{{ annual.wishesCompleted }} 个 · 累计还款：{{ dMoney(annual.debtsRepaidCents) }}</text>
-      <text v-if="annual.netWorthDeltaCents !== null" class="meta">年度净资产变化：{{ annual.netWorthDeltaCents >= 0 ? '+' : '' }}{{ dMoney(annual.netWorthDeltaCents) }}</text>
+      <text class="meta">{{t('活跃记账天数：{activeDays} 天（其中零支出 {zeroDaysCount} 天）', { activeDays: annual.activeDays, zeroDaysCount: annual.zeroDaysCount })}}</text>
+      <text class="meta">{{t('当年实现心愿：{wishesCompleted} 个 · 累计还款：{1}', { wishesCompleted: annual.wishesCompleted, '1': (dMoney(annual.debtsRepaidCents)) })}}</text>
+      <text v-if="annual.netWorthDeltaCents !== null" class="meta">{{t('年度净资产变化：{0}{1}', { '0': (annual.netWorthDeltaCents >= 0 ? '+' : ''), '1': (dMoney(annual.netWorthDeltaCents)) })}}</text>
     </view>
     <view class="annual-bars-wrap">
-      <text class="strong">12 个月收支趋势</text>
-      <view class="trend-chart annual-chart" role="group" aria-label="全年 12 个月收入与净支出对比">
+      <text class="strong">{{t('12 个月收支趋势')}}</text>
+      <view class="trend-chart annual-chart" role="group" :aria-label="t('全年 12 个月收入与净支出对比')">
         <button v-for="bar in annual.monthlyBars" :key="bar.month" class="trend-column" @click="month = bar.month; report = '分类'">
           <view class="trend-bars">
             <view class="trend-bar income-bar" :style="{ height: Math.max(bar.income ? 4 : 0, (bar.income / annualScale) * 100) + '%' }" />
@@ -199,12 +200,12 @@ const previousComparison = computed(() => {
           <text class="trend-label">{{ Number(bar.month.slice(5)) }}</text>
         </button>
       </view>
-      <view class="trend-legend"><text><text class="legend-dot income-bar"/> 收入</text><text><text class="legend-dot expense-bar"/> 净支出</text></view>
+      <view class="trend-legend"><text><text class="legend-dot income-bar"/> {{t('收入')}}</text><text><text class="legend-dot expense-bar"/> {{t('净支出')}}</text></view>
     </view>
     <view v-if="annual.topCategories.length" class="annual-cats">
-      <text class="strong">年度消费排行前 {{ annual.topCategories.length }}</text>
+      <text class="strong">{{t('年度消费排行前 {length}', { length: annual.topCategories.length })}}</text>
       <view v-for="cat in annual.topCategories" :key="cat.name" class="row">
-        <text>{{ cat.name }} ({{ cat.count }} 笔 · {{ cat.percent.toFixed(1) }}%)</text>
+        <text>{{t('{name} ({count} 笔 · {2}%)', { name: t(cat.name), count: cat.count, '2': (cat.percent.toFixed(1)) })}}</text>
         <text class="strong num">{{ dMoney(cat.cents) }}</text>
       </view>
     </view>

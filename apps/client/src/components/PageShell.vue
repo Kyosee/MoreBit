@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { currentLocale, monthDay, t } from '../domain/i18n'
 import { commandPaletteOpen, menu, go, back, toggleCommandPalette } from '../domain/navigation'
-import { computed, ref } from 'vue'
+import { computed, ref, watchEffect } from 'vue'
 import { activeProfileName, ledger, storageMessage, today, syncStatus as status } from '../domain/store'
 import { appLocked, unlockApp } from '../domain/applock'
 import { appearance, applyPageAppearance } from '../domain/appearance'
@@ -37,40 +38,46 @@ onUnmounted(()=>observer?.disconnect())
 const props=defineProps<{ active: string; title: string; parent?: string; editing?: boolean }>()
 const colorScheme=computed(()=>ledger.value.preferences.colorScheme==='red_in'?'color-red-in':'')
 const mobileActive=computed(()=>['statistics'].includes(props.active)?'ledger':['budget','wishes','debts','plan'].includes(props.active)?'plan':['accounts','assets','earnings','payments'].includes(props.active)?'assets':props.active)
-const mobileMenu=[{id:'overview',label:'总览',icon:'overview'},{id:'ledger',label:'账本',icon:'ledger'},{id:'entry',label:'记一笔',icon:'plus'},{id:'assets',label:'资产',icon:'trending-up'},{id:'plan',label:'计划',icon:'target'}]
+const mobileMenu=[{id:'overview',label:t('总览'),icon:'overview'},{id:'ledger',label:t('账本'),icon:'ledger'},{id:'entry',label:t('记一笔'),icon:'plus'},{id:'assets',label:t('资产'),icon:'trending-up'},{id:'plan',label:t('计划'),icon:'target'}]
 const primaryMenu=menu.filter(item=>['overview','ledger','assets','plan'].includes(item.id))
-const dateLabel=computed(()=>`${Number(today.value.slice(5,7))} 月 ${Number(today.value.slice(8))} 日`)
-const sectionLinks=computed(()=>props.parent?[]:['assets','accounts','earnings','payments'].includes(props.active)?[{id:'assets',label:'存款与投资'},{id:'accounts',label:'资金账户'},{id:'earnings',label:'收益到账'},{id:'payments',label:'付息与到期'}]:['ledger','statistics'].includes(props.active)?[{id:'ledger',label:'流水'},{id:'statistics',label:'统计'},{id:'settings',label:'导入账单'}]:[])
+const dateLabel=computed(()=>monthDay(today.value))
+// Pages pass their Chinese title. In English the tab title follows it; uni-app writes the
+// navigation bar title (pages.json) to document.title, so update that title rather than the tab.
+const shownTitle=computed(()=>t(props.title))
+// #ifdef H5
+if(currentLocale()==='en')watchEffect(()=>{uni.setNavigationBarTitle({title:shownTitle.value})})
+// #endif
+const sectionLinks=computed(()=>props.parent?[]:['assets','accounts','earnings','payments'].includes(props.active)?[{id:'assets',label:t('存款与投资')},{id:'accounts',label:t('资金账户')},{id:'earnings',label:t('收益到账')},{id:'payments',label:t('付息与到期')}]:['ledger','statistics'].includes(props.active)?[{id:'ledger',label:t('流水')},{id:'statistics',label:t('统计')},{id:'settings',label:t('导入账单')}]:[])
 function openSection(id:string){go(id,id==='settings'?{tab:'backup'}:{})}
 const pinInput=ref(''), pinError=ref('')
 function submitPinUnlock(){
   if(unlockApp(pinInput.value)){pinInput.value='';pinError.value=''}
-  else{pinError.value='密码不正确，请重试'}
+  else{pinError.value=t('密码不正确，请重试')}
 }
 </script>
 <template>
   <view class="shell" :class="['page-'+active,'theme-'+appearance,colorScheme,{'has-parent':parent,'is-editing':editing}]">
     <view class="sidebar">
-      <view class="brand"><image src="/static/art/logo.png" mode="aspectFill"/><view>余点<text class="brand-sub">MOREBIT</text></view></view>
-      <button class="sidebar-create primary" aria-label="记一笔" @click="go('entry')"><AppIcon src="/static/ui/plus.svg"/><text class="create-label">记一笔</text><text class="key-hint">N</text></button>
-      <view class="menus" role="navigation" aria-label="主导航"><button v-for="item in primaryMenu" :key="item.id" class="navitem" :class="{on:mobileActive===item.id}" :aria-current="mobileActive===item.id?'page':undefined" :title="item.label" @click="go(item.id)"><AppIcon :src="'/static/ui/'+item.icon+'.svg'"/><text>{{item.label}}</text></button></view>
-      <view class="sidebar-bottom"><button class="navitem desktop-settings" :class="{on:active==='settings'}" @click="go('settings')"><AppIcon src="/static/ui/settings.svg"/><text>设置</text></button><view class="sidebar-status"><view class="status-dot"/><text>{{status}}</text></view></view>
+      <view class="brand"><image src="/static/art/logo.png" mode="aspectFill"/><view>{{t('余点')}}<text class="brand-sub">MOREBIT</text></view></view>
+      <button class="sidebar-create primary" :aria-label="t('记一笔')" @click="go('entry')"><AppIcon src="/static/ui/plus.svg"/><text class="create-label">{{t('记一笔')}}</text><text class="key-hint">N</text></button>
+      <view class="menus" role="navigation" :aria-label="t('主导航')"><button v-for="item in primaryMenu" :key="item.id" class="navitem" :class="{on:mobileActive===item.id}" :aria-current="mobileActive===item.id?'page':undefined" :title="item.label" @click="go(item.id)"><AppIcon :src="'/static/ui/'+item.icon+'.svg'"/><text>{{item.label}}</text></button></view>
+      <view class="sidebar-bottom"><button class="navitem desktop-settings" :class="{on:active==='settings'}" @click="go('settings')"><AppIcon src="/static/ui/settings.svg"/><text>{{t('设置')}}</text></button><view class="sidebar-status"><view class="status-dot"/><text>{{status}}</text></view></view>
     </view>
     <view class="main"><view class="wrap">
-      <view class="topline"><view class="mobile-brand"><image src="/static/art/logo.png" mode="aspectFill"/>余点</view><text class="desktop-crumb">{{dateLabel}} · {{activeProfileName}}</text><view class="grow"/><button class="header-search" aria-label="搜索或一句话记账" title="命令面板 (Ctrl+K)" @click="toggleCommandPalette(true)"><AppIcon src="/static/ui/search.svg"/><text>搜索流水、跳转或一句话记账</text><text class="kbd">Ctrl K</text></button><button class="icon-pill header-cmd" aria-label="搜索" title="搜索 (Ctrl+K)" @click="toggleCommandPalette(true)"><AppIcon src="/static/ui/search.svg"/></button><button class="icon-pill header-settings" aria-label="设置" title="设置" @click="go('settings')"><AppIcon src="/static/ui/settings.svg"/></button></view>
-      <view class="titlebar"><view class="line"><button v-if="parent" class="icon-button back-button" aria-label="返回" @click="back(parent)"><AppIcon src="/static/ui/chevron-left.svg"/></button><view><text class="title">{{title}}</text></view></view><view class="page-actions"><slot name="action"/></view></view>
+      <view class="topline"><view class="mobile-brand"><image src="/static/art/logo.png" mode="aspectFill"/>{{t('余点')}}</view><text class="desktop-crumb">{{dateLabel}} · {{t(activeProfileName)}}</text><view class="grow"/><button class="header-search" :aria-label="t('搜索或一句话记账')" :title="t('命令面板 (Ctrl+K)')" @click="toggleCommandPalette(true)"><AppIcon src="/static/ui/search.svg"/><text>{{t('搜索流水、跳转或一句话记账')}}</text><text class="kbd">Ctrl K</text></button><button class="icon-pill header-cmd" :aria-label="t('搜索')" :title="t('搜索 (Ctrl+K)')" @click="toggleCommandPalette(true)"><AppIcon src="/static/ui/search.svg"/></button><button class="icon-pill header-settings" :aria-label="t('设置')" :title="t('设置')" @click="go('settings')"><AppIcon src="/static/ui/settings.svg"/></button></view>
+      <view class="titlebar"><view class="line"><button v-if="parent" class="icon-button back-button" :aria-label="t('返回')" @click="back(parent)"><AppIcon src="/static/ui/chevron-left.svg"/></button><view><text class="title">{{shownTitle}}</text></view></view><view class="page-actions"><slot name="action"/></view></view>
       <view v-if="storageMessage" class="notice" role="alert"><text>{{ storageMessage }}</text></view>
-      <view class="page-content"><view v-if="sectionLinks.length" class="section-tabs" role="navigation" aria-label="功能分栏"><button v-for="item in sectionLinks" :key="item.id" class="text-btn" :class="{on:active===item.id}" :aria-current="active===item.id?'page':undefined" @click="openSection(item.id)">{{item.label}}</button></view><slot/></view>
+      <view class="page-content"><view v-if="sectionLinks.length" class="section-tabs" role="navigation" :aria-label="t('功能分栏')"><button v-for="item in sectionLinks" :key="item.id" class="text-btn" :class="{on:active===item.id}" :aria-current="active===item.id?'page':undefined" @click="openSection(item.id)">{{item.label}}</button></view><slot/></view>
     </view></view>
-    <view class="mobile-nav" role="navigation" aria-label="底部导航"><button v-for="item in mobileMenu" :key="item.id" class="navitem" :class="{on:mobileActive===item.id,'nav-create':item.id==='entry'}" :aria-current="mobileActive===item.id?'page':undefined" :aria-label="item.id==='entry'?'快速记账':item.label" @click="go(item.id)"><view class="nav-icon"><AppIcon :src="'/static/ui/'+item.icon+'.svg'"/></view><text class="nav-label">{{item.label}}</text></button></view>
+    <view class="mobile-nav" role="navigation" :aria-label="t('底部导航')"><button v-for="item in mobileMenu" :key="item.id" class="navitem" :class="{on:mobileActive===item.id,'nav-create':item.id==='entry'}" :aria-current="mobileActive===item.id?'page':undefined" :aria-label="item.id==='entry'?t('快速记账'):item.label" @click="go(item.id)"><view class="nav-icon"><AppIcon :src="'/static/ui/'+item.icon+'.svg'"/></view><text class="nav-label">{{item.label}}</text></button></view>
     <CommandPalette :open="commandPaletteOpen" @close="toggleCommandPalette(false)"/>
-    <view v-if="appLocked" class="applock-mask" role="dialog" aria-modal="true" aria-label="应用锁解锁">
+    <view v-if="appLocked" class="applock-mask" role="dialog" aria-modal="true" :aria-label="t('应用锁解锁')">
       <view class="panel applock-box">
-        <text class="h2">余点已锁定</text>
-        <text class="meta">请输入应用锁数字密码以查看账本</text>
-        <input v-model="pinInput" password type="number" maxlength="8" placeholder="输入 4-8 位密码" @confirm="submitPinUnlock"/>
+        <text class="h2">{{t('余点已锁定')}}</text>
+        <text class="meta">{{t('请输入应用锁数字密码以查看账本')}}</text>
+        <input v-model="pinInput" password type="number" maxlength="8" :placeholder="t('输入 4-8 位密码')" @confirm="submitPinUnlock"/>
         <text v-if="pinError" class="error">{{ pinError }}</text>
-        <button class="primary" @click="submitPinUnlock">解锁账本</button>
+        <button class="primary" @click="submitPinUnlock">{{t('解锁账本')}}</button>
       </view>
     </view>
   </view>

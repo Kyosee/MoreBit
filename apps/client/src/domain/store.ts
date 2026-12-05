@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { computed, reactive, ref, toRaw } from 'vue'
 import { displayMoney, emptyLedger, normalizeLedger, localDay, type Ledger } from './finance.ts'
 import { applyRow, flatten, reconcileDav, type SyncState } from './ledger-sync.ts'
@@ -59,7 +60,7 @@ function read(key = currentStoreKey()): Device {
   if (!stored) return fresh()
   const value = typeof stored === 'string' ? JSON.parse(stored) : stored
   if (value && (value.migratedTo === 'idb' || value.migratedTo === 'sharded')) return fresh()
-  if (!value.ledger || !Array.isArray(value.ledger.entries) || !Array.isArray(value.ledger.holdings)) throw new Error('本机账本无法读取，请保留应用数据')
+  if (!value.ledger || !Array.isArray(value.ledger.entries) || !Array.isArray(value.ledger.holdings)) throw new Error(t('本机账本无法读取，请保留应用数据'))
   restorePrimary = value.restorePrimary === true
   delete value.restorePrimary
   if (value.ledger.game) {
@@ -99,12 +100,12 @@ let storageLoading = false
 let storageReadFailed = false
 export const storageWarning = computed(() => Boolean(storageStats.value.limitBytes && storageStats.value.usedBytes / storageStats.value.limitBytes >= 0.7))
 export const syncStatus = computed(() => {
-  if (!device.connection?.enabled) return '本机账本'
-  if (busy.value) return '正在同步'
-  if (Object.keys(syncConflicts.value).length) return '有记录待核对'
-  if (syncFailed.value) return '同步未完成'
-  if (hasQueuedSync()) return '有更改待同步'
-  return device.lastSync ? '账本已同步' : '等待首次同步'
+  if (!device.connection?.enabled) return t('本机账本')
+  if (busy.value) return t('正在同步')
+  if (Object.keys(syncConflicts.value).length) return t('有记录待核对')
+  if (syncFailed.value) return t('同步未完成')
+  if (hasQueuedSync()) return t('有更改待同步')
+  return device.lastSync ? t('账本已同步') : t('等待首次同步')
 })
 export function uuid(): string {
   return globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2)
@@ -147,9 +148,9 @@ function writeMirror(key: string, state: Device, activeDriver: StorageDriver) {
   if (restorePrimary) {
     try {
       uni.setStorageSync(key, JSON.stringify({ ...state, restorePrimary: true }))
-      storageMessage.value = '主存储写入失败，本次修改已存到备用副本。下次保存或打开账本时会重试。'
+      storageMessage.value = t('主存储写入失败，本次修改已存到备用副本。下次保存或打开账本时会重试。')
     } catch {
-      storageMessage.value = '本机保存失败，请保持此页面打开并在设置中导出 JSON 备份。'
+      storageMessage.value = t('本机保存失败，请保持此页面打开并在设置中导出 JSON 备份。')
     }
     return
   }
@@ -272,7 +273,7 @@ export async function hydrateStorage(profileId = activeProfileId.value): Promise
   } catch {
     if (driver === owner) {
       storageReadFailed = true
-      storageMessage.value = '本机账本读取失败，请保留应用数据并重新打开账本。'
+      storageMessage.value = t('本机账本读取失败，请保留应用数据并重新打开账本。')
     }
   } finally {
     if (driver === owner) storageLoading = false
@@ -286,7 +287,7 @@ function saveProfileIndex() {
 }
 
 export async function switchLedgerProfile(profileId: string): Promise<void> {
-  if (!ledgerProfiles.value.some(p => p.id === profileId)) throw new Error('未找到该账本档案')
+  if (!ledgerProfiles.value.some(p => p.id === profileId)) throw new Error(t('未找到该账本档案'))
   await storageReady
   await writeQueue
   if (restorePrimary && driver) {
@@ -312,7 +313,7 @@ export async function switchLedgerProfile(profileId: string): Promise<void> {
 
 export async function createLedgerProfile(name: string): Promise<LedgerProfile> {
   const clean = name.trim()
-  if (!clean || clean.length > 30) throw new Error('账本名称需在 1 到 30 字之间')
+  if (!clean || clean.length > 30) throw new Error(t('账本名称需在 1 到 30 字之间'))
   const profile: LedgerProfile = { id: 'p_' + uuid().replace(/[^A-Za-z0-9]/g, '').slice(0, 10), name: clean }
   ledgerProfiles.value = [...ledgerProfiles.value, profile]
   saveProfileIndex()
@@ -322,13 +323,13 @@ export async function createLedgerProfile(name: string): Promise<LedgerProfile> 
 
 export function renameLedgerProfile(profileId: string, name: string) {
   const clean = name.trim()
-  if (!clean || clean.length > 30) throw new Error('账本名称需在 1 到 30 字之间')
+  if (!clean || clean.length > 30) throw new Error(t('账本名称需在 1 到 30 字之间'))
   ledgerProfiles.value = ledgerProfiles.value.map(p => (p.id === profileId ? { ...p, name: clean } : p))
   saveProfileIndex()
 }
 
 export async function deleteLedgerProfile(profileId: string): Promise<void> {
-  if (profileId === 'default' || ledgerProfiles.value.length <= 1) throw new Error('默认生活账本不可删除')
+  if (profileId === 'default' || ledgerProfiles.value.length <= 1) throw new Error(t('默认生活账本不可删除'))
   await storageReady
   await writeQueue
   if (activeProfileId.value === profileId) await switchLedgerProfile('default')
@@ -342,14 +343,14 @@ export async function deleteLedgerProfile(profileId: string): Promise<void> {
 }
 
 function install(state: Device, rows?: Map<string, string>, dirtyKeys?: { key: string; value: unknown | null }[]) {
-  if (storageLoading) throw new Error('正在读取本机账本，请稍后再试')
+  if (storageLoading) throw new Error(t('正在读取本机账本，请稍后再试'))
   if (storageReadFailed) throw new Error(storageMessage.value)
   localWrites++
   const key = currentStoreKey()
   if (!driver) {
     // uni storage is the only persistence here, so the write stays synchronous.
     try { uni.setStorageSync(key, JSON.stringify(state)) }
-    catch { throw new Error('本机保存失败，请检查设备剩余空间后重试') }
+    catch { throw new Error(t('本机保存失败，请检查设备剩余空间后重试')) }
   } else {
     if (mirrorKey && mirrorKey !== key) flushLocalMirror()
     scheduleMirror(key)
@@ -421,11 +422,11 @@ export function replaceLedger(imported: Ledger) {
 let connectionGeneration = 0
 let connecting = false
 export async function connect(address: string, username: string, password: string, remember: boolean, encrypted = false, passphrase = '', protocol: 'v1' | 'v2' = 'v1') {
-  if (busy.value || connecting) throw new Error('请等待本次同步完成')
+  if (busy.value || connecting) throw new Error(t('请等待本次同步完成'))
   const server = canonicalDavDirectory(address), account = username.trim()
   basicAuthorization(account, password)
-  if (encrypted && !passphrase.trim()) throw new Error('开启端到端加密时请填写加密口令')
-  if (device.connection?.enabled && (device.connection.server !== server || device.connection.account !== account)) throw new Error('请先断开当前连接，再关联其他 WebDAV 账本')
+  if (encrypted && !passphrase.trim()) throw new Error(t('开启端到端加密时请填写加密口令'))
+  if (device.connection?.enabled && (device.connection.server !== server || device.connection.account !== account)) throw new Error(t('请先断开当前连接，再关联其他 WebDAV 账本'))
   const connection: DavConnection = { provider: 'webdav', server, account, enabled: true, remember, ...(encrypted ? { encrypted: true } : {}), ...(protocol === 'v2' ? { protocol: 'v2' } : {}) }
   const generation = connectionGeneration
   connecting = true; busy.value = true
@@ -436,9 +437,9 @@ export async function connect(address: string, username: string, password: strin
     } else {
       await readDav(request => requestDav(connection, request, password), encrypted ? { encrypted: true, passphrase } : undefined)
     }
-    if (generation !== connectionGeneration) throw new DavError('账本已切换，请在当前账本重新连接')
+    if (generation !== connectionGeneration) throw new DavError(t('账本已切换，请在当前账本重新连接'))
     await rememberDav(connection, password, encrypted ? passphrase : undefined)
-    if (generation !== connectionGeneration) throw new DavError('账本已切换，请在当前账本重新连接')
+    if (generation !== connectionGeneration) throw new DavError(t('账本已切换，请在当前账本重新连接'))
     // Take the snapshot after asynchronous checks so edits made while connecting stay intact.
     const next = copy(device)
     if (next.connection?.server !== server || next.connection.account !== account || Boolean(next.connection?.encrypted) !== encrypted || (next.connection?.protocol ?? 'v1') !== protocol) {
@@ -456,12 +457,12 @@ export async function connect(address: string, username: string, password: strin
   await sync()
 }
 export async function disconnect() {
-  if (connecting) throw new Error('请等待连接检查完成')
+  if (connecting) throw new Error(t('请等待连接检查完成'))
   if (!device.connection) return
   const connection = { ...device.connection }, next = copy(device)
   next.connection!.enabled = false
   install(next); connectionGeneration++; clearTimeout(timer); timer = undefined
-  syncMessage.value = '已断开 WebDAV，本机账本已保留'; syncFailed.value = false
+  syncMessage.value = t('已断开 WebDAV，本机账本已保留'); syncFailed.value = false
   await forgetDav(connection)
 }
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -495,10 +496,10 @@ export function sync(): Promise<void> {
   busy.value = true; syncFailed.value = false
   inFlight = Promise.resolve().then(async () => {
     try {
-      if (!hasDavPassword(connection)) throw new DavError('请输入授权密码以继续同步')
+      if (!hasDavPassword(connection)) throw new DavError(t('请输入授权密码以继续同步'))
       // A request already sent may finish after disconnect, but cannot alter this device.
       const transport = async (request: Parameters<typeof requestDav>[1]) => {
-        if (generation !== connectionGeneration) throw new DavError('同步连接已更改')
+        if (generation !== connectionGeneration) throw new DavError(t('同步连接已更改'))
         return requestDav(connection, request)
       }
       const passphrase = connection.encrypted ? await resolveDavPassphrase(connection) : undefined
@@ -516,11 +517,11 @@ export function sync(): Promise<void> {
         if (!Object.keys(device.pending).some(key => !device.conflicts[key])) break
       }
       failures = 0
-      syncMessage.value = Object.keys(syncConflicts.value).length ? '有记录需要核对，其他更改已同步' : '已同步'
+      syncMessage.value = Object.keys(syncConflicts.value).length ? t('有记录需要核对，其他更改已同步') : t('已同步')
     } catch (error) {
       if (generation !== connectionGeneration) return
       syncFailed.value = true
-      syncMessage.value = error instanceof Error ? error.message : '同步失败，更改已保存在本机'
+      syncMessage.value = error instanceof Error ? error.message : t('同步失败，更改已保存在本机')
       if (active && error instanceof DavError && error.retryable) {
         const delay = [15000, 60000, 300000][Math.min(failures++, 2)]
         timer = setTimeout(() => { timer = undefined; void sync().catch(() => {}) }, delay)

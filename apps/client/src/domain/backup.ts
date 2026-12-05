@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { validateChange } from '../../../shared/ledger-validation.ts'
 import { day, emptyLedger, normalizeLedger, type Entry, type Flow, type Ledger, type MerchantRule } from './finance.ts'
 import { flatten, collections } from './ledger-sync.ts'
@@ -17,23 +18,23 @@ export function exportLedgerJson(data: Ledger): string {
 
 /** Validates every record with the same rules as sync before anything can replace the local ledger. */
 export function parseLedgerBackup(raw: string): Ledger {
-  if (raw.length > maxBackupBytes) throw Error('备份文件过大，未改动本机账本')
+  if (raw.length > maxBackupBytes) throw Error(t('备份文件过大，未改动本机账本'))
   let data: any
-  try { data = JSON.parse(raw.replace(/^\uFEFF/, '')) } catch { throw Error('备份不是有效的 JSON 文件') }
-  if (!data || data.format !== 'morebit-backup' || data.version !== 1 || !data.ledger || typeof data.ledger !== 'object') throw Error('这不是余点的备份文件')
+  try { data = JSON.parse(raw.replace(/^\uFEFF/, '')) } catch { throw Error(t('备份不是有效的 JSON 文件')) }
+  if (!data || data.format !== 'morebit-backup' || data.version !== 1 || !data.ledger || typeof data.ledger !== 'object') throw Error(t('这不是余点的备份文件'))
   const incoming = data.ledger
   const ledger = normalizeLedger({ ...emptyLedger(), ...incoming })
   for (const name of [...collections, 'zeroDays'] as const) {
-    if (!Array.isArray(incoming[name])) throw Error('备份缺少必要的数据：' + name)
+    if (!Array.isArray(incoming[name])) throw Error(t('备份缺少必要的数据：{name}', { name: name }))
   }
-  if (incoming.recurring !== undefined && !Array.isArray(incoming.recurring)) throw Error('备份中的周期账单格式不正确')
-  if (incoming.debts !== undefined && !Array.isArray(incoming.debts)) throw Error('备份中的还款计划格式不正确')
-  if (incoming.accounts !== undefined && !Array.isArray(incoming.accounts)) throw Error('备份中的账户格式不正确')
-  if (incoming.snapshots !== undefined && !Array.isArray(incoming.snapshots)) throw Error('备份中的净资产快照格式不正确')
-  if (incoming.templates !== undefined && !Array.isArray(incoming.templates)) throw Error('备份中的记账模板格式不正确')
-  if (incoming.rules !== undefined && !Array.isArray(incoming.rules)) throw Error('备份中的归类规则格式不正确')
-  if (incoming.inbox !== undefined && !Array.isArray(incoming.inbox)) throw Error('备份中的待确认草稿格式不正确')
-  if (incoming.categoryBudgets !== undefined && !Array.isArray(incoming.categoryBudgets)) throw Error('备份中的分类预算格式不正确')
+  if (incoming.recurring !== undefined && !Array.isArray(incoming.recurring)) throw Error(t('备份中的周期账单格式不正确'))
+  if (incoming.debts !== undefined && !Array.isArray(incoming.debts)) throw Error(t('备份中的还款计划格式不正确'))
+  if (incoming.accounts !== undefined && !Array.isArray(incoming.accounts)) throw Error(t('备份中的账户格式不正确'))
+  if (incoming.snapshots !== undefined && !Array.isArray(incoming.snapshots)) throw Error(t('备份中的净资产快照格式不正确'))
+  if (incoming.templates !== undefined && !Array.isArray(incoming.templates)) throw Error(t('备份中的记账模板格式不正确'))
+  if (incoming.rules !== undefined && !Array.isArray(incoming.rules)) throw Error(t('备份中的归类规则格式不正确'))
+  if (incoming.inbox !== undefined && !Array.isArray(incoming.inbox)) throw Error(t('备份中的待确认草稿格式不正确'))
+  if (incoming.categoryBudgets !== undefined && !Array.isArray(incoming.categoryBudgets)) throw Error(t('备份中的分类预算格式不正确'))
   ledger.recurring ??= []
   ledger.debts ??= []
   ledger.accounts ??= []
@@ -44,10 +45,10 @@ export function parseLedgerBackup(raw: string): Ledger {
   ledger.categoryBudgets ??= []
   for (const name of [...collections, 'recurring', 'debts', 'accounts', 'snapshots', 'templates', 'rules', 'inbox', 'categoryBudgets'] as const) {
     const ids = (ledger[name] as { id: string }[]).map(item => item?.id)
-    if (new Set(ids).size !== ids.length) throw Error('备份中存在重复记录：' + name)
+    if (new Set(ids).size !== ids.length) throw Error(t('备份中存在重复记录：{name}', { name: name }))
   }
   for (const [key, value] of flatten(ledger)) {
-    if (!validateChange({ key, value, base: 0, opId: 'backup' })) throw Error('备份包含无效记录：' + key)
+    if (!validateChange({ key, value, base: 0, opId: 'backup' })) throw Error(t('备份包含无效记录：{key}', { key: key }))
   }
   return ledger
 }
@@ -60,7 +61,7 @@ export function exportTransactionsCsv(data: Ledger, month?: string): string {
   const lines = ['日期,类型,分类,金额(元),备注,账户,标签,原币种,原金额,报销状态']
   for (const row of rows) {
     const acct = row.accountId ? (accountNames.get(row.accountId) ?? '') : ''
-    const tags = (row.tags ?? []).map(t => '#' + t).join(' ')
+    const tags = (row.tags ?? []).map(tag => '#' + tag).join(' ')
     const cur = row.currency ?? ''
     const orig = row.originalCents !== undefined ? (row.originalCents / 100).toFixed(2) : ''
     const reimb = row.reimburse === 'pending' ? '待报销' : row.reimburse === 'done' ? '已报销' : ''
@@ -123,7 +124,7 @@ export function parseBillCsv(raw: string, today: string, rules?: MerchantRule[],
     const cells = row.map(norm)
     return cells.includes('收/支') && cells.some(name => ['交易时间', '交易创建时间', '付款时间'].includes(name)) || cells.includes('日期') && cells.includes('类型') && cells.includes('分类')
   })
-  if (headerAt < 0) throw Error('无法识别账单格式，请使用微信、支付宝导出的 CSV，或余点导出的流水')
+  if (headerAt < 0) throw Error(t('无法识别账单格式，请使用微信、支付宝导出的 CSV，或余点导出的流水'))
   const header = table[headerAt]
   const names = header.map(norm)
   const generic = names.includes('日期') && names.includes('分类')
@@ -143,7 +144,7 @@ export function parseBillCsv(raw: string, today: string, rules?: MerchantRule[],
     originalAmount: indexOfHeader(header, ['原金额']),
     reimburse: indexOfHeader(header, ['报销状态']),
   }
-  if (col.date < 0 || col.kind < 0 || col.amount < 0) throw Error('账单缺少日期、收支或金额列')
+  if (col.date < 0 || col.kind < 0 || col.amount < 0) throw Error(t('账单缺少日期、收支或金额列'))
   const accountByName = new Map((accounts ?? []).filter(a => !a.archived).map(a => [a.name, a.id]))
   const rows: ImportRow[] = []
   let skipped = 0
@@ -167,7 +168,7 @@ export function parseBillCsv(raw: string, today: string, rules?: MerchantRule[],
       if (acctName && accountByName.has(acctName)) accountId = accountByName.get(acctName)
     } else {
       const ruleHit = (rules ?? [])
-        .filter(rule => rule.flow === flow && [get(col.goods), get(col.peer), get(col.note)].some(t => t && t.toLowerCase().includes(rule.keyword.toLowerCase())))
+        .filter(rule => rule.flow === flow && [get(col.goods), get(col.peer), get(col.note)].some(text => text && text.toLowerCase().includes(rule.keyword.toLowerCase())))
         .sort((a, b) => b.hits - a.hits || b.keyword.length - a.keyword.length)[0]
       category = ruleHit ? ruleHit.category : guessCategory(flow, get(col.goods), get(col.peer), get(col.type))
       if (ruleHit?.accountId) accountId = ruleHit.accountId
@@ -175,7 +176,7 @@ export function parseBillCsv(raw: string, today: string, rules?: MerchantRule[],
     const parts = generic ? [get(col.note).replace(/^'/, '')] : [get(col.peer), get(col.goods), get(col.note)]
     const note = [...new Set(parts.filter(part => part && part !== '/'))].join(' · ').slice(0, 120)
     const rawTags = generic ? get(col.tags).replace(/^'/, '') : ''
-    const tags = rawTags ? [...new Set(rawTags.split(/[\s,;，；]+/).map(t => t.replace(/^#/, '').trim()).filter(t => t && t.length <= 24))].slice(0, 10) : []
+    const tags = rawTags ? [...new Set(rawTags.split(/[\s,;，；]+/).map(tag => tag.replace(/^#/, '').trim()).filter(tag => tag && tag.length <= 24))].slice(0, 10) : []
     const currency = generic ? get(col.currency).replace(/^'/, '').trim().slice(0, 8) : ''
     const originalCents = generic && get(col.originalAmount) ? money(get(col.originalAmount)) : NaN
     const reimbRaw = generic ? get(col.reimburse).trim() : ''

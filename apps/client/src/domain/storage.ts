@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { utf8Bytes, type Change, type DavConnection, type Remote } from './webdav.ts'
 
 export const SCHEMA_VERSION = 2
@@ -30,15 +31,15 @@ export type UniStorageApi = {
 function idbRequest<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB 请求失败'))
+    request.onerror = () => reject(request.error ?? new Error(t('IndexedDB 请求失败')))
   })
 }
 
 function idbDone(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(tx.error ?? new Error('IndexedDB 事务失败'))
-    tx.onabort = () => reject(tx.error ?? new Error('IndexedDB 事务中止'))
+    tx.onerror = () => reject(tx.error ?? new Error(t('IndexedDB 事务失败')))
+    tx.onabort = () => reject(tx.error ?? new Error(t('IndexedDB 事务中止')))
   })
 }
 
@@ -61,7 +62,7 @@ export function createIdbDriver(dbName = 'morebit-ledger-db'): StorageDriver {
       }
       req.onerror = () => {
         dbPromise = undefined
-        reject(req.error ?? new Error('无法打开本机数据库'))
+        reject(req.error ?? new Error(t('无法打开本机数据库')))
       }
     })
     return dbPromise
@@ -189,7 +190,7 @@ export function createShardedUniDriver(api: UniStorageApi, maxShardBytes = 480 *
       const bucket: Record<string, unknown> = {}
       for (const sk of storageKeys) {
         const raw = api.getStorageSync(sk)
-        if (!raw) throw new Error('本机存储分片缺失，请保留应用数据')
+        if (!raw) throw new Error(t('本机存储分片缺失，请保留应用数据'))
         const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
         if (parsed && typeof parsed === 'object') {
           for (const [rowKey, rowValue] of Object.entries(parsed)) {

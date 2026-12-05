@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../../domain/i18n'
 import { computed, ref } from 'vue'
 import PageShell from '../../components/PageShell.vue'
 import DateField from '../../components/DateField.vue'
@@ -26,7 +27,7 @@ const dMoney = (cents: number) => formatMoney(cents)
 const plainMoney = (cents: number) => formatMoney(cents, false)
 
 const kindKeys = Object.keys(accountKinds) as AccountKind[]
-const kindLabels = kindKeys.map(key => accountKinds[key])
+const kindLabels = kindKeys.map(key => t(accountKinds[key]))
 
 const showArchived = ref(false)
 const formOpen = ref(false)
@@ -99,7 +100,7 @@ function createPresets() {
       saveAccount(data, defaultCreditAccount(today.value))
     }
   })
-  notify('已创建常用资金账户')
+  notify(t('已创建常用资金账户'))
 }
 
 function resetForm() {
@@ -179,7 +180,7 @@ function submitAccount() {
     edit(data => saveAccount(data, item))
     formOpen.value = false
     resetForm()
-    notify(wasEdit ? '账户已更新' : '账户已添加')
+    notify(wasEdit ? t('账户已更新') : t('账户已添加'))
   } catch (problem) {
     formError.value = (problem as Error).message
   }
@@ -191,7 +192,7 @@ function toggleTransfer() {
     return
   }
   if (activeCards.value.length < 2) {
-    notify('至少需要两个未归档账户才能转账')
+    notify(t('至少需要两个未归档账户才能转账'))
     return
   }
   transferFrom.value = activeCards.value[0].account.id
@@ -220,7 +221,7 @@ function submitTransfer() {
           cents,
           flow: 'transfer',
           category,
-          note: transferNote.value.trim() || (toAcc?.kind === 'credit' ? `${toAcc.name} 还款` : '账户间转账'),
+          note: transferNote.value.trim() || (toAcc?.kind === 'credit' ? t('{name} 还款', { name: t(toAcc.name) }) : t('账户间转账')),
           accountId: transferFrom.value,
           toAccountId: transferTo.value,
         },
@@ -228,7 +229,7 @@ function submitTransfer() {
       )
     })
     transferOpen.value = false
-    notify('已记入账户转账')
+    notify(t('已记入账户转账'))
   } catch (problem) {
     transferError.value = (problem as Error).message
   }
@@ -256,7 +257,7 @@ function submitReconcile() {
       res = reconcileAccount(data, reconcileTarget.value!.account.id, actual, today.value, uuid())
     })
     reconcileId.value = ''
-    notify(res.adjusted ? `已核对并校准差额 ${plainMoney(res.diff)}` : '账实一致，已更新核对日期')
+    notify(res.adjusted ? t('已核对并校准差额 {0}', { '0': plainMoney(res.diff) }) : t('账实一致，已更新核对日期'))
   } catch (problem) {
     reconcileError.value = (problem as Error).message
   }
@@ -265,7 +266,7 @@ function submitReconcile() {
 function toggleArchive(id: string, archived: boolean) {
   try {
     edit(data => archiveAccount(data, id, archived))
-    notify(archived ? '账户已归档' : '账户已恢复')
+    notify(archived ? t('账户已归档') : t('账户已恢复'))
   } catch (problem) {
     notify((problem as Error).message)
   }
@@ -275,7 +276,7 @@ function removeAccount(id: string) {
   try {
     edit(data => deleteAccount(data, id))
     confirmDeleteId.value = ''
-    notify('账户已删除，历史流水保留')
+    notify(t('账户已删除，历史流水保留'))
   } catch (problem) {
     notify((problem as Error).message)
   }
@@ -288,19 +289,19 @@ function goRepayCredit(account: Account, amountCents: number) {
     accountId: from,
     toAccountId: account.id,
     ...(amountCents > 0 ? { amount: String(amountCents / 100) } : {}),
-    note: `${account.name} 还款`,
+    note: t('{name} 还款', { name: t(account.name) }),
   })
 }
 </script>
 
 <template>
-  <PageShell title="资金账户" active="accounts" parent="assets">
+  <PageShell :title="t('资金账户')" active="accounts" parent="assets">
     <template #action>
       <view class="choices">
-        <button v-if="activeCards.length >= 2" class="secondary" @click="toggleTransfer">账户转账</button>
+        <button v-if="activeCards.length >= 2" class="secondary" @click="toggleTransfer">{{t('账户转账')}}</button>
         <button class="primary" @click="openCreate">
           <AppIcon v-if="!(formOpen && !editingId)" class="button-icon" src="/static/ui/plus.svg" />
-          {{ formOpen && !editingId ? '收起表单' : '新增账户' }}
+          {{ formOpen && !editingId ? t('收起表单') : t('新增账户') }}
         </button>
       </view>
     </template>
@@ -309,30 +310,30 @@ function goRepayCredit(account: Account, amountCents: number) {
       <view class="accounts-hero-head">
         <view class="accounts-hero-icon"><AppIcon src="/static/ui/wallet.svg" /></view>
         <view class="grow">
-          <text class="meta">账户可用资金</text>
+          <text class="meta">{{t('账户可用资金')}}</text>
           <text class="amount">{{ dMoney(summary.cashAssets) }}</text>
           <text class="meta">
-            已启用 {{ activeCards.length }} 个账户
-            <template v-if="summary.creditDebt > 0"> · 信用卡待还 {{ dMoney(summary.creditDebt) }}</template>
-            <template v-if="summary.accountDeficit > 0"> · 负余额差额 {{ dMoney(summary.accountDeficit) }}</template>
-            <template v-if="receivables.outstanding > 0"> · 借出待收 {{ dMoney(receivables.outstanding) }}</template>
+            {{t('已启用 {length} 个账户', { length: activeCards.length })}}
+            <template v-if="summary.creditDebt > 0">{{' '+t('· 信用卡待还 {0}', { '0': (dMoney(summary.creditDebt)) })}}</template>
+            <template v-if="summary.accountDeficit > 0">{{' '+t('· 负余额差额 {0}', { '0': (dMoney(summary.accountDeficit)) })}}</template>
+            <template v-if="receivables.outstanding > 0">{{' '+t('· 借出待收 {0}', { '0': (dMoney(receivables.outstanding)) })}}</template>
           </text>
         </view>
         <button class="text-btn" @click="go('assets')">
-          资产与持仓 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg" />
+          {{t('资产与持仓')}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg" />
         </button>
       </view>
       <view class="stats">
         <view class="stat">
-          <text class="meta">账户净余额</text>
+          <text class="meta">{{t('账户净余额')}}</text>
           <text class="value" :class="summary.totalNet < 0 ? 'negative' : ''">{{ dMoney(summary.totalNet) }}</text>
         </view>
         <view class="stat">
-          <text class="meta">单独记录的资产</text>
+          <text class="meta">{{t('单独记录的资产')}}</text>
           <text class="value">{{ dMoney(debts.holdingAssets) }}</text>
         </view>
         <view class="stat">
-          <text class="meta">总资产减去欠款</text>
+          <text class="meta">{{t('总资产减去欠款')}}</text>
           <text class="value" :class="debts.netWorth < 0 ? 'negative' : 'positive'">{{ dMoney(debts.netWorth) }}</text>
         </view>
       </view>
@@ -340,57 +341,57 @@ function goRepayCredit(account: Account, amountCents: number) {
 
     <view v-if="formOpen" class="panel account-subpanel">
       <view class="section-title">
-        <text>{{ editingId ? '编辑账户' : '新增账户' }}</text>
-        <button class="text-btn" @click="formOpen = false">取消</button>
+        <text>{{ editingId ? t('编辑账户') : t('新增账户') }}</text>
+        <button class="text-btn" @click="formOpen = false">{{t('取消')}}</button>
       </view>
       <view class="form-grid">
         <ChipField
-          label="账户类型"
+          :label="t('账户类型')"
           :options="kindLabels"
           :index="kindKeys.indexOf(form.kind)"
           @choose="idx => { form.kind = kindKeys[idx] }"
         />
         <label class="field">
-          <text class="field-label">账户名称</text>
-          <input v-model="form.name" maxlength="60" placeholder="如：微信零钱 / 招行储蓄卡" />
+          <text class="field-label">{{t('账户名称')}}</text>
+          <input v-model="form.name" maxlength="60" :placeholder="t('如：微信零钱 / 招行储蓄卡')" />
         </label>
         <label class="field">
-          <text class="field-label">{{ form.kind === 'credit' ? '开始记账时的余额（元，欠款填负数）' : '开始记账时的余额（元）' }}</text>
+          <text class="field-label">{{ form.kind === 'credit' ? t('开始记账时的余额（元，欠款填负数）') : t('开始记账时的余额（元）') }}</text>
           <input v-model="form.opening" type="text" inputmode="decimal" placeholder="0.00" />
         </label>
-        <DateField v-model="form.openingDate" label="开始记账日期" :end="today" />
-        <text class="meta full">填写开始记账当天的余额，后续收支会在此基础上计算。{{editingId?'如果只是核对今天的实际余额，请使用账户卡片上的“核对余额”。':'已经单独记为资产的定期、理财和基金，不要再算入这里。'}}</text>
-        <text v-if="form.kind==='invest'" class="meta full">这里只记投资账户中尚未买入产品的资金；已购买的产品请在“资产与持仓”中登记。</text>
+        <DateField v-model="form.openingDate" :label="t('开始记账日期')" :end="today" />
+        <text class="meta full">{{t('填写开始记账当天的余额，后续收支会在此基础上计算。{0}', { '0': (editingId?t('如果只是核对今天的实际余额，请使用账户卡片上的“核对余额”。'):t('已经单独记为资产的定期、理财和基金，不要再算入这里。')) })}}</text>
+        <text v-if="form.kind==='invest'" class="meta full">{{t('这里只记投资账户中尚未买入产品的资金；已购买的产品请在“资产与持仓”中登记。')}}</text>
         <template v-if="form.kind === 'credit'">
           <label class="field">
-            <text class="field-label">信用额度（元，选填）</text>
+            <text class="field-label">{{t('信用额度（元，选填）')}}</text>
             <input v-model="form.creditLimit" type="digit" placeholder="20000" />
           </label>
           <label class="field">
-            <text class="field-label">每月账单日（1-31）</text>
+            <text class="field-label">{{t('每月账单日（1-31）')}}</text>
             <input v-model="form.billDay" type="number" placeholder="5" />
           </label>
           <label class="field">
-            <text class="field-label">每月还款日（1-31）</text>
+            <text class="field-label">{{t('每月还款日（1-31）')}}</text>
             <input v-model="form.dueDay" type="number" placeholder="23" />
           </label>
         </template>
         <text v-if="formError" class="error full" role="alert">{{ formError }}</text>
         <view class="toolbar full account-panel-actions">
-          <button class="primary" @click="submitAccount">{{ editingId ? '保存修改' : '确认添加' }}</button>
-          <button class="secondary" @click="formOpen = false">取消</button>
+          <button class="primary" @click="submitAccount">{{ editingId ? t('保存修改') : t('确认添加') }}</button>
+          <button class="secondary" @click="formOpen = false">{{t('取消')}}</button>
         </view>
       </view>
     </view>
 
     <view v-if="transferOpen" class="panel account-subpanel">
       <view class="section-title">
-        <text>账户间转账 / 信用卡还款</text>
-        <button class="text-btn" @click="transferOpen = false">取消</button>
+        <text>{{t('账户间转账 / 信用卡还款')}}</text>
+        <button class="text-btn" @click="transferOpen = false">{{t('取消')}}</button>
       </view>
       <view class="form-grid">
         <view class="field full">
-          <text class="field-label">转出账户</text>
+          <text class="field-label">{{t('转出账户')}}</text>
           <view class="choices">
             <button
               v-for="row in activeCards"
@@ -399,12 +400,12 @@ function goRepayCredit(account: Account, amountCents: number) {
               :class="{ on: transferFrom === row.account.id }"
               @click="transferFrom = row.account.id"
             >
-              {{ row.account.name }}
+              {{ t(row.account.name) }}
             </button>
           </view>
         </view>
         <view class="field full">
-          <text class="field-label">转入账户</text>
+          <text class="field-label">{{t('转入账户')}}</text>
           <view class="choices">
             <button
               v-for="row in activeCards"
@@ -413,48 +414,48 @@ function goRepayCredit(account: Account, amountCents: number) {
               :class="{ on: transferTo === row.account.id }"
               @click="transferTo = row.account.id"
             >
-              {{ row.account.name }}
+              {{ t(row.account.name) }}
             </button>
           </view>
         </view>
         <label class="field">
-          <text class="field-label">转账金额（元）</text>
+          <text class="field-label">{{t('转账金额（元）')}}</text>
           <input v-model="transferAmount" type="digit" placeholder="0.00" />
         </label>
-        <DateField v-model="transferDate" label="日期" :end="today" />
+        <DateField v-model="transferDate" :label="t('日期')" :end="today" />
         <label class="field full">
-          <text class="field-label">备注（选填）</text>
-          <input v-model="transferNote" maxlength="120" placeholder="如：零钱提现 / 还信用卡" />
+          <text class="field-label">{{t('备注（选填）')}}</text>
+          <input v-model="transferNote" maxlength="120" :placeholder="t('如：零钱提现 / 还信用卡')" />
         </label>
         <text v-if="transferError" class="error full" role="alert">{{ transferError }}</text>
         <view class="toolbar full account-panel-actions">
-          <button class="primary" @click="submitTransfer">确认转账</button>
-          <button class="secondary" @click="transferOpen = false">取消</button>
+          <button class="primary" @click="submitTransfer">{{t('确认转账')}}</button>
+          <button class="secondary" @click="transferOpen = false">{{t('取消')}}</button>
         </view>
       </view>
     </view>
 
     <view v-if="reconcileTarget" class="panel account-subpanel">
       <view class="section-title">
-        <text>核对余额 · {{ reconcileTarget.account.name }}</text>
-        <button class="text-btn" @click="reconcileId = ''">取消</button>
+        <text>{{t('核对余额 · {name}', { name: t(reconcileTarget.account.name) })}}</text>
+        <button class="text-btn" @click="reconcileId = ''">{{t('取消')}}</button>
       </view>
       <view class="form-grid">
         <view class="field">
-          <text class="field-label">当前账面余额</text>
+          <text class="field-label">{{t('当前账面余额')}}</text>
           <text class="strong num">{{ plainMoney(reconcileTarget.balance) }}</text>
         </view>
         <label class="field">
-          <text class="field-label">实际余额（元，欠款填负数）</text>
+          <text class="field-label">{{t('实际余额（元，欠款填负数）')}}</text>
           <input v-model="reconcileActual" type="text" inputmode="decimal" placeholder="0.00" />
         </label>
         <text v-if="reconcilePreviewDiff !== null" class="meta full">
-          {{ reconcilePreviewDiff === 0 ? '账实一致，保存后将更新核对日期。' : `差额 ${plainMoney(reconcilePreviewDiff)}，将自动生成一条不计入消费分类的「余额校准」流水。` }}
+          {{ reconcilePreviewDiff === 0 ? t('账实一致，保存后将更新核对日期。') : t('差额 {0}，将自动生成一条不计入消费分类的「余额校准」流水。', { '0': plainMoney(reconcilePreviewDiff) }) }}
         </text>
         <text v-if="reconcileError" class="error full" role="alert">{{ reconcileError }}</text>
         <view class="toolbar full account-panel-actions">
-          <button class="primary" @click="submitReconcile">确认核对</button>
-          <button class="secondary" @click="reconcileId = ''">取消</button>
+          <button class="primary" @click="submitReconcile">{{t('确认核对')}}</button>
+          <button class="secondary" @click="reconcileId = ''">{{t('取消')}}</button>
         </view>
       </view>
     </view>
@@ -464,11 +465,11 @@ function goRepayCredit(account: Account, amountCents: number) {
         <view class="account-card-head">
           <view class="grow">
             <view class="account-title-row">
-              <text class="h2">{{ card.account.name }}</text>
-              <text class="account-kind-tag">{{ accountKinds[card.account.kind] }}</text>
+              <text class="h2">{{ t(card.account.name) }}</text>
+              <text class="account-kind-tag">{{ t(accountKinds[card.account.kind]) }}</text>
             </view>
             <text class="meta">
-              {{ card.account.lastReconciledDate ? '上次核对 ' + card.account.lastReconciledDate : '尚未核对余额' }}
+              {{ card.account.lastReconciledDate ? t('上次核对 {lastReconciledDate}', { lastReconciledDate: card.account.lastReconciledDate }) : t('尚未核对余额') }}
             </text>
           </view>
           <text class="account-balance num" :class="card.balance < 0 ? 'negative' : 'positive'">{{ dMoney(card.balance) }}</text>
@@ -476,39 +477,39 @@ function goRepayCredit(account: Account, amountCents: number) {
 
         <view v-if="card.stmt" class="credit-box">
           <view class="pair">
-            <text>本期账单待还（{{ card.stmt.dueDate }} 到期）</text>
+            <text>{{t('本期账单待还（{dueDate} 到期）', { dueDate: card.stmt.dueDate })}}</text>
             <text class="strong num" :class="card.stmt.statementRemaining > 0 ? 'negative' : 'positive'">
-              {{ card.stmt.statementRemaining > 0 ? dMoney(card.stmt.statementRemaining) : '已还清' }}
+              {{ card.stmt.statementRemaining > 0 ? dMoney(card.stmt.statementRemaining) : t('已还清') }}
             </text>
           </view>
           <view class="pair">
-            <text>账单日 {{ card.account.billDay || 1 }} 日 · 未出账消费</text>
+            <text>{{t('账单日 {0} 日 · 未出账消费', { '0': (card.account.billDay || 1) })}}</text>
             <text class="num">{{ dMoney(card.stmt.unbilledSpend) }}</text>
           </view>
           <view v-if="card.stmt.availableCredit !== null" class="pair">
-            <text>可用信用额度</text>
+            <text>{{t('可用信用额度')}}</text>
             <text class="num">{{ dMoney(card.stmt.availableCredit) }}</text>
           </view>
         </view>
 
         <view class="toolbar account-card-actions">
           <button v-if="card.stmt" class="primary" @click="goRepayCredit(card.account, card.stmt.statementRemaining || card.stmt.currentDebt)">
-            去还款
+            {{t('去还款')}}
           </button>
-          <button class="secondary" @click="startReconcile(card.account, card.balance)">核对余额</button>
-          <button class="secondary" @click="go('entry', { accountId: card.account.id })">记一笔</button>
-          <button class="text-btn" @click="go('ledger', { accountId: card.account.id })">查流水</button>
-          <button class="text-btn" @click="startEdit(card.account)">编辑</button>
-          <button class="text-btn" @click="toggleArchive(card.account.id, true)">归档</button>
-          <button class="text-btn" @click="confirmDeleteId = confirmDeleteId === card.account.id ? '' : card.account.id">删除</button>
+          <button class="secondary" @click="startReconcile(card.account, card.balance)">{{t('核对余额')}}</button>
+          <button class="secondary" @click="go('entry', { accountId: card.account.id })">{{t('记一笔')}}</button>
+          <button class="text-btn" @click="go('ledger', { accountId: card.account.id })">{{t('查流水')}}</button>
+          <button class="text-btn" @click="startEdit(card.account)">{{t('编辑')}}</button>
+          <button class="text-btn" @click="toggleArchive(card.account.id, true)">{{t('归档')}}</button>
+          <button class="text-btn" @click="confirmDeleteId = confirmDeleteId === card.account.id ? '' : card.account.id">{{t('删除')}}</button>
         </view>
 
         <view v-if="confirmDeleteId === card.account.id" class="notice account-delete-notice">
-          <text class="strong">确认删除「{{ card.account.name }}」？</text>
-          <text class="meta">仅移除账户卡片，已记录的历史流水不受影响。</text>
+          <text class="strong">{{t('确认删除「{name}」？', { name: t(card.account.name) })}}</text>
+          <text class="meta">{{t('仅移除账户卡片，已记录的历史流水不受影响。')}}</text>
           <view class="toolbar">
-            <button class="danger" @click="removeAccount(card.account.id)">确认删除</button>
-            <button class="secondary" @click="confirmDeleteId = ''">取消</button>
+            <button class="danger" @click="removeAccount(card.account.id)">{{t('确认删除')}}</button>
+            <button class="secondary" @click="confirmDeleteId = ''">{{t('取消')}}</button>
           </view>
         </view>
       </view>
@@ -516,19 +517,19 @@ function goRepayCredit(account: Account, amountCents: number) {
 
     <view v-else class="panel empty account-empty">
       <view class="accounts-hero-icon"><AppIcon src="/static/ui/wallet.svg" /></view>
-      <text class="h2">还没有创建资金账户</text>
-      <text class="meta">账户是可选功能：建立后可自动计算各卡余额、信用卡本期账单，并支持随时核对余额。</text>
-      <SwitchField v-model="withPresetCredit" label="同时创建一张默认信用卡账户" />
+      <text class="h2">{{t('还没有创建资金账户')}}</text>
+      <text class="meta">{{t('账户是可选功能：建立后可自动计算各卡余额、信用卡本期账单，并支持随时核对余额。')}}</text>
+      <SwitchField v-model="withPresetCredit" :label="t('同时创建一张默认信用卡账户')" />
       <view class="toolbar">
-        <button class="primary" @click="createPresets">一键创建常用账户（微信 / 支付宝 / 储蓄卡 / 现金）</button>
-        <button class="secondary" @click="openCreate">手动新增账户</button>
+        <button class="primary" @click="createPresets">{{t('一键创建常用账户（微信 / 支付宝 / 储蓄卡 / 现金）')}}</button>
+        <button class="secondary" @click="openCreate">{{t('手动新增账户')}}</button>
       </view>
     </view>
 
     <view v-if="snapshots.length >= 2" class="panel snapshot-panel">
       <view class="section-title">
-        <text>月度净资产快照</text>
-        <text class="meta">每月自动记录</text>
+        <text>{{t('月度净资产快照')}}</text>
+        <text class="meta">{{t('每月自动记录')}}</text>
       </view>
       <view v-for="snap in snapshots" :key="snap.id" class="pair snapshot-row">
         <text>{{ snap.id }}（{{ snap.date }}）</text>
@@ -538,16 +539,16 @@ function goRepayCredit(account: Account, amountCents: number) {
 
     <view v-if="archivedRows.length" class="panel snapshot-panel">
       <view class="section-title">
-        <text>已归档账户（{{ archivedRows.length }}）</text>
-        <button class="text-btn" @click="showArchived = !showArchived">{{ showArchived ? '收起' : '展开' }}</button>
+        <text>{{t('已归档账户（{length}）', { length: archivedRows.length })}}</text>
+        <button class="text-btn" @click="showArchived = !showArchived">{{ showArchived ? t('收起') : t('展开') }}</button>
       </view>
       <template v-if="showArchived">
         <view v-for="row in archivedRows" :key="row.account.id" class="row">
           <view class="grow">
-            <text class="strong">{{ row.account.name }}</text>
-            <text class="meta">{{ accountKinds[row.account.kind] }} · 余额 {{ dMoney(row.balance) }}</text>
+            <text class="strong">{{ t(row.account.name) }}</text>
+            <text class="meta">{{t('{0} · 余额 {1}', { '0': accountKinds[row.account.kind], '1': (dMoney(row.balance)) })}}</text>
           </view>
-          <button class="secondary" @click="toggleArchive(row.account.id, false)">恢复</button>
+          <button class="secondary" @click="toggleArchive(row.account.id, false)">{{t('恢复')}}</button>
         </view>
       </template>
     </view>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../domain/i18n'
 // #ifdef H5
 import { h } from 'vue'
 // #endif
@@ -19,7 +20,7 @@ const NativeDate=()=>h('input',{
   <NativeDate/>
   <!-- #endif -->
   <!-- #ifndef H5 -->
-  <picker mode="date" :fields="fields||'day'" :aria-label="label" :value="modelValue" :start="start || '1900-01-01'" :end="end || '2200-12-31'" @change="emit('update:modelValue',$event.detail.value)"><view class="control">{{modelValue || '选择日期'}}</view></picker>
+  <picker mode="date" :fields="fields||'day'" :aria-label="label" :value="modelValue" :start="start || '1900-01-01'" :end="end || '2200-12-31'" @change="emit('update:modelValue',$event.detail.value)"><view class="control">{{modelValue || t('选择日期')}}</view></picker>
   <!-- #endif -->
 </view></template>
 <style>.field .native-date{font-family:inherit;max-width:100%;min-width:0;appearance:auto;-webkit-appearance:auto}.native-date::-webkit-date-and-time-value{text-align:left}</style>

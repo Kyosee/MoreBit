@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { ref } from 'vue'
 import { money, valuation, type Ledger } from './finance.ts'
 import { creditCardStatement } from './accounts.ts'
@@ -25,8 +26,8 @@ export function collectDueReminders(data: Ledger, today: string): ReminderItem[]
     list.push({
       id: 'debt:' + row.debt.id,
       kind: 'debt',
-      title: `${row.debt.name} 待还 ${fmt(row.remaining)}`,
-      detail: row.daysLeft < 0 ? `已逾期 ${Math.abs(row.daysLeft)} 天` : row.daysLeft === 0 ? '今天还款日' : `${row.daysLeft} 天后还款（${row.due}）`,
+      title: t('{name} 待还 {1}', { name: t(row.debt.name), '1': fmt(row.remaining) }),
+      detail: row.daysLeft < 0 ? t('已逾期 {0} 天', { '0': Math.abs(row.daysLeft) }) : row.daysLeft === 0 ? t('今天还款日') : t('{daysLeft} 天后还款（{due}）', { daysLeft: row.daysLeft, due: row.due }),
       urgency: row.daysLeft < 0 ? 'overdue' : row.daysLeft === 0 ? 'today' : 'soon',
       route: 'debts',
     })
@@ -39,8 +40,8 @@ export function collectDueReminders(data: Ledger, today: string): ReminderItem[]
     list.push({
       id: 'credit:' + account.id,
       kind: 'credit',
-      title: `${account.name} 本期账单待还 ${fmt(stmt.statementRemaining)}`,
-      detail: stmt.daysUntilDue < 0 ? `已逾期 ${Math.abs(stmt.daysUntilDue)} 天` : stmt.daysUntilDue === 0 ? '今天还款日' : `${stmt.daysUntilDue} 天后到期（${stmt.dueDate}）`,
+      title: t('{name} 本期账单待还 {1}', { name: t(account.name), '1': fmt(stmt.statementRemaining) }),
+      detail: stmt.daysUntilDue < 0 ? t('已逾期 {0} 天', { '0': Math.abs(stmt.daysUntilDue) }) : stmt.daysUntilDue === 0 ? t('今天还款日') : t('{daysUntilDue} 天后到期（{dueDate}）', { daysUntilDue: stmt.daysUntilDue, dueDate: stmt.dueDate }),
       urgency: stmt.daysUntilDue < 0 ? 'overdue' : stmt.daysUntilDue === 0 ? 'today' : 'soon',
       route: 'accounts',
     })
@@ -54,8 +55,8 @@ export function collectDueReminders(data: Ledger, today: string): ReminderItem[]
     list.push({
       id: 'asset:' + asset.id,
       kind: 'asset',
-      title: `${asset.name} ${daysLeft <= 0 ? '已到期' : `${daysLeft} 天后到期`}`,
-      detail: `到期日 ${asset.end} · 请及时核对或续存`,
+      title: t('{name} {1}', { name: t(asset.name), '1': (daysLeft <= 0 ? t('已到期') : t('{daysLeft} 天后到期', { daysLeft: daysLeft })) }),
+      detail: t('到期日 {end} · 请及时核对或续存', { end: asset.end }),
       urgency: daysLeft < 0 ? 'overdue' : daysLeft === 0 ? 'today' : 'soon',
       route: 'holding',
       routeArgs: { id: asset.id },
@@ -67,8 +68,8 @@ export function collectDueReminders(data: Ledger, today: string): ReminderItem[]
     list.push({
       id: 'salary:' + recurring.salary.month,
       kind: 'salary',
-      title: `本月工资待确认到账 ${fmt(recurring.salary.cents)}`,
-      detail: `计划发薪日 ${recurring.salary.date}`,
+      title: t('本月工资待确认到账 {0}', { '0': fmt(recurring.salary.cents) }),
+      detail: t('计划发薪日 {date}', { date: recurring.salary.date }),
       urgency: recurring.salary.date < today ? 'overdue' : 'today',
       route: 'budget',
     })
@@ -77,7 +78,7 @@ export function collectDueReminders(data: Ledger, today: string): ReminderItem[]
     list.push({
       id: 'recurring:' + item.id,
       kind: 'recurring',
-      title: `周期账单待入账：${item.name}`,
+      title: t('周期账单待入账：{name}', { name: t(item.name) }),
       detail: `${recurringCycleLabel(item)} · ${fmt(item.cents)}`,
       urgency: 'today',
       route: 'budget',
@@ -89,8 +90,8 @@ export function collectDueReminders(data: Ledger, today: string): ReminderItem[]
     list.push({
       id: `payment:${row.asset.id}:${row.due}`,
       kind: 'payment',
-      title: `${row.asset.name} 付息待核对`,
-      detail: `计划付息 ${row.due} · 预计 ${fmt(row.remaining)}`,
+      title: t('{name} 付息待核对', { name: t(row.asset.name) }),
+      detail: t('计划付息 {due} · 预计 {1}', { due: row.due, '1': fmt(row.remaining) }),
       urgency: row.due < today ? 'overdue' : 'today',
       route: 'receipt',
       routeArgs: { id: row.asset.id, from: row.from, to: row.due },
@@ -133,8 +134,8 @@ export function sendLocalReminders(data: Ledger, today: string): number {
   } catch { /* ignore */ }
   const items = collectDueReminders(data, today)
   if (!items.length) return 0
-  const headline = items.length === 1 ? items[0].title : `余点今日有 ${items.length} 项待办提醒`
-  const body = items.slice(0, 3).map(item => `${item.title}（${item.detail}）`).join('\n')
+  const headline = items.length === 1 ? items[0].title : t('余点今日有 {count} 项待办提醒', { count: items.length })
+  const body = items.slice(0, 3).map(item => t('{title}（{detail}）', { title: item.title, detail: item.detail })).join('\n')
   try {
     new globalThis.Notification(headline, { body })
     uni.setStorageSync(REMINDER_LAST_DAY_KEY, today)

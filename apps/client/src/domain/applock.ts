@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { ref } from 'vue'
 import { randomBytes, sha256Hex } from './webdav-crypto.ts'
 
@@ -23,7 +24,7 @@ export function hasAppPin(): boolean {
 }
 
 function validatePinFormat(pin: string) {
-  if (!/^\d{4,8}$/.test(pin.trim())) throw new Error('应用锁密码需为 4 至 8 位数字')
+  if (!/^\d{4,8}$/.test(pin.trim())) throw new Error(t('应用锁密码需为 4 至 8 位数字'))
 }
 
 export async function setAppPin(pin: string) {
@@ -57,7 +58,7 @@ export function lockApp() {
 export function clearAppPin(currentPin?: string) {
   const saved = readStoredPin()
   if (saved && (!currentPin || !verifyAppPin(currentPin))) {
-    throw new Error('原密码不正确，无法关闭应用锁')
+    throw new Error(t('原密码不正确，无法关闭应用锁'))
   }
   uni.removeStorageSync?.(appLockKey)
   appLocked.value = false

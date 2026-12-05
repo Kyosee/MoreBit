@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { computed, ref, watch } from 'vue'
 export type ThemeMode = 'system' | 'light' | 'dark'
 const key = 'morebit.appearance.v1'
@@ -15,7 +16,7 @@ export function applyPageAppearance() {
 export function setTheme(mode: ThemeMode) {
   if (!['system', 'light', 'dark'].includes(mode)) return
   try { uni.setStorageSync(key, mode) }
-  catch { uni.showToast({ title: '主题设置无法保存，请检查设备空间', icon: 'none' }); return }
+  catch { uni.showToast({ title: t('主题设置无法保存，请检查设备空间'), icon: 'none' }); return }
   themeMode.value = mode
 }
 let initialized = false

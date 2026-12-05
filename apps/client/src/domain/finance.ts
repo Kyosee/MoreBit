@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 export const kinds = { term: '定期存款', demand: '活期存款', bond: '债券 / 国债', wealth: '理财', fund: '基金（场外）', stock: '股票 / 场内基金', other: '其他资产' } as const
 export const banks = ['工商银行', '农业银行', '中国银行', '建设银行', '交通银行', '邮储银行', '招商银行', '中信银行', '兴业银行', '平安银行', '浦发银行', '民生银行', '光大银行', '华夏银行', '广发银行', '浙商银行', '渤海银行', '恒丰银行', '北京银行', '上海银行', '江苏银行', '南京银行', '宁波银行', '杭州银行', '成都银行', '长沙银行', '重庆银行', '广州银行', '徽商银行', '农商银行', '微众银行', '网商银行', '支付宝', '微信支付', '建信基金', '其他机构']
 export const certificates = ['存单', '存折', '银行卡 / 电子账户']
@@ -195,10 +196,10 @@ export function moveMonths(value: string, count: number) {
 }
 export function parseMoney(value: string, zero = false): number {
   const raw = String(value).trim()
-  if (!/^\d{1,11}(\.\d{1,2})?$/.test(raw)) throw new Error('请输入金额，最多保留两位小数')
+  if (!/^\d{1,11}(\.\d{1,2})?$/.test(raw)) throw new Error(t('请输入金额，最多保留两位小数'))
   const [whole, decimal = ''] = raw.split('.')
   const amount = Number(whole) * 100 + Number(decimal.padEnd(2, '0'))
-  if (amount === 0 && !zero) throw new Error('金额需要大于零')
+  if (amount === 0 && !zero) throw new Error(t('金额需要大于零'))
   return amount
 }
 export const currencySymbols: Record<string, string> = {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../../domain/i18n'
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import PageShell from '../../components/PageShell.vue'
@@ -14,14 +15,14 @@ const dMoney = (cents: number) => formatMoney(cents)
 const plainMoney = (cents: number) => formatMoney(cents, false)
 
 const themes = [
-  { image: 'headphones', name: '降噪耳机' },
-  { image: 'computer', name: '新电脑' },
-  { image: 'travel', name: '旅行' },
-  { image: 'home', name: '家居升级' },
-  { image: 'study', name: '课程学习' },
-  { image: 'gift', name: '礼物惊喜' },
-  { image: 'emergency', name: '应急备用金' },
-  { image: 'heart', name: '自定义' },
+  { image: 'headphones', name: t('降噪耳机') },
+  { image: 'computer', name: t('新电脑') },
+  { image: 'travel', name: t('旅行') },
+  { image: 'home', name: t('家居升级') },
+  { image: 'study', name: t('课程学习') },
+  { image: 'gift', name: t('礼物惊喜') },
+  { image: 'emergency', name: t('应急备用金') },
+  { image: 'heart', name: t('自定义') },
 ]
 const quickAllocSteps = [100, 500, 1000]
 const achieveCategories = ['数码产品', '旅行住宿', '居家日用', '学习培训', '礼物', '购物', '其他']
@@ -63,17 +64,17 @@ const wishView = computed(() => {
 const deadlinePreview = computed(() => {
   if (!deadline.value || !Number.isFinite(day(deadline.value))) return ''
   const daysLeft = day(deadline.value) - day(today.value)
-  if (daysLeft <= 0) return '目标截止日期应晚于今天'
+  if (daysLeft <= 0) return t('目标截止日期应晚于今天')
   try {
-    const t = parseMoney(target.value)
+    const targetCents = parseMoney(target.value)
     const init = parseMoney(initial.value || '0', true)
     const already = existing.value ? saved(existing.value, ledger.value, today.value) : init
-    const gap = Math.max(0, t - already)
-    if (gap === 0) return '已达成目标金额'
+    const gap = Math.max(0, targetCents - already)
+    if (gap === 0) return t('已达成目标金额')
     const daily = Math.ceil(gap / daysLeft)
-    return `距截止还有 ${daysLeft} 天 · 需日存约 ${plainMoney(daily)}（每月约 ${plainMoney(daily * 30)}）`
+    return t('距截止还有 {days} 天 · 需日存约 {daily}（每月约 {monthly}）', { days: daysLeft, daily: plainMoney(daily), monthly: plainMoney(daily * 30) })
   } catch {
-    return `距截止还有 ${daysLeft} 天`
+    return t('距截止还有 {days} 天', { days: daysLeft })
   }
 })
 
@@ -93,7 +94,7 @@ onLoad(options => {
 
 function pickTheme(preset: typeof themes[number]) {
   image.value = preset.image
-  const presetNames = new Set(themes.map(t => t.name))
+  const presetNames = new Set(themes.map(theme => theme.name))
   if (!id.value && (!name.value.trim() || presetNames.has(name.value.trim()))) {
     name.value = preset.image === 'heart' ? '' : preset.name
   }
@@ -114,7 +115,7 @@ function addQuickAmount(yuan: number) {
 
 function save() {
   try {
-    if (!name.value.trim()) throw Error('请输入心愿名称')
+    if (!name.value.trim()) throw Error(t('请输入心愿名称'))
     const percent = Number(share.value)
     if (
       !share.value.trim()
@@ -122,8 +123,8 @@ function save() {
       || percent < 0
       || percent > 100
       || ledger.value.wishes.filter(item => item.id !== id.value).reduce((sum, item) => sum + item.share, percent) > 100
-    ) throw Error('所有心愿的结余分配比例合计最多 100%')
-    if (deadline.value && !Number.isFinite(day(deadline.value))) throw Error('请选择有效的目标截止日期')
+    ) throw Error(t('所有心愿的结余分配比例合计最多 100%'))
+    if (deadline.value && !Number.isFinite(day(deadline.value))) throw Error(t('请选择有效的目标截止日期'))
     const prev = existing.value
     const item: Wish = {
       ...(prev ? { ...prev } : {}),
@@ -142,11 +143,11 @@ function save() {
     }
     edit(data => {
       const pos = data.wishes.findIndex(wish => wish.id === item.id)
-      if (id.value && pos < 0) throw Error('该心愿已移除')
+      if (id.value && pos < 0) throw Error(t('该心愿已移除'))
       if (pos >= 0) data.wishes[pos] = item
       else data.wishes.push(item)
     })
-    notify('心愿已保存')
+    notify(t('心愿已保存'))
     back('wishes')
   } catch (problem) {
     error.value = (problem as Error).message
@@ -158,14 +159,14 @@ function allocate(takeOut: boolean) {
     const cents = parseMoney(amount.value)
     edit(data => {
       const item = data.wishes.find(wish => wish.id === id.value)
-      if (!item) throw Error('心愿已移除')
-      if (takeOut && cents > saved(item, data, today.value)) throw Error('转出金额超过已攒金额')
-      if (!takeOut && cents > budget(data, today.value).cash) throw Error('本月已到账可花余额不足')
+      if (!item) throw Error(t('心愿已移除'))
+      if (takeOut && cents > saved(item, data, today.value)) throw Error(t('转出金额超过已攒金额'))
+      if (!takeOut && cents > budget(data, today.value).cash) throw Error(t('本月已到账可花余额不足'))
       item.allocations.push({ id: uuid(), date: today.value, cents: takeOut ? -cents : cents })
     })
     amount.value = ''
     error.value = ''
-    notify(takeOut ? '已转回可花余额' : '已为心愿留出')
+    notify(takeOut ? t('已转回可花余额') : t('已为心愿留出'))
   } catch (problem) {
     error.value = (problem as Error).message
   }
@@ -213,7 +214,7 @@ function confirmAchieve() {
       )
     })
     achieveOpen.value = false
-    notify('恭喜！已实现心愿并记入流水')
+    notify(t('恭喜！已实现心愿并记入流水'))
     back('wishes')
   } catch (problem) {
     error.value = (problem as Error).message
@@ -231,20 +232,20 @@ function remove() {
 </script>
 
 <template>
-  <PageShell active="wishes" :title="id ? '心愿计划' : '新建心愿'" parent="wishes" editing>
+  <PageShell active="wishes" :title="id ? t('心愿计划') : t('新建心愿')" parent="wishes" editing>
     <view class="limited">
       <view v-if="existing && existing.status === 'completed'" class="notice wish-done-card">
         <view v-if="wishIcon(existing.image)" class="wish-icon-tile" :class="wishIconTone(existing.image)"><AppIcon :src="wishIcon(existing.image)" /></view>
         <image v-else class="tile-image" :src="wishArt(existing.image)" mode="aspectFit" />
-        <text class="h2">纪念卡 · {{ existing.name }}</text>
-        <text class="meta">已于 {{ existing.completedDate }} 达成心愿！累计攒下 {{ dMoney(existing.completedSavedCents ?? existing.target) }}。</text>
+        <text class="h2">{{t('纪念卡 · {name}', { name: t(existing.name) })}}</text>
+        <text class="meta">{{t('已于 {completedDate} 达成心愿！累计攒下 {1}。', { completedDate: existing.completedDate, '1': (dMoney(existing.completedSavedCents ?? existing.target)) })}}</text>
         <view class="toolbar">
-          <button v-if="existing.completedEntryId" class="secondary" @click="go('entry', { id: existing.completedEntryId })">查看关联支出流水</button>
-          <button class="text-btn" @click="removeOpen = !removeOpen">删除心愿记录</button>
+          <button v-if="existing.completedEntryId" class="secondary" @click="go('entry', { id: existing.completedEntryId })">{{t('查看关联支出流水')}}</button>
+          <button class="text-btn" @click="removeOpen = !removeOpen">{{t('删除心愿记录')}}</button>
         </view>
         <view v-if="removeOpen" class="notice">
-          <text>仅删除心愿卡片，已记入账本的支出流水会保留。</text>
-          <button class="danger" @click="remove">确认删除</button>
+          <text>{{t('仅删除心愿卡片，已记入账本的支出流水会保留。')}}</text>
+          <button class="danger" @click="remove">{{t('确认删除')}}</button>
         </view>
       </view>
 
@@ -257,57 +258,57 @@ function remove() {
             <text class="wish-edit-percent">{{ wishView.percent }}%</text>
           </view>
           <text class="meta">
-            还差 {{ dMoney(wishView.info.gap) }} · 已覆盖近 30 天中的 {{ wishView.info.covered }} 天
-            <template v-if="wishView.linkedYield > 0"> · 其中关联资产收益 {{ dMoney(wishView.linkedYield) }}</template>
+            {{t('还差 {0} · 已覆盖近 30 天中的 {covered} 天', { '0': (dMoney(wishView.info.gap)), covered: wishView.info.covered })}}
+            <template v-if="wishView.linkedYield > 0">{{' '+t('· 其中关联资产收益 {0}', { '0': (dMoney(wishView.linkedYield)) })}}</template>
           </text>
           <button v-if="wishView.info.covered < 30" class="text-btn" @click="go('budget')">
-            设置每月计划储蓄 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg" />
+            {{t('设置每月计划储蓄')}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg" />
           </button>
 
           <view class="alloc-input-group">
             <label class="field alloc-input">
-              <text class="field-label">本次拨款（元）</text>
+              <text class="field-label">{{t('本次拨款（元）')}}</text>
               <input v-model="amount" type="digit" placeholder="0.00" />
             </label>
-            <view class="choices quick-alloc-chips" aria-label="快捷拨款金额">
+            <view class="choices quick-alloc-chips" :aria-label="t('快捷拨款金额')">
               <button v-for="step in quickAllocSteps" :key="step" class="chip" @click="addQuickAmount(step)">
-                +{{ step }} 元
+                {{t('+{step} 元', { step: step })}}
               </button>
             </view>
           </view>
 
           <view class="toolbar">
-            <button class="primary" @click="allocate(false)">存入心愿</button>
-            <button class="secondary" @click="allocate(true)">转出</button>
-            <button class="secondary" @click="openAchieve">{{ achieveOpen ? '收起实现' : '实现心愿' }}</button>
+            <button class="primary" @click="allocate(false)">{{t('存入心愿')}}</button>
+            <button class="secondary" @click="allocate(true)">{{t('转出')}}</button>
+            <button class="secondary" @click="openAchieve">{{ achieveOpen ? t('收起实现') : t('实现心愿') }}</button>
           </view>
 
           <view v-if="achieveOpen" class="panel wish-achieve-panel">
             <view class="section-title">
-              <text>一步实现心愿</text>
-              <button class="text-btn" @click="achieveOpen = false">取消</button>
+              <text>{{t('一步实现心愿')}}</text>
+              <button class="text-btn" @click="achieveOpen = false">{{t('取消')}}</button>
             </view>
-            <text class="meta">自动释放已攒拨款并记一笔实际消费（不重复冲击本月可花预算），同时把心愿归档为纪念卡。</text>
+            <text class="meta">{{t('自动释放已攒拨款并记一笔实际消费（不重复冲击本月可花预算），同时把心愿归档为纪念卡。')}}</text>
             <view class="form-grid">
               <label class="field">
-                <text class="field-label">实际花费金额（元）</text>
+                <text class="field-label">{{t('实际花费金额（元）')}}</text>
                 <input v-model="achieveCost" type="digit" placeholder="0.00" />
               </label>
-              <DateField v-model="achieveDate" label="购买 / 实现日期" :end="today" />
+              <DateField v-model="achieveDate" :label="t('购买 / 实现日期')" :end="today" />
               <view class="field full">
-                <text class="field-label">支出分类</text>
+                <text class="field-label">{{t('支出分类')}}</text>
                 <view class="choices">
-                  <button v-for="cat in achieveCategories" :key="cat" class="chip" :class="{ on: achieveCategory === cat }" @click="achieveCategory = cat">{{ cat }}</button>
+                  <button v-for="cat in achieveCategories" :key="cat" class="chip" :class="{ on: achieveCategory === cat }" @click="achieveCategory = cat">{{ t(cat) }}</button>
                 </view>
               </view>
               <view v-if="activeAccounts.length" class="field full">
-                <text class="field-label">付款账户（可选）</text>
+                <text class="field-label">{{t('付款账户（可选）')}}</text>
                 <view class="choices">
-                  <button v-for="acct in activeAccounts" :key="acct.id" class="chip" :class="{ on: achieveAccountId === acct.id }" @click="achieveAccountId = achieveAccountId === acct.id ? '' : acct.id">{{ acct.name }}</button>
+                  <button v-for="acct in activeAccounts" :key="acct.id" class="chip" :class="{ on: achieveAccountId === acct.id }" @click="achieveAccountId = achieveAccountId === acct.id ? '' : acct.id">{{ t(acct.name) }}</button>
                 </view>
               </view>
               <view class="toolbar full">
-                <button class="primary" @click="confirmAchieve">确认实现心愿</button>
+                <button class="primary" @click="confirmAchieve">{{t('确认实现心愿')}}</button>
               </view>
             </view>
           </view>
@@ -328,32 +329,32 @@ function remove() {
             </button>
           </view>
           <label class="field">
-            <text class="field-label">心愿名称</text>
-            <input v-model="name" maxlength="60" placeholder="想攒钱买什么？" />
+            <text class="field-label">{{t('心愿名称')}}</text>
+            <input v-model="name" maxlength="60" :placeholder="t('想攒钱买什么？')" />
           </label>
           <label class="field">
-            <text class="field-label">目标金额（元）</text>
+            <text class="field-label">{{t('目标金额（元）')}}</text>
             <input v-model="target" type="digit" />
           </label>
-          <button class="text-btn full" :aria-expanded="moreOptions" @click="moreOptions=!moreOptions">{{moreOptions?'收起储蓄设置':'补充已攒金额、截止日与自动分配（选填）'}}</button>
-          <text class="meta full">心愿是存钱目标，进度不会重复加入总资产。保存目标后就能记录每次存入。</text>
+          <button class="text-btn full" :aria-expanded="moreOptions" @click="moreOptions=!moreOptions">{{moreOptions?t('收起储蓄设置'):t('补充已攒金额、截止日与自动分配（选填）')}}</button>
+          <text class="meta full">{{t('心愿是存钱目标，进度不会重复加入总资产。保存目标后就能记录每次存入。')}}</text>
           <template v-if="moreOptions">
           <label class="field">
-            <text class="field-label">开始时已攒（元）</text>
+            <text class="field-label">{{t('开始时已攒（元）')}}</text>
             <input v-model="initial" type="digit" />
           </label>
           <label class="field">
-            <text class="field-label">结余分配比例（%）</text>
+            <text class="field-label">{{t('结余分配比例（%）')}}</text>
             <input v-model="share" type="number" />
-            <text class="meta">0 表示手动存入。填写比例后，计划结余按此比例分配给心愿，不会从银行卡自动扣款。</text>
+            <text class="meta">{{t('0 表示手动存入。填写比例后，计划结余按此比例分配给心愿，不会从银行卡自动扣款。')}}</text>
           </label>
           <view class="field">
-            <DateField v-model="deadline" label="目标截止日期（选填）" />
-            <button v-if="deadline" class="text-btn" @click="deadline = ''">清除截止日</button>
+            <DateField v-model="deadline" :label="t('目标截止日期（选填）')" />
+            <button v-if="deadline" class="text-btn" @click="deadline = ''">{{t('清除截止日')}}</button>
             <text v-if="deadlinePreview" class="meta">{{ deadlinePreview }}</text>
           </view>
           <view v-if="activeHoldings.length" class="field full">
-            <text class="field-label">关联生息资产（选填，该资产后续到账收益将自动计入心愿进度）</text>
+            <text class="field-label">{{t('关联生息资产（选填，该资产后续到账收益将自动计入心愿进度）')}}</text>
             <view class="choices">
               <button
                 v-for="asset in activeHoldings"
@@ -362,7 +363,7 @@ function remove() {
                 :class="{ on: linkedHoldingId === asset.id }"
                 @click="linkedHoldingId = linkedHoldingId === asset.id ? '' : asset.id"
               >
-                {{ asset.name }}
+                {{ t(asset.name) }}
               </button>
             </view>
           </view>
@@ -371,12 +372,12 @@ function remove() {
 
         <text v-if="error" class="error">{{ error }}</text>
         <view class="toolbar sticky-save">
-          <button class="primary" @click="save">保存心愿</button>
-          <button v-if="id" class="text-btn" @click="removeOpen = !removeOpen">删除心愿</button>
+          <button class="primary" @click="save">{{t('保存心愿')}}</button>
+          <button v-if="id" class="text-btn" @click="removeOpen = !removeOpen">{{t('删除心愿')}}</button>
         </view>
         <view v-if="removeOpen" class="notice">
-          <text>心愿和拨款记录将一并删除，本月预算会重新计算。</text>
-          <button class="danger" @click="remove">确认删除</button>
+          <text>{{t('心愿和拨款记录将一并删除，本月预算会重新计算。')}}</text>
+          <button class="danger" @click="remove">{{t('确认删除')}}</button>
         </view>
       </template>
     </view>

@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { isPausedGameRecord, isRetiredRecord, validateChange } from '../../../shared/ledger-validation.ts'
 import { decryptDavPayload, encryptDavPayload, isEncryptedDav } from './webdav-crypto.ts'
 import {
@@ -40,17 +41,17 @@ export function v2ShardName(key: string, value?: unknown): string {
 }
 
 function responseError(status: number) {
-  if (status === 401 || status === 403) return new DavError('WebDAV 用户名、授权密码或文件夹权限不正确')
-  if (status === 409) return new DavError('WebDAV 文件夹不存在，请先在网盘中创建')
-  if (status === 507) return new DavError('WebDAV 空间不足，更改已保存在本机')
-  if (status >= 300 && status < 400) return new DavError('WebDAV 地址发生跳转，请填写最终文件夹地址')
-  return new DavError(`WebDAV 返回 ${status}，更改已保存在本机`, status === 408 || status === 429 || status >= 500)
+  if (status === 401 || status === 403) return new DavError(t('WebDAV 用户名、授权密码或文件夹权限不正确'))
+  if (status === 409) return new DavError(t('WebDAV 文件夹不存在，请先在网盘中创建'))
+  if (status === 507) return new DavError(t('WebDAV 空间不足，更改已保存在本机'))
+  if (status >= 300 && status < 400) return new DavError(t('WebDAV 地址发生跳转，请填写最终文件夹地址'))
+  return new DavError(t('WebDAV 返回 {status}，更改已保存在本机', { status }), status === 408 || status === 429 || status >= 500)
 }
 
 function parseV2Index(raw: string): DavV2Index {
-  if (utf8Bytes(raw) > maxDavBytes) throw new DavError('云端索引过大，未改动本机数据')
+  if (utf8Bytes(raw) > maxDavBytes) throw new DavError(t('云端索引过大，未改动本机数据'))
   let parsed: DavV2Index
-  try { parsed = JSON.parse(raw) } catch { throw new DavError('云端索引不是有效 JSON，未改动本机数据') }
+  try { parsed = JSON.parse(raw) } catch { throw new DavError(t('云端索引不是有效 JSON，未改动本机数据')) }
   if (
     !parsed
     || parsed.format !== 'morebit-webdav-v2-index'
@@ -61,7 +62,7 @@ function parseV2Index(raw: string): DavV2Index {
     || typeof parsed.shards !== 'object'
     || Array.isArray(parsed.shards)
   ) {
-    throw new DavError('云端 v2 索引格式不兼容，未改动本机数据')
+    throw new DavError(t('云端 v2 索引格式不兼容，未改动本机数据'))
   }
   return parsed
 }
@@ -76,10 +77,10 @@ async function readJsonDoc(request: DavTransport, file: string, crypto?: DavCryp
 
 async function writeJsonDoc(request: DavTransport, file: string, plaintext: string, etag: string | null, missing: boolean, crypto?: DavCryptoOptions): Promise<boolean> {
   if (!missing && (!etag || !/^"[^"\r\n]+"$/.test(etag))) {
-    throw new DavError('服务没有提供可用的文件版本标识，暂不上传以避免覆盖其他设备')
+    throw new DavError(t('服务没有提供可用的文件版本标识，暂不上传以避免覆盖其他设备'))
   }
   const body = crypto?.encrypted ? await encryptDavPayload(plaintext, crypto.passphrase ?? '', crypto.iterations) : plaintext
-  if (utf8Bytes(body) > maxDavBytes) throw new DavError('账本分片超过同步大小限制，更改已保存在本机')
+  if (utf8Bytes(body) > maxDavBytes) throw new DavError(t('账本分片超过同步大小限制，更改已保存在本机'))
   const res = await request({ method: 'PUT', file, body, ...(missing ? { create: true } : { etag: etag! }) })
   if (res.status === 412) return false
   if (![200, 201, 204].includes(res.status)) throw responseError(res.status)
@@ -107,7 +108,7 @@ type LoadedShard = {
 }
 
 const financeShard = (name: string) => /^morebit-v2-(?:core|misc|\d{4})\.json$/.test(name)
-const rollback = () => new DavError('云端账本缺失或已回退到旧版本，请先恢复云端文件；本机账本已保留')
+const rollback = () => new DavError(t('云端账本缺失或已回退到旧版本，请先恢复云端文件；本机账本已保留'))
 
 export async function exchangeDavV2(
   request: DavTransport,
@@ -116,7 +117,7 @@ export async function exchangeDavV2(
   versions: Record<string, number> = {},
   crypto?: DavCryptoOptions,
 ): Promise<SyncResult> {
-  if (changes.some(ch => !validateChange(ch))) throw new DavError('本机有无法同步的记录，请检查后重试')
+  if (changes.some(ch => !validateChange(ch))) throw new DavError(t('本机有无法同步的记录，请检查后重试'))
   let didWrite = false
   let collisions = 0
   while (collisions < 3) {
@@ -183,7 +184,7 @@ export async function exchangeDavV2(
       for (const row of rows.values()) {
         const prior = latest.get(row.key)
         if (prior?.row.version === row.version && JSON.stringify(prior.row.value) !== JSON.stringify(row.value)) {
-          throw new DavError('云端不同年份有同一笔流水的冲突版本，已保留两份记录')
+          throw new DavError(t('云端不同年份有同一笔流水的冲突版本，已保留两份记录'))
         }
         if (!prior || row.version > prior.row.version ||
           (row.version === prior.row.version && name === v2ShardName(row.key, row.value))) {
@@ -261,7 +262,7 @@ export async function exchangeDavV2(
     for (const name of dirty) publish.add(name)
     if (publish.size || migrating) {
       const commit = Math.max(index.revision + 1, revision)
-      if (!Number.isSafeInteger(commit)) throw new DavError('云端版本号超出支持范围')
+      if (!Number.isSafeInteger(commit)) throw new DavError(t('云端版本号超出支持范围'))
       let raced = false
       for (const name of publish) {
         const shard = loaded.get(name)!
@@ -287,5 +288,5 @@ export async function exchangeDavV2(
       accepted, conflicts, changed: didWrite,
     }
   }
-  throw new DavError('其他设备正在更新账本，稍后自动重试', true)
+  throw new DavError(t('其他设备正在更新账本，稍后自动重试'), true)
 }

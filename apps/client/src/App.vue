@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { applyDocumentLocale, t } from './domain/i18n'
 import { onHide, onLaunch, onShow } from '@dcloudio/uni-app'
 import { edit, today, ledger, scheduleSync, resumeSync, suspendSync, uuid, flushLocalMirror, storageReady } from './domain/store'
 import { localDay, type Flow } from './domain/finance'
@@ -39,7 +40,7 @@ function handleQuickLink(query: Record<string, any> | undefined) {
             createdAt: today.value,
           })
         })
-        notify('已加入待确认收件箱')
+        notify(t('已加入待确认收件箱'))
         return
       }
     }
@@ -55,6 +56,7 @@ function handleQuickLink(query: Record<string, any> | undefined) {
 
 onLaunch(async options => {
   initializeAppearance()
+  applyDocumentLocale()
   // #ifdef H5
   prepareNavigation(getApp().$router)
   installPageGestures()
@@ -114,7 +116,7 @@ onShow(async () => {
     edit(data => {
       bookedCount = autoBookDueRecurring(data, today.value, uuid).length
     })
-    if (bookedCount > 0) notify(`已自动入账 ${bookedCount} 笔到期周期账单`)
+    if (bookedCount > 0) notify(t('已自动入账 {bookedCount} 笔到期周期账单', { bookedCount: bookedCount }))
   }
   resumeSync()
   resumeMarketQuotes()

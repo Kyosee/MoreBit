@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../../domain/i18n'
 import { computed, ref } from 'vue'
 import { onLoad, onReady } from '@dcloudio/uni-app'
 import PageShell from '../../components/PageShell.vue'
@@ -98,7 +99,7 @@ function finishOnboarding() {
         recurringIds: obRecurring.value,
       }, today.value, uuid)
     })
-    notify('配置完成！已经为你算好本月预算')
+    notify(t('配置完成！已经为你算好本月预算'))
   } catch (problem) {
     notify((problem as Error).message)
   }
@@ -116,7 +117,7 @@ function togglePrivacy() {
 function quickBookTemplate(id: string, name: string) {
   try {
     edit(data => applyTemplate(data, id, today.value, uuid()))
-    notify(`已一键记入：${name}`)
+    notify(t('已一键记入：{name}', { name: t(name) }))
   } catch (problem) {
     notify((problem as Error).message)
   }
@@ -124,7 +125,7 @@ function quickBookTemplate(id: string, name: string) {
 function confirmDraft(id: string) {
   try {
     edit(data => confirmInboxDraft(data, id, today.value, uuid()))
-    notify('草稿已确认入账')
+    notify(t('草稿已确认入账'))
   } catch (problem) {
     notify((problem as Error).message)
   }
@@ -132,7 +133,7 @@ function confirmDraft(id: string) {
 function confirmAllDrafts() {
   let count = 0
   edit(data => { count = confirmAllInbox(data, today.value, uuid).length })
-  notify(`已确认 ${count} 笔草稿入账`)
+  notify(t('已确认 {count} 笔草稿入账', { count: count }))
 }
 function dismissDraft(id: string) {
   edit(data => dismissInboxDraft(data, id))
@@ -142,7 +143,7 @@ function confirmSalary() {
     edit(data => {
       saveMonthlyPlan(data, numbers.value.plan, today.value, true)
     })
-    notify('已登记本月工资到账')
+    notify(t('已登记本月工资到账'))
   } catch (problem) {
     notify((problem as Error).message)
   }
@@ -152,118 +153,118 @@ function confirmRecurring(id: string, name: string) {
     edit(data => {
       bookRecurring(data, id, today.value, uuid())
     })
-    notify(`已入账：${name}`)
+    notify(t('已入账：{name}', { name: t(name) }))
   } catch (problem) {
     notify((problem as Error).message)
   }
 }
 </script>
-<template><PageShell title="本月总览" active="overview"><template #action><view class="choices"><button class="secondary" @click="togglePrivacy">{{masked?'显示金额':'隐私模式'}}</button><button class="primary" @click="go('entry')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>记一笔</button></view></template>
+<template><PageShell :title="t('本月总览')" active="overview"><template #action><view class="choices"><button class="secondary" @click="togglePrivacy">{{masked?t('显示金额'):t('隐私模式')}}</button><button class="primary" @click="go('entry')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>{{t('记一笔')}}</button></view></template>
   <view v-if="showOnboarding" class="panel onboarding-card">
     <view class="ob-head">
       <image class="onboarding-art" :src="uiArt('welcome')" mode="aspectFit"/>
-      <view class="grow"><text class="h2">1 分钟完成配置</text><view class="ob-dots"><view v-for="n in 3" :key="n" class="ob-dot" :class="{on: n <= obStep + 1}"/><text class="meta">第 {{obStep + 1}} / 3 步</text></view></view>
-      <button class="text-btn" @click="skipOnboarding">跳过</button>
+      <view class="grow"><text class="h2">{{t('1 分钟完成配置')}}</text><view class="ob-dots"><view v-for="n in 3" :key="n" class="ob-dot" :class="{on: n <= obStep + 1}"/><text class="meta">{{t('第 {0} / 3 步', { '0': (obStep + 1) })}}</text></view></view>
+      <button class="text-btn" @click="skipOnboarding">{{t('跳过')}}</button>
     </view>
     <template v-if="obStep === 0">
-      <text class="meta">选择最贴近你的身份（可多选），为你整理常用分类与默认账户：</text>
+      <text class="meta">{{t('选择最贴近你的身份（可多选），为你整理常用分类与默认账户：')}}</text>
       <view class="choices ob-chips">
         <button v-for="p in PERSONAS" :key="p.id" class="chip" :class="{on: obPersonas.includes(p.id)}" @click="toggleObPersona(p.id)">{{p.label}}</button>
       </view>
-      <SwitchField v-model="obAccounts" label="一键创建常用账户（微信 / 支付宝 / 储蓄卡 / 现金）" />
-      <view class="toolbar"><button class="primary" @click="obStep = 1">下一步：工资与预算</button></view>
+      <SwitchField v-model="obAccounts" :label="t('一键创建常用账户（微信 / 支付宝 / 储蓄卡 / 现金）')" />
+      <view class="toolbar"><button class="primary" @click="obStep = 1">{{t('下一步：工资与预算')}}</button></view>
     </template>
     <template v-else-if="obStep === 1">
       <view class="form-grid">
-        <label class="field"><text class="field-label">每月税后工资（元）</text><input v-model="obSalary" type="digit" /></label>
-        <label class="field"><text class="field-label">每月发薪日（1-31）</text><input v-model="obPayday" type="number" /></label>
-        <label class="field"><text class="field-label">每月固定支出估算（元）</text><input v-model="obFixed" type="digit" /></label>
-        <label class="field"><text class="field-label">每月计划储蓄（元）</text><input v-model="obSaving" type="digit" /></label>
+        <label class="field"><text class="field-label">{{t('每月税后工资（元）')}}</text><input v-model="obSalary" type="digit" /></label>
+        <label class="field"><text class="field-label">{{t('每月发薪日（1-31）')}}</text><input v-model="obPayday" type="number" /></label>
+        <label class="field"><text class="field-label">{{t('每月固定支出估算（元）')}}</text><input v-model="obFixed" type="digit" /></label>
+        <label class="field"><text class="field-label">{{t('每月计划储蓄（元）')}}</text><input v-model="obSaving" type="digit" /></label>
       </view>
-      <view class="toolbar"><button class="secondary" @click="obStep = 0">上一步</button><button class="primary" @click="obStep = 2">下一步：常用固定账单</button></view>
+      <view class="toolbar"><button class="secondary" @click="obStep = 0">{{t('上一步')}}</button><button class="primary" @click="obStep = 2">{{t('下一步：常用固定账单')}}</button></view>
     </template>
     <template v-else>
-      <text class="meta">勾选你每月常有的固定账单，后续可一键入账：</text>
+      <text class="meta">{{t('勾选你每月常有的固定账单，后续可一键入账：')}}</text>
       <view class="choices ob-chips">
-        <button v-for="name in ['房租','房贷月供','物业费','水电燃气','宽带与话费','视频会员']" :key="name" class="chip" :class="{on: obRecurring.includes(name)}" @click="toggleObRecurring(name)">{{name}}</button>
+        <button v-for="name in ['房租','房贷月供','物业费','水电燃气','宽带与话费','视频会员']" :key="name" class="chip" :class="{on: obRecurring.includes(name)}" @click="toggleObRecurring(name)">{{t(String(name))}}</button>
       </view>
-      <view class="toolbar"><button class="secondary" @click="obStep = 1">上一步</button><button class="primary" @click="finishOnboarding">完成配置，开始记账</button></view>
+      <view class="toolbar"><button class="secondary" @click="obStep = 1">{{t('上一步')}}</button><button class="primary" @click="finishOnboarding">{{t('完成配置，开始记账')}}</button></view>
     </template>
   </view>
 
   <view class="overview-top">
     <view class="budget-card" :class="{'long-value':numbers.configured&&dMoney(Math.abs(numbers[mode])).length>12}">
-      <view class="budget-top"><text class="budget-label">{{numbers.configured&&numbers[mode]<0?'本月已超出':'本月还能花'}}</text><button class="info-pill" aria-label="口径说明" @click="showModeInfo=!showModeInfo">ⓘ {{mode==='spread'?'按日均摊':'按到账'}}</button></view>
-      <text class="amount" :class="{negative:numbers.configured&&numbers[mode]<0}">{{numbers.configured?dMoney(Math.abs(numbers[mode])):'待设置'}}</text>
-      <text class="budget-explanation">{{!numbers.configured?'设置生活费和预留，让每一笔支出心里有数。':showModeInfo?'可在设置中切换默认口径（按到账含本月实收，按日均摊含估算收益）；当前已扣除固定预留与心愿。':mode==='spread'?'含本月预计未到账 '+dMoney(numbers.pending)+' · 日均可花 '+dMoney(dailyAllowance):'日均可花 '+dMoney(dailyAllowance)+' · 已为固定账单与心愿留好预算'}}</text>
+      <view class="budget-top"><text class="budget-label">{{numbers.configured&&numbers[mode]<0?t('本月已超出'):t('本月还能花')}}</text><button class="info-pill" :aria-label="t('口径说明')" @click="showModeInfo=!showModeInfo">ⓘ {{mode==='spread'?t('按日均摊'):t('按到账')}}</button></view>
+      <text class="amount" :class="{negative:numbers.configured&&numbers[mode]<0}">{{numbers.configured?dMoney(Math.abs(numbers[mode])):t('待设置')}}</text>
+      <text class="budget-explanation">{{!numbers.configured?t('设置生活费和预留，让每一笔支出心里有数。'):showModeInfo?t('可在设置中切换默认口径（按到账含本月实收，按日均摊含估算收益）；当前已扣除固定预留与心愿。'):mode==='spread'?t('含本月预计未到账 {0} · 日均可花 {1}', { '0': dMoney(numbers.pending), '1': dMoney(dailyAllowance) }):t('日均可花 {0} · 已为固定账单与心愿留好预算', { '0': dMoney(dailyAllowance) })}}</text>
       <view v-if="numbers.configured" class="budget-meter" role="progressbar" :aria-valuenow="spendRatio" aria-valuemin="0" aria-valuemax="100">
         <view class="budget-meter-fill" :class="{warn:numbers[mode]<0||spendRatio>=85}" :style="{width:spendRatio+'%'}"/>
       </view>
-      <view v-if="numbers.configured" class="budget-breakdown"><view><text>固定账单</text><text>{{dMoney(numbers.fixed)}}</text></view><view><text>专项与心愿</text><text>{{dMoney(numbers.plan.reserve+numbers.reserved)}}</text></view><view><text>日常净支出</text><text>{{dMoney(numbers.spent)}}</text></view></view>
-      <button class="budget-mobile-flow" :class="{'wide-values':[totals.income,totals.expense].some(value=>dMoney(value).length>12)}" aria-label="收支统计" @click="go('statistics')"><view><text>本月收入</text><text class="num">{{dMoney(totals.income)}}</text></view><view><text>本月净支出</text><text class="num">{{dMoney(totals.expense)}}</text></view></button><view class="budget-footer"><text>{{mode==='spread'&&numbers.configured?'按到账 '+dMoney(numbers.cash):'本月还剩 '+remainingDays+' 天'}}</text><button class="text-btn" @click="go('budget')">{{numbers.configured?'查看预算明细':'设置本月预算'}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
+      <view v-if="numbers.configured" class="budget-breakdown"><view><text>{{t('固定账单')}}</text><text>{{dMoney(numbers.fixed)}}</text></view><view><text>{{t('专项与心愿')}}</text><text>{{dMoney(numbers.plan.reserve+numbers.reserved)}}</text></view><view><text>{{t('日常净支出')}}</text><text>{{dMoney(numbers.spent)}}</text></view></view>
+      <button class="budget-mobile-flow" :class="{'wide-values':[totals.income,totals.expense].some(value=>dMoney(value).length>12)}" :aria-label="t('收支统计')" @click="go('statistics')"><view><text>{{t('本月收入')}}</text><text class="num">{{dMoney(totals.income)}}</text></view><view><text>{{t('本月净支出')}}</text><text class="num">{{dMoney(totals.expense)}}</text></view></button><view class="budget-footer"><text>{{mode==='spread'&&numbers.configured?t('按到账 {0}', { '0': dMoney(numbers.cash) }):t('本月还剩 {remainingDays} 天', { remainingDays: remainingDays })}}</text><button class="text-btn" @click="go('budget')">{{numbers.configured?t('查看预算明细'):t('设置本月预算')}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
     </view>
-    <view class="panel overview-cashflow"><view class="section-title"><text>这个月的收支</text><button class="text-btn" @click="go('statistics')">统计 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
-      <view class="cashflow-item"><view class="cashflow-symbol income-symbol"><AppIcon src="/static/ui/arrow-down-left.svg"/></view><view class="grow"><text class="meta">已到账收入</text><text class="value positive">{{dMoney(totals.income)}}</text></view></view>
-      <view class="cashflow-item"><view class="cashflow-symbol expense-symbol"><AppIcon src="/static/ui/arrow-up-right.svg"/></view><view class="grow"><text class="meta">净支出</text><text class="value">{{dMoney(totals.expense)}}</text></view></view>
-      <view class="cashflow-balance"><text>收支结余</text><text class="strong num" :class="totals.net<0?'negative':''">{{dMoney(totals.net)}}</text></view>
-      <text v-if="totals.refunds" class="meta refund-note">已退回支出 {{dMoney(totals.refunds)}}</text>
+    <view class="panel overview-cashflow"><view class="section-title"><text>{{t('这个月的收支')}}</text><button class="text-btn" @click="go('statistics')">{{t('统计')}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
+      <view class="cashflow-item"><view class="cashflow-symbol income-symbol"><AppIcon src="/static/ui/arrow-down-left.svg"/></view><view class="grow"><text class="meta">{{t('已到账收入')}}</text><text class="value positive">{{dMoney(totals.income)}}</text></view></view>
+      <view class="cashflow-item"><view class="cashflow-symbol expense-symbol"><AppIcon src="/static/ui/arrow-up-right.svg"/></view><view class="grow"><text class="meta">{{t('净支出')}}</text><text class="value">{{dMoney(totals.expense)}}</text></view></view>
+      <view class="cashflow-balance"><text>{{t('收支结余')}}</text><text class="strong num" :class="totals.net<0?'negative':''">{{dMoney(totals.net)}}</text></view>
+      <text v-if="totals.refunds" class="meta refund-note">{{t('已退回支出 {0}', { '0': (dMoney(totals.refunds)) })}}</text>
     </view>
   </view>
   <view class="overview-flow-stack">
   <view v-if="hasModule('actions')" class="quick-actions" :style="{order: moduleOrder('actions')}">
-    <button aria-label="记支出" @click="go('entry',{flow:'expense'})"><view class="quick-icon warm"><AppIcon src="/static/ui/receipt.svg"/></view><view><text>记支出</text><text class="quick-caption">日常花销</text></view></button>
-    <button aria-label="记收入" @click="go('entry',{flow:'income'})"><view class="quick-icon green"><AppIcon src="/static/ui/wallet.svg"/></view><view><text>记收入</text><text class="quick-caption">每一份进账</text></view></button>
-    <button aria-label="还款计划" @click="go('debts')"><view class="quick-icon violet"><AppIcon src="/static/ui/credit-card.svg"/></view><view><text>还款计划</text><text class="quick-caption">{{debts.activeCount?debts.activeCount+' 项进行中':'信用卡与分期'}}</text></view></button>
-    <button aria-label="添加资产" @click="go('holding-edit')"><view class="quick-icon blue"><AppIcon src="/static/ui/trending-up.svg"/></view><view><text>添加资产</text><text class="quick-caption">截图或手动录入</text></view></button>
+    <button :aria-label="t('记支出')" @click="go('entry',{flow:'expense'})"><view class="quick-icon warm"><AppIcon src="/static/ui/receipt.svg"/></view><view><text>{{t('记支出')}}</text><text class="quick-caption">{{t('日常花销')}}</text></view></button>
+    <button :aria-label="t('记收入')" @click="go('entry',{flow:'income'})"><view class="quick-icon green"><AppIcon src="/static/ui/wallet.svg"/></view><view><text>{{t('记收入')}}</text><text class="quick-caption">{{t('每一份进账')}}</text></view></button>
+    <button :aria-label="t('还款计划')" @click="go('debts')"><view class="quick-icon violet"><AppIcon src="/static/ui/credit-card.svg"/></view><view><text>{{t('还款计划')}}</text><text class="quick-caption">{{debts.activeCount?t('{activeCount} 项进行中', { activeCount: debts.activeCount }):t('信用卡与分期')}}</text></view></button>
+    <button :aria-label="t('添加资产')" @click="go('holding-edit')"><view class="quick-icon blue"><AppIcon src="/static/ui/trending-up.svg"/></view><view><text>{{t('添加资产')}}</text><text class="quick-caption">{{t('截图或手动录入')}}</text></view></button>
   </view>
   <view v-if="pinnedTemplates.length" class="panel pinned-tpl-bar">
-    <view class="section-title"><text>快捷一键记</text><button class="text-btn" @click="go('entry')">管理</button></view>
+    <view class="section-title"><text>{{t('快捷一键记')}}</text><button class="text-btn" @click="go('entry')">{{t('管理')}}</button></view>
     <view class="choices">
       <button v-for="tpl in pinnedTemplates" :key="tpl.id" class="chip" @click="quickBookTemplate(tpl.id, tpl.name)">
-        {{tpl.name}} · {{dMoney(tpl.cents)}}
+        {{t(tpl.name)}} · {{dMoney(tpl.cents)}}
       </button>
     </view>
   </view>
   <view v-if="focusInbox || (pendingCount && hasModule('pending'))" id="overview-inbox" class="panel pending-banner" :style="{order: focusInbox ? 0 : moduleOrder('pending')}">
-    <view class="section-title"><text>本月待办与草稿 <text class="count-label">{{pendingCount}} 项</text></text><view class="choices"><button v-if="inboxDrafts.length > 1" class="text-btn" @click="confirmAllDrafts">全部确认</button><button class="text-btn" @click="go('budget')">管理周期项 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view></view>
+    <view class="section-title"><text>{{t('本月待办与草稿')}} <text class="count-label">{{t('{pendingCount} 项', { pendingCount: pendingCount })}}</text></text><view class="choices"><button v-if="inboxDrafts.length > 1" class="text-btn" @click="confirmAllDrafts">{{t('全部确认')}}</button><button class="text-btn" @click="go('budget')">{{t('管理周期项')}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view></view>
     <view class="pending-list">
-      <text v-if="focusInbox && !inboxDrafts.length" class="meta">收件箱已清空。</text>
+      <text v-if="focusInbox && !inboxDrafts.length" class="meta">{{t('收件箱已清空。')}}</text>
       <view v-for="draft in inboxDrafts.slice(0,3)" :key="draft.id" class="pending-item">
-        <view class="grow"><text class="strong">草稿：{{draft.note || draft.category}}</text><text class="meta">{{draft.date}} · {{draft.category}} · {{dMoney(draft.cents)}}</text></view>
-        <view class="choices"><button class="secondary compact-btn" @click="confirmDraft(draft.id)">确认</button><button class="text-btn" @click="dismissDraft(draft.id)">忽略</button></view>
+        <view class="grow"><text class="strong">{{t('草稿：{0}', { '0': t(draft.note || draft.category) })}}</text><text class="meta">{{draft.date}} · {{t(draft.category)}} · {{dMoney(draft.cents)}}</text></view>
+        <view class="choices"><button class="secondary compact-btn" @click="confirmDraft(draft.id)">{{t('确认')}}</button><button class="text-btn" @click="dismissDraft(draft.id)">{{t('忽略')}}</button></view>
       </view>
       <view v-if="recurringDue.salary" class="pending-item">
-        <view class="grow"><text class="strong">本月工资待确认到账</text><text class="meta">计划发薪日 {{recurringDue.salary.date}} · {{dMoney(recurringDue.salary.cents)}}</text></view>
-        <button class="secondary compact-btn" @click="confirmSalary">确认到账</button>
+        <view class="grow"><text class="strong">{{t('本月工资待确认到账')}}</text><text class="meta">{{t('计划发薪日 {date} · {1}', { date: recurringDue.salary.date, '1': (dMoney(recurringDue.salary.cents)) })}}</text></view>
+        <button class="secondary compact-btn" @click="confirmSalary">{{t('确认到账')}}</button>
       </view>
       <view v-for="item in recurringDue.items.slice(0,3)" :key="item.id" class="pending-item">
-        <view class="grow"><text class="strong">{{item.name}}</text><text class="meta">{{recurringCycleLabel(item)}} · {{item.category}} · {{dMoney(item.cents)}}</text></view>
-        <button class="secondary compact-btn" @click="confirmRecurring(item.id,item.name)">一键入账</button>
+        <view class="grow"><text class="strong">{{t(item.name)}}</text><text class="meta">{{recurringCycleLabel(item)}} · {{t(item.category)}} · {{dMoney(item.cents)}}</text></view>
+        <button class="secondary compact-btn" @click="confirmRecurring(item.id,item.name)">{{t('一键入账')}}</button>
       </view>
       <view v-for="row in dueDebts.slice(0,2)" :key="row.debt.id" class="pending-item">
-        <view class="grow"><text class="strong">{{row.debt.name}} · 待还 {{dMoney(row.remaining)}}</text><text class="meta">{{row.daysLeft<0?'已逾期 '+Math.abs(row.daysLeft)+' 天':row.daysLeft===0?'今天还款日':row.daysLeft+' 天后到期'}}（{{row.due}}）</text></view>
-        <button class="secondary compact-btn" @click="go('debts')">去登记</button>
+        <view class="grow"><text class="strong">{{t('{name} · 待还 {1}', { name: t(row.debt.name), '1': (dMoney(row.remaining)) })}}</text><text class="meta">{{row.daysLeft<0?t('已逾期 {0} 天', { '0': Math.abs(row.daysLeft) }):row.daysLeft===0?t('今天还款日'):t('{daysLeft} 天后到期', { daysLeft: row.daysLeft })}}（{{row.due}}）</text></view>
+        <button class="secondary compact-btn" @click="go('debts')">{{t('去登记')}}</button>
       </view>
       <view v-for="row in dueCreditAccounts.slice(0,2)" :key="row.acct.id" class="pending-item">
-        <view class="grow"><text class="strong">{{row.acct.name}} · 账单待还 {{dMoney(row.stmt.statementRemaining)}}</text><text class="meta">{{row.stmt.daysUntilDue<0?'已逾期 '+Math.abs(row.stmt.daysUntilDue)+' 天':row.stmt.daysUntilDue===0?'今天还款日':row.stmt.daysUntilDue+' 天后到期'}}（{{row.stmt.dueDate}}）</text></view>
-        <button class="secondary compact-btn" @click="go('accounts')">去还款</button>
+        <view class="grow"><text class="strong">{{t('{name} · 账单待还 {1}', { name: t(row.acct.name), '1': (dMoney(row.stmt.statementRemaining)) })}}</text><text class="meta">{{row.stmt.daysUntilDue<0?t('已逾期 {0} 天', { '0': Math.abs(row.stmt.daysUntilDue) }):row.stmt.daysUntilDue===0?t('今天还款日'):t('{daysUntilDue} 天后到期', { daysUntilDue: row.stmt.daysUntilDue })}}（{{row.stmt.dueDate}}）</text></view>
+        <button class="secondary compact-btn" @click="go('accounts')">{{t('去还款')}}</button>
       </view>
       <view v-for="row in duePayments.slice(0,2)" :key="row.asset.id+'/'+row.due" class="pending-item">
-        <view class="grow"><text class="strong">{{row.asset.name}} · 付息待核对</text><text class="meta">计划付息 {{row.due}} · 预计 {{dMoney(row.remaining)}}</text></view>
-        <button class="secondary compact-btn" @click="go('receipt',{id:row.asset.id,from:row.from,to:row.due})">核对到账</button>
+        <view class="grow"><text class="strong">{{t('{name} · 付息待核对', { name: t(row.asset.name) })}}</text><text class="meta">{{t('计划付息 {due} · 预计 {1}', { due: row.due, '1': (dMoney(row.remaining)) })}}</text></view>
+        <button class="secondary compact-btn" @click="go('receipt',{id:row.asset.id,from:row.from,to:row.due})">{{t('核对到账')}}</button>
       </view>
     </view>
   </view>
   <view v-if="hasModule('bottom')" class="overview-bottom" :style="{order: moduleOrder('bottom')}">
-    <view class="panel overview-ledger"><view class="section-title"><text>最近流水 <text class="count-label">{{totals.count}} 笔</text></text><button class="text-btn" @click="go('ledger')">全部流水 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view><Transactions :month="today.slice(0,7)" :limit="3" hide-empty/><view v-if="!totals.count" class="overview-first empty-state"><image class="empty-art" :src="uiArt('empty-ledger')" mode="aspectFit"/><text class="strong">从今天的第一笔开始</text><text class="meta">午饭、通勤，或者刚收到的工资。</text><button class="primary" @click="go('entry')">记下第一笔</button></view></view>
+    <view class="panel overview-ledger"><view class="section-title"><text>{{t('最近流水')}} <text class="count-label">{{t('{count} 笔', { count: totals.count })}}</text></text><button class="text-btn" @click="go('ledger')">{{t('全部流水')}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view><Transactions :month="today.slice(0,7)" :limit="3" hide-empty/><view v-if="!totals.count" class="overview-first empty-state"><image class="empty-art" :src="uiArt('empty-ledger')" mode="aspectFit"/><text class="strong">{{t('从今天的第一笔开始')}}</text><text class="meta">{{t('午饭、通勤，或者刚收到的工资。')}}</text><button class="primary" @click="go('entry')">{{t('记下第一笔')}}</button></view></view>
     <view class="overview-side">
-      <view class="panel asset-glance"><view class="section-title"><text>资产与净值</text><button class="text-btn" @click="go('assets')">管理 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view><button class="asset-total-link" @click="go('assets')"><text class="meta">已登记资产 {{ledger.holdings.length}} 项<template v-if="debts.accountAssets>0"> · 账户 {{dMoney(debts.accountAssets)}}</template></text><text class="value">{{dMoney(debts.assets)}}</text></button>
+      <view class="panel asset-glance"><view class="section-title"><text>{{t('资产与净值')}}</text><button class="text-btn" @click="go('assets')">{{t('管理')}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view><button class="asset-total-link" @click="go('assets')"><text class="meta">{{t('已登记资产 {length} 项', { length: ledger.holdings.length })}}<template v-if="debts.accountAssets>0">{{' '+t('· 账户 {0}', { '0': (dMoney(debts.accountAssets)) })}}</template></text><text class="value">{{dMoney(debts.assets)}}</text></button>
         <view v-if="debts.totalLiabilities>0||(ledger.debts?.length??0)>0||(ledger.accounts?.length??0)>0" class="networth-line">
-          <view><text class="meta">净资产（扣除待还）</text><text class="strong num" :class="debts.netWorth<0?'negative':''">{{dMoney(debts.netWorth)}}</text></view>
-          <button class="text-btn" @click="debts.totalRemaining>0?go('debts'):go('accounts')">{{debts.totalLiabilities>0?'待还 '+dMoney(debts.totalLiabilities):'资金账户'}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button>
+          <view><text class="meta">{{t('净资产（扣除待还）')}}</text><text class="strong num" :class="debts.netWorth<0?'negative':''">{{dMoney(debts.netWorth)}}</text></view>
+          <button class="text-btn" @click="debts.totalRemaining>0?go('debts'):go('accounts')">{{debts.totalLiabilities>0?t('待还 {0}', { '0': dMoney(debts.totalLiabilities) }):t('资金账户')}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button>
         </view>
-        <view class="asset-income-line"><view><text class="meta">本月收益到账</text><text class="strong num positive">{{dMoney(totals.yieldIncome)}}</text></view><button class="text-btn" @click="go('payments')">付息计划 <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
-        <button v-for="row in due.slice(0,2)" :key="row.asset.id" class="row maturity-row" @click="go('holding',{id:row.asset.id})"><view class="maturity-dot"/><view class="grow"><text>{{row.asset.name}}</text><text class="meta">{{row.info.daysLeft!<0?'已到期，请核对':row.info.daysLeft===0?'今天到期':row.info.daysLeft+' 天后到期'}}</text></view><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button>
+        <view class="asset-income-line"><view><text class="meta">{{t('本月收益到账')}}</text><text class="strong num positive">{{dMoney(totals.yieldIncome)}}</text></view><button class="text-btn" @click="go('payments')">{{t('付息计划')}} <AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button></view>
+        <button v-for="row in due.slice(0,2)" :key="row.asset.id" class="row maturity-row" @click="go('holding',{id:row.asset.id})"><view class="maturity-dot"/><view class="grow"><text>{{t(row.asset.name)}}</text><text class="meta">{{row.info.daysLeft!<0?t('已到期，请核对'):row.info.daysLeft===0?t('今天到期'):t('{daysLeft} 天后到期', { daysLeft: row.info.daysLeft })}}</text></view><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button>
       </view>
     </view>
   </view>

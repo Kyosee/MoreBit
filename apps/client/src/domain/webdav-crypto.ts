@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { ctr, gcm } from '@noble/ciphers/aes'
 import { hmac } from '@noble/hashes/hmac'
 import { pbkdf2Async } from '@noble/hashes/pbkdf2'
@@ -60,7 +61,7 @@ function fromBase64(encoded: string): Uint8Array {
     const c2 = clean[i + 2] === '=' ? -1 : b64Alphabet.indexOf(clean[i + 2])
     const c3 = clean[i + 3] === '=' ? -1 : b64Alphabet.indexOf(clean[i + 3])
     if (c0 < 0 || c1 < 0 || (clean[i + 2] !== '=' && c2 < 0) || (clean[i + 3] !== '=' && c3 < 0)) {
-      throw new DavError('密文格式损坏')
+      throw new DavError(t('密文格式损坏'))
     }
     out.push((c0 << 2) | (c1 >> 4))
     if (c2 >= 0) out.push(((c1 & 15) << 4) | (c2 >> 2))
@@ -76,7 +77,7 @@ declare const wx: WeChatCrypto | undefined
 
 export async function randomBytes(length: number): Promise<Uint8Array> {
   if (globalThis.crypto?.getRandomValues) return globalThis.crypto.getRandomValues(new Uint8Array(length))
-  const unavailable = () => new DavError('设备无法提供安全随机数，请更新客户端后重试')
+  const unavailable = () => new DavError(t('设备无法提供安全随机数，请更新客户端后重试'))
   if (typeof wx === 'undefined' || !wx?.getRandomValues) throw unavailable()
   return new Promise((resolve, reject) => wx.getRandomValues({
     length,
@@ -129,7 +130,7 @@ export async function encryptDavPayload(
   iterations?: number,
   options?: { forcePureJs?: boolean },
 ): Promise<string> {
-  if (!passphrase || !passphrase.trim()) throw new DavError('请输入端到端加密口令')
+  if (!passphrase || !passphrase.trim()) throw new DavError(t('请输入端到端加密口令'))
   const subtle = !options?.forcePureJs ? globalThis.crypto?.subtle : undefined
   const salt = await randomBytes(16)
 
@@ -178,17 +179,17 @@ export async function encryptDavPayload(
 }
 
 export async function decryptDavPayload(raw: string, passphrase: string): Promise<string> {
-  if (!passphrase || !passphrase.trim()) throw new DavError('云端账本已加密，请输入端到端加密口令')
+  if (!passphrase || !passphrase.trim()) throw new DavError(t('云端账本已加密，请输入端到端加密口令'))
   let envelope: EncryptedDavEnvelope
   try {
     envelope = JSON.parse(raw)
   } catch {
-    throw new DavError('云端密文不是有效 JSON，未改动本机数据')
+    throw new DavError(t('云端密文不是有效 JSON，未改动本机数据'))
   }
   if (!envelope || envelope.format !== 'morebit-webdav-e2e' || envelope.version !== 1
     || !Number.isSafeInteger(envelope.iterations) || envelope.iterations < 10000 || envelope.iterations > 2000000
     || typeof envelope.salt !== 'string' || typeof envelope.iv !== 'string' || typeof envelope.ciphertext !== 'string') {
-    throw new DavError('云端加密账本格式不兼容，未改动本机数据')
+    throw new DavError(t('云端加密账本格式不兼容，未改动本机数据'))
   }
 
   const salt = fromBase64(envelope.salt)
@@ -196,7 +197,7 @@ export async function decryptDavPayload(raw: string, passphrase: string): Promis
   const ciphertext = fromBase64(envelope.ciphertext)
 
   if (envelope.alg === 'AES-256-CTR-HMAC-PBKDF2') {
-    if (typeof envelope.mac !== 'string') throw new DavError('云端密文缺少完整性校验，未改动本机数据')
+    if (typeof envelope.mac !== 'string') throw new DavError(t('云端密文缺少完整性校验，未改动本机数据'))
     const keyMaterial = await pbkdf2Async(sha256, encodeUtf8(passphrase), salt, { c: envelope.iterations, dkLen: 64 })
     const encKey = keyMaterial.subarray(0, 32)
     const macKey = keyMaterial.subarray(32, 64)
@@ -206,12 +207,12 @@ export async function decryptDavPayload(raw: string, passphrase: string): Promis
     authInput.set(ciphertext, salt.length + iv.length)
     const expectedMac = hmac(sha256, macKey, authInput)
     if (!constantTimeEqual(expectedMac, fromBase64(envelope.mac))) {
-      throw new DavError('端到端加密口令不正确或云端密文已损坏，未改动本机数据')
+      throw new DavError(t('端到端加密口令不正确或云端密文已损坏，未改动本机数据'))
     }
     return decodeUtf8(ctr(encKey, iv).decrypt(ciphertext))
   }
 
-  if (envelope.alg && envelope.alg !== 'AES-256-GCM') throw new DavError('不支持的云端加密格式')
+  if (envelope.alg && envelope.alg !== 'AES-256-GCM') throw new DavError(t('不支持的云端加密格式'))
   try {
     if (!globalThis.crypto?.subtle) {
       const key = await pbkdf2Async(sha256, encodeUtf8(passphrase), salt, { c: envelope.iterations, dkLen: 32 })
@@ -226,6 +227,6 @@ export async function decryptDavPayload(raw: string, passphrase: string): Promis
     return decodeUtf8(new Uint8Array(decrypted))
   } catch (error) {
     if (error instanceof DavError) throw error
-    throw new DavError('端到端加密口令不正确或云端密文已损坏，未改动本机数据')
+    throw new DavError(t('端到端加密口令不正确或云端密文已损坏，未改动本机数据'))
   }
 }

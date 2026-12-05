@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../../domain/i18n'
 import { computed } from 'vue'
 import PageShell from '../../components/PageShell.vue'
 import { budget, saved } from '../../domain/finance'
@@ -25,7 +26,7 @@ const debtPct = computed(() => {
 function quickBook(id: string, name: string) {
   try {
     edit(data => bookRecurring(data, id, today.value, uuid()))
-    notify(`已入账：${name}`)
+    notify(t('已入账：{name}', { name: t(name) }))
   } catch (err) {
     notify((err as Error).message)
   }
@@ -33,49 +34,49 @@ function quickBook(id: string, name: string) {
 </script>
 
 <template>
-  <PageShell title="计划" active="plan">
+  <PageShell :title="t('计划')" active="plan">
     <view class="plan-grid">
       <button class="plan-card plan-budget" @click="go('budget')">
-        <view class="plan-head"><view class="plan-icon green"><AppIcon src="/static/ui/target.svg"/></view><text class="h2">本月预算</text><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></view>
-        <text class="amount">{{ numbers.configured ? dMoney(numbers[mode]) : '待设置' }}</text>
-        <text class="meta">{{ numbers.configured ? `还能花 · 固定预留 ${dMoney(numbers.fixed)} · 心愿预留 ${dMoney(numbers.reserved)}` : '设置工资与固定支出，自动算出每天可花' }}</text>
+        <view class="plan-head"><view class="plan-icon green"><AppIcon src="/static/ui/target.svg"/></view><text class="h2">{{t('本月预算')}}</text><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></view>
+        <text class="amount">{{ numbers.configured ? dMoney(numbers[mode]) : t('待设置') }}</text>
+        <text class="meta">{{ numbers.configured ? t('还能花 · 固定预留 {0} · 心愿预留 {1}', { '0': dMoney(numbers.fixed), '1': dMoney(numbers.reserved) }) : t('设置工资与固定支出，自动算出每天可花') }}</text>
       </button>
 
       <view class="plan-card">
-        <view class="plan-head"><view class="plan-icon coral"><AppIcon src="/static/ui/wishes.svg"/></view><text class="h2">心愿</text><text class="plan-count">{{ activeWishes.length }}</text><view class="grow"/><button class="text-btn" @click="go('wish-edit')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>新建</button></view>
-        <view v-if="!activeWishes.length" class="plan-empty"><image :src="uiArt('empty-wish')" mode="aspectFit"/><text class="meta">先建一个目标，再记录每次存入</text></view>
+        <view class="plan-head"><view class="plan-icon coral"><AppIcon src="/static/ui/wishes.svg"/></view><text class="h2">{{t('心愿')}}</text><text class="plan-count">{{ activeWishes.length }}</text><view class="grow"/><button class="text-btn" @click="go('wish-edit')"><AppIcon class="button-icon" src="/static/ui/plus.svg"/>{{t('新建')}}</button></view>
+        <view v-if="!activeWishes.length" class="plan-empty"><image :src="uiArt('empty-wish')" mode="aspectFit"/><text class="meta">{{t('先建一个目标，再记录每次存入')}}</text></view>
         <button v-for="w in activeWishes.slice(0, 3)" :key="w.id" class="plan-wish" @click="go('wish-edit', { id: w.id })">
           <view v-if="wishIcon(w.image)" class="plan-wish-icon" :class="wishIconTone(w.image)"><AppIcon :src="wishIcon(w.image)" /></view>
           <image v-else :src="wishArt(w.image)" mode="aspectFit"/>
-          <view class="grow"><view class="line"><text class="strong">{{ w.name }}</text><text class="meta">{{ wishPct(w, saved(w, ledger, today)) }}%</text></view><view class="bar"><view class="bar-fill" :style="{ width: wishPct(w, saved(w, ledger, today)) + '%' }"/></view><text class="meta">{{ dMoney(saved(w, ledger, today)) }} / {{ dMoney(w.target) }}</text></view>
+          <view class="grow"><view class="line"><text class="strong">{{ t(w.name) }}</text><text class="meta">{{ wishPct(w, saved(w, ledger, today)) }}%</text></view><view class="bar"><view class="bar-fill" :style="{ width: wishPct(w, saved(w, ledger, today)) + '%' }"/></view><text class="meta">{{ dMoney(saved(w, ledger, today)) }} / {{ dMoney(w.target) }}</text></view>
         </button>
-        <button v-if="activeWishes.length" class="text-btn plan-more" @click="go('wishes')">全部心愿<AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button>
+        <button v-if="activeWishes.length" class="text-btn plan-more" @click="go('wishes')">{{t('全部心愿')}}<AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></button>
       </view>
 
       <button class="plan-card" @click="go('debts')">
-        <view class="plan-head"><view class="plan-icon violet"><AppIcon src="/static/ui/credit-card.svg"/></view><text class="h2">还款</text><text class="plan-count">{{ debts.activeCount }}</text><view class="grow"/><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></view>
+        <view class="plan-head"><view class="plan-icon violet"><AppIcon src="/static/ui/credit-card.svg"/></view><text class="h2">{{t('还款')}}</text><text class="plan-count">{{ debts.activeCount }}</text><view class="grow"/><AppIcon class="inline-chevron" src="/static/ui/chevron-right.svg"/></view>
         <template v-if="debts.activeCount || debts.creditAccountDebt > 0">
-          <view class="line"><text class="meta">剩余待还</text><text class="strong num">{{ dMoney(debts.totalLiabilities) }}</text></view>
+          <view class="line"><text class="meta">{{t('剩余待还')}}</text><text class="strong num">{{ dMoney(debts.totalLiabilities) }}</text></view>
           <view v-if="debts.activeCount" class="bar"><view class="bar-fill violet" :style="{ width: debtPct + '%' }"/></view>
-          <text class="meta">本月应还 {{ dMoney(debts.monthDue) }} · 已还 {{ dMoney(debts.monthPaid) }}<template v-if="debts.creditAccountDebt > 0"> · 信用账户 {{ dMoney(debts.creditAccountDebt) }}</template></text>
+          <text class="meta">{{t('本月应还 {0} · 已还 {1}', { '0': (dMoney(debts.monthDue)), '1': (dMoney(debts.monthPaid)) })}}<template v-if="debts.creditAccountDebt > 0">{{' '+t('· 信用账户 {0}', { '0': (dMoney(debts.creditAccountDebt)) })}}</template></text>
         </template>
-        <view v-else class="plan-empty"><image :src="uiArt('empty-debts')" mode="aspectFit"/><text class="meta">没有待还的分期或贷款</text></view>
+        <view v-else class="plan-empty"><image :src="uiArt('empty-debts')" mode="aspectFit"/><text class="meta">{{t('没有待还的分期或贷款')}}</text></view>
       </button>
 
       <view class="plan-card">
-        <view class="plan-head"><view class="plan-icon blue"><AppIcon src="/static/ui/calendar-check.svg"/></view><text class="h2">周期账单</text><text class="plan-count">{{ (ledger.recurring ?? []).length }}</text><view class="grow"/><button class="text-btn" @click="go('budget', { tab: 'recurring' })">管理</button></view>
-        <view v-if="!recurringDue.items.length" class="plan-empty"><image :src="uiArt('empty-plan')" mode="aspectFit"/><text class="meta">本月到期的账单都处理好了</text></view>
+        <view class="plan-head"><view class="plan-icon blue"><AppIcon src="/static/ui/calendar-check.svg"/></view><text class="h2">{{t('周期账单')}}</text><text class="plan-count">{{ (ledger.recurring ?? []).length }}</text><view class="grow"/><button class="text-btn" @click="go('budget', { tab: 'recurring' })">{{t('管理')}}</button></view>
+        <view v-if="!recurringDue.items.length" class="plan-empty"><image :src="uiArt('empty-plan')" mode="aspectFit"/><text class="meta">{{t('本月到期的账单都处理好了')}}</text></view>
         <view v-for="item in recurringDue.items.slice(0, 4)" :key="item.id" class="plan-row">
-          <view class="grow"><text class="strong">{{ item.name }}</text><text class="meta">{{ recurringCycleLabel(item) }} · {{ dMoney(item.cents) }}</text></view>
-          <button class="secondary compact-btn" @click="quickBook(item.id, item.name)">入账</button>
+          <view class="grow"><text class="strong">{{ t(item.name) }}</text><text class="meta">{{ recurringCycleLabel(item) }} · {{ dMoney(item.cents) }}</text></view>
+          <button class="secondary compact-btn" @click="quickBook(item.id, item.name)">{{t('入账')}}</button>
         </view>
       </view>
     </view>
 
     <view class="plan-links">
-      <button class="plan-link" @click="go('assets')"><view class="plan-icon blue"><AppIcon src="/static/ui/trending-up.svg"/></view><text>资产</text></button>
-      <button class="plan-link" @click="go('accounts')"><view class="plan-icon green"><AppIcon src="/static/ui/wallet.svg"/></view><text>账户</text></button>
-      <button class="plan-link" @click="go('payments')"><view class="plan-icon gold"><AppIcon src="/static/ui/calendar.svg"/></view><text>付息</text></button>
+      <button class="plan-link" @click="go('assets')"><view class="plan-icon blue"><AppIcon src="/static/ui/trending-up.svg"/></view><text>{{t('资产')}}</text></button>
+      <button class="plan-link" @click="go('accounts')"><view class="plan-icon green"><AppIcon src="/static/ui/wallet.svg"/></view><text>{{t('账户')}}</text></button>
+      <button class="plan-link" @click="go('payments')"><view class="plan-icon gold"><AppIcon src="/static/ui/calendar.svg"/></view><text>{{t('付息')}}</text></button>
     </view>
   </PageShell>
 </template>

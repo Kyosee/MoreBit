@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { accountKinds, day, moveDays, moveMonths, valuation, type Account, type AccountKind, type Entry, type Ledger, type Snapshot } from './finance.ts'
 import { saveEntry } from './bookkeeping.ts'
 
@@ -5,19 +6,20 @@ const pad = (value: number) => String(value).padStart(2, '0')
 const lastDay = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate()
 const clampDay = (month: string, dayOfMonth: number) => `${month}-${pad(Math.min(dayOfMonth, lastDay(month)))}`
 
+/** Account names are free text, so presets are created in the current language. */
 export function presetAccounts(today: string): Account[] {
   return [
-    { id: 'acct-wx', name: '微信零钱', kind: 'ewallet', icon: 'wallet', order: 1, openingCents: 0, openingDate: today, archived: false },
-    { id: 'acct-ali', name: '支付宝', kind: 'ewallet', icon: 'wallet', order: 2, openingCents: 0, openingDate: today, archived: false },
-    { id: 'acct-debit', name: '储蓄卡', kind: 'debit', icon: 'assets', order: 3, openingCents: 0, openingDate: today, archived: false },
-    { id: 'acct-cash', name: '现金', kind: 'cash', icon: 'hand-coins', order: 4, openingCents: 0, openingDate: today, archived: false },
+    { id: 'acct-wx', name: t('微信零钱'), kind: 'ewallet', icon: 'wallet', order: 1, openingCents: 0, openingDate: today, archived: false },
+    { id: 'acct-ali', name: t('支付宝'), kind: 'ewallet', icon: 'wallet', order: 2, openingCents: 0, openingDate: today, archived: false },
+    { id: 'acct-debit', name: t('储蓄卡'), kind: 'debit', icon: 'assets', order: 3, openingCents: 0, openingDate: today, archived: false },
+    { id: 'acct-cash', name: t('现金'), kind: 'cash', icon: 'hand-coins', order: 4, openingCents: 0, openingDate: today, archived: false },
   ]
 }
 
 export function defaultCreditAccount(today: string, id = 'acct-credit'): Account {
   return {
     id,
-    name: '常用信用卡',
+    name: t('常用信用卡'),
     kind: 'credit',
     icon: 'wallet',
     order: 5,
@@ -32,13 +34,13 @@ export function defaultCreditAccount(today: string, id = 'acct-credit'): Account
 
 export function saveAccount(data: Ledger, item: Account) {
   const name = item.name.trim()
-  if (!name || name.length > 60) throw Error('请填写账户名称')
-  if (!(item.kind in accountKinds)) throw Error('请选择有效的账户类型')
-  if (!Number.isSafeInteger(item.openingCents) || item.openingCents < -1e13 || item.openingCents > 1e13) throw Error('请输入有效的期初余额')
-  if (!Number.isFinite(day(item.openingDate))) throw Error('请选择有效的期初日期')
-  if (item.creditLimit !== undefined && (!Number.isSafeInteger(item.creditLimit) || item.creditLimit < 0 || item.creditLimit > 1e13)) throw Error('请输入有效的信用额度')
-  if (item.billDay !== undefined && (!Number.isInteger(item.billDay) || item.billDay < 1 || item.billDay > 31)) throw Error('账单日为 1 至 31')
-  if (item.dueDay !== undefined && (!Number.isInteger(item.dueDay) || item.dueDay < 1 || item.dueDay > 31)) throw Error('还款日为 1 至 31')
+  if (!name || name.length > 60) throw Error(t('请填写账户名称'))
+  if (!(item.kind in accountKinds)) throw Error(t('请选择有效的账户类型'))
+  if (!Number.isSafeInteger(item.openingCents) || item.openingCents < -1e13 || item.openingCents > 1e13) throw Error(t('请输入有效的期初余额'))
+  if (!Number.isFinite(day(item.openingDate))) throw Error(t('请选择有效的期初日期'))
+  if (item.creditLimit !== undefined && (!Number.isSafeInteger(item.creditLimit) || item.creditLimit < 0 || item.creditLimit > 1e13)) throw Error(t('请输入有效的信用额度'))
+  if (item.billDay !== undefined && (!Number.isInteger(item.billDay) || item.billDay < 1 || item.billDay > 31)) throw Error(t('账单日为 1 至 31'))
+  if (item.dueDay !== undefined && (!Number.isInteger(item.dueDay) || item.dueDay < 1 || item.dueDay > 31)) throw Error(t('还款日为 1 至 31'))
   const list = (data.accounts ??= [])
   const record: Account = {
     ...item,
@@ -59,7 +61,7 @@ export function saveAccount(data: Ledger, item: Account) {
 
 export function archiveAccount(data: Ledger, id: string, archived = true) {
   const account = (data.accounts ?? []).find(item => item.id === id)
-  if (!account) throw Error('该账户已移除')
+  if (!account) throw Error(t('该账户已移除'))
   account.archived = archived
 }
 
@@ -176,11 +178,11 @@ export function creditCardStatement(data: Ledger, account: Account, today: strin
 }
 
 export function reconcileAccount(data: Ledger, accountId: string, actualBalanceCents: number, today: string, entryId: string): { adjusted: boolean; diff: number; entry?: Entry } {
-  if (!Number.isFinite(day(today))) throw Error('日期无效')
-  if (!Number.isSafeInteger(actualBalanceCents) || actualBalanceCents < -1e13 || actualBalanceCents > 1e13) throw Error('请输入有效的实际余额')
+  if (!Number.isFinite(day(today))) throw Error(t('日期无效'))
+  if (!Number.isSafeInteger(actualBalanceCents) || actualBalanceCents < -1e13 || actualBalanceCents > 1e13) throw Error(t('请输入有效的实际余额'))
   const account = (data.accounts ?? []).find(item => item.id === accountId)
-  if (!account) throw Error('该账户已移除')
-  if (today < account.openingDate) throw Error('核对日期不能早于账户期初日期')
+  if (!account) throw Error(t('该账户已移除'))
+  if (today < account.openingDate) throw Error(t('核对日期不能早于账户期初日期'))
   const current = accountBalance(data, account, today)
   const diff = actualBalanceCents - current
   let entry: Entry | undefined
@@ -192,7 +194,7 @@ export function reconcileAccount(data: Ledger, accountId: string, actualBalanceC
       flow: 'adjust',
       adjustDirection: diff > 0 ? 'in' : 'out',
       category: '余额校准',
-      note: `${account.name} 余额核对`,
+      note: t('{name} 余额核对', { name: t(account.name) }),
       accountId: account.id,
     }
     saveEntry(data, entry, today)
@@ -203,8 +205,8 @@ export function reconcileAccount(data: Ledger, accountId: string, actualBalanceC
 
 export function convertCreditDebtToAccount(data: Ledger, debtId: string, today: string, accountId: string, billDay = 1): Account {
   const debt = (data.debts ?? []).find(item => item.id === debtId)
-  if (!debt) throw Error('该笔还款计划已移除')
-  if (debt.kind !== 'credit' && debt.kind !== 'credit_line') throw Error('仅支持将信用卡或消费额度转为信用账户')
+  if (!debt) throw Error(t('该笔还款计划已移除'))
+  if (debt.kind !== 'credit' && debt.kind !== 'credit_line') throw Error(t('仅支持将信用卡或消费额度转为信用账户'))
   const order = (data.accounts?.length ?? 0) + 1
   const account: Account = {
     id: accountId,

@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { ref } from 'vue'
 // #ifdef H5
 import type { Router } from 'vue-router'
@@ -13,7 +14,7 @@ export function prepareNavigation(router: Router) {
         success: () => resolve(), fail: reject,
       }))
     } catch {
-      notify('页面暂时无法打开，请重试')
+      notify(t('页面暂时无法打开，请重试'))
       return false
     }
   })
@@ -33,15 +34,15 @@ export function toggleCommandPalette(next?: boolean) {
   commandPaletteOpen.value = next ?? !commandPaletteOpen.value
 }
 export const menu = [
-  { id: 'overview', label: '总览', icon: 'overview', group: '记账' }, { id: 'ledger', label: '账本', icon: 'ledger', group: '记账' },
-  { id: 'statistics', label: '统计', icon: 'chart-pie', group: '记账' }, { id: 'accounts', label: '账户', icon: 'wallet', group: '资产' },
-  { id: 'assets', label: '资产', icon: 'trending-up', group: '资产' }, { id: 'earnings', label: '收益', icon: 'hand-coins', group: '资产' },
-  { id: 'debts', label: '还款', icon: 'credit-card', group: '计划' }, { id: 'wishes', label: '心愿', icon: 'wishes', group: '计划' },
-  { id: 'plan', label: '计划', icon: 'target', group: '计划' },
+  { id: 'overview', label: t('总览'), icon: 'overview', group: '记账' }, { id: 'ledger', label: t('账本'), icon: 'ledger', group: '记账' },
+  { id: 'statistics', label: t('统计'), icon: 'chart-pie', group: '记账' }, { id: 'accounts', label: t('账户'), icon: 'wallet', group: '资产' },
+  { id: 'assets', label: t('资产'), icon: 'trending-up', group: '资产' }, { id: 'earnings', label: t('收益'), icon: 'hand-coins', group: '资产' },
+  { id: 'debts', label: t('还款'), icon: 'credit-card', group: '计划' }, { id: 'wishes', label: t('心愿'), icon: 'wishes', group: '计划' },
+  { id: 'plan', label: t('计划'), icon: 'target', group: '计划' },
 ]
 function navigationFailed(error: { errMsg?: string }) {
   if (/Navigation (cancelled|aborted)|redundant navigation/i.test(error.errMsg || '')) return
-  notify('页面暂时无法打开，请重试')
+  notify(t('页面暂时无法打开，请重试'))
 }
 export function go(page: string, args: Record<string, string> = {}, replace = false) {
   const query = Object.entries(args).map(([key, value]) => encodeURIComponent(key) + '=' + encodeURIComponent(value)).join('&')

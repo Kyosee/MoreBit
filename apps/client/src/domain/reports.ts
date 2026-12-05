@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { day, type Ledger } from './finance.ts'
 import { cashflow, categoryTotals, extractTagsFromNote, selectTransactions } from './bookkeeping.ts'
 
@@ -150,7 +151,7 @@ export function rangeReport(data: Ledger, fromDate: string, toDate: string) {
     for (const r of h.receipts) {
       if (r.date >= from && r.date <= to) {
         rows.push({
-          key: `receipt/${h.id}/${r.id}`, id: r.id, date: r.date, name: h.name + ' · 收益到账',
+          key: `receipt/${h.id}/${r.id}`, id: r.id, date: r.date, name: t('{name} · 收益到账', { name: t(h.name) }),
           note: h.institution, category: '资产收益', flow: 'yield' as any, cents: r.amount, accountId: r.accountId,
         })
       }
@@ -170,8 +171,8 @@ export function tagTotals(data: Ledger, fromDate?: string, toDate?: string): { t
     if (toDate && e.date > toDate) continue
     if ((e.flow !== 'expense' && e.flow !== 'fixed') || e.reimburse === 'pending') continue
     const combined = [...new Set([...(e.tags ?? []), ...extractTagsFromNote(e.note)])]
-    for (const t of combined) {
-      const clean = t.trim()
+    for (const tag of combined) {
+      const clean = tag.trim()
       if (!clean) continue
       const row = map.get(clean) ?? { tag: clean, cents: 0, count: 0 }
       row.cents += e.cents

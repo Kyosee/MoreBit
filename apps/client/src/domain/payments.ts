@@ -1,19 +1,20 @@
+import { t } from './i18n.ts'
 import { day, interest, moveMonths, periodSettled, receiptShare, type Holding, type Ledger, type PaymentPlan } from './finance.ts'
 
 export const paymentChoices = [
-  { every: -1, label: '手动登记' }, { every: 0, label: '到期一次' }, { every: 1, label: '每月' },
-  { every: 3, label: '每季' }, { every: 6, label: '每半年' }, { every: 12, label: '每年' }
+  { every: -1, label: t('手动登记') }, { every: 0, label: t('到期一次') }, { every: 1, label: t('每月') },
+  { every: 3, label: t('每季') }, { every: 6, label: t('每半年') }, { every: 12, label: t('每年') }
 ]
 export function paymentLabel(asset: Holding) {
-  return paymentChoices.find(choice => choice.every === (asset.payment?.every ?? -1))?.label || '手动登记'
+  return paymentChoices.find(choice => choice.every === (asset.payment?.every ?? -1))?.label || t('手动登记')
 }
 export function validatePaymentPlan(asset: Holding) {
   const plan = asset.payment
   if (!plan) return
-  if (!['term', 'demand', 'bond'].includes(asset.type)) throw Error('该资产请按实际到账登记收益')
+  if (!['term', 'demand', 'bond'].includes(asset.type)) throw Error(t('该资产请按实际到账登记收益'))
   if (![0, 1, 3, 6, 12].includes(plan.every) || !Number.isFinite(day(plan.first)) || plan.first <= asset.start
     || asset.end && plan.first > asset.end || plan.every === 0 && (!asset.end || plan.first !== asset.end)) {
-    throw Error('首次付息日应晚于起始日，且不晚于到期日')
+    throw Error(t('首次付息日应晚于起始日，且不晚于到期日'))
   }
 }
 export function makePaymentPlan(every: number, first: string, end: string): PaymentPlan | undefined {

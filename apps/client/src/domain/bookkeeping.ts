@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { day, isNav, moveDays, moveMonths, valuation, type Entry, type Flow, type Ledger, type Plan, type Receipt } from './finance.ts'
 
 export type Transaction = {
@@ -6,6 +7,7 @@ export type Transaction = {
   accountId?: string; toAccountId?: string; adjustDirection?: 'in' | 'out'; reimburse?: 'pending' | 'done'; tags?: string[];
   currency?: string; originalCents?: number
 }
+/** Chinese names that CSV files store and read back; show them through t(). */
 export const flowLabels: Record<Flow | 'yield', string> = {
   expense: '支出', fixed: '固定账单', income: '收入', salary: '工资', refund: '退款', yield: '资产收益',
   transfer: '转账', borrow: '借入', lend: '借出', collect: '收回', adjust: '余额校准',
@@ -20,7 +22,7 @@ export function transactions(data: Ledger): Transaction[] {
   for (const asset of data.holdings) for (const receipt of asset.receipts) {
     rows.push({
       key: `receipt/${asset.id}/${receipt.id}`, id: receipt.id, assetId: asset.id, date: receipt.date,
-      name: asset.name + ' · 收益到账', note: asset.institution, category: '资产收益', flow: 'yield', cents: receipt.amount,
+      name: t('{name} · 收益到账', { name: t(asset.name) }), note: asset.institution, category: '资产收益', flow: 'yield', cents: receipt.amount,
       accountId: receipt.accountId,
     })
   }
@@ -34,7 +36,7 @@ function monthTransactions(data: Ledger, month: string): Transaction[] {
     if (!receipt.date.startsWith(month)) continue
     rows.push({
       key: `receipt/${asset.id}/${receipt.id}`, id: receipt.id, assetId: asset.id, date: receipt.date,
-      name: asset.name + ' · 收益到账', note: asset.institution, category: '资产收益', flow: 'yield', cents: receipt.amount,
+      name: t('{name} · 收益到账', { name: t(asset.name) }), note: asset.institution, category: '资产收益', flow: 'yield', cents: receipt.amount,
       accountId: receipt.accountId,
     })
   }
@@ -127,23 +129,23 @@ export function spentOn(data: Ledger, date: string) {
   return data.entries.some(entry => entry.date === date && ['expense', 'fixed'].includes(entry.flow))
 }
 export function confirmZeroDay(data: Ledger, today: string) {
-  if (!Number.isFinite(day(today))) throw Error('日期无效')
-  if (spentOn(data, today)) throw Error('今天已有支出记录')
+  if (!Number.isFinite(day(today))) throw Error(t('日期无效'))
+  if (spentOn(data, today)) throw Error(t('今天已有支出记录'))
   if (!data.zeroDays.includes(today)) data.zeroDays.push(today)
 }
 const allowedFlows: Flow[] = ['expense', 'income', 'salary', 'refund', 'fixed', 'transfer', 'borrow', 'lend', 'collect', 'adjust']
 export function saveEntry(data: Ledger, entry: Entry, today: string, editing = false) {
-  if (!Number.isFinite(day(entry.date)) || entry.date > today) throw Error('请选择今天或之前的日期')
-  if (!validAmount(entry.cents)) throw Error('请输入有效金额')
-  if (!allowedFlows.includes(entry.flow)) throw Error('请选择收支类型')
+  if (!Number.isFinite(day(entry.date)) || entry.date > today) throw Error(t('请选择今天或之前的日期'))
+  if (!validAmount(entry.cents)) throw Error(t('请输入有效金额'))
+  if (!allowedFlows.includes(entry.flow)) throw Error(t('请选择收支类型'))
   if (entry.flow === 'transfer' && entry.accountId && entry.toAccountId && entry.accountId === entry.toAccountId) {
-    throw Error('转出和转入账户不能相同')
+    throw Error(t('转出和转入账户不能相同'))
   }
   const category = (entry.category || (entry.flow === 'transfer' ? '转账' : '')).trim()
   const record: Entry = { ...entry, category, note: entry.note.trim() }
-  if (!record.category || record.category.length > 60 || record.note.length > 120) throw Error('请填写有效的分类和备注')
+  if (!record.category || record.category.length > 60 || record.note.length > 120) throw Error(t('请填写有效的分类和备注'))
   const index = data.entries.findIndex(item => item.id === record.id)
-  if (editing && index < 0) throw Error('该笔记录已移除')
+  if (editing && index < 0) throw Error(t('该笔记录已移除'))
   if (index < 0) data.entries.push(record)
   else data.entries[index] = record
   if (record.flow === 'expense' || record.flow === 'fixed') data.zeroDays = data.zeroDays.filter(date => date !== record.date)
@@ -151,15 +153,15 @@ export function saveEntry(data: Ledger, entry: Entry, today: string, editing = f
 
 export function saveReceipt(data: Ledger, assetId: string, receipt: Receipt, today: string, editing = false) {
   const asset = data.holdings.find(item => item.id === assetId)
-  if (!asset) throw Error('资产已移除')
-  if (!validAmount(receipt.amount)) throw Error('请输入有效的实收金额')
+  if (!asset) throw Error(t('资产已移除'))
+  if (!validAmount(receipt.amount)) throw Error(t('请输入有效的实收金额'))
   if (!Number.isFinite(day(receipt.date)) || !Number.isFinite(day(receipt.period)) || receipt.date > today
-    || receipt.date < asset.start || receipt.period < asset.start || receipt.period > receipt.date) throw Error('归属日应在起始日与实际到账日之间')
+    || receipt.date < asset.start || receipt.period < asset.start || receipt.period > receipt.date) throw Error(t('归属日应在起始日与实际到账日之间'))
   if (receipt.periodEnd !== undefined && (isNav(asset) || !Number.isFinite(day(receipt.periodEnd)) || receipt.periodEnd <= receipt.period
-    || receipt.periodEnd > receipt.date || asset.end && receipt.periodEnd > asset.end)) throw Error('计息截止日应晚于起始日，且不晚于到账日或资产到期日')
-  if (typeof receipt.settled !== 'boolean') throw Error('请选择是否结清')
+    || receipt.periodEnd > receipt.date || asset.end && receipt.periodEnd > asset.end)) throw Error(t('计息截止日应晚于起始日，且不晚于到账日或资产到期日'))
+  if (typeof receipt.settled !== 'boolean') throw Error(t('请选择是否结清'))
   const index = asset.receipts.findIndex(item => item.id === receipt.id)
-  if (editing && index < 0) throw Error('该笔到账记录已移除')
+  if (editing && index < 0) throw Error(t('该笔到账记录已移除'))
   const record = { ...receipt, settled: !isNav(asset) && receipt.settled }
   if (index < 0) asset.receipts.push(record)
   else asset.receipts[index] = record
@@ -184,13 +186,13 @@ export function salaryEntries(data: Ledger, month: string) {
 }
 
 export function saveMonthlyPlan(data: Ledger, plan: Plan, today: string, receiveSalary = false, accountId?: string) {
-  if (plan.id !== today.slice(0, 7)) throw Error('月份已改变，请重新打开预算页')
+  if (plan.id !== today.slice(0, 7)) throw Error(t('月份已改变，请重新打开预算页'))
   if (['opening', 'fixed', 'reserve', 'salary', 'saving'].some(key => {
     const value = plan[key as keyof Plan]; return typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value >= 1e13
-  }) || !Number.isInteger(plan.payday) || plan.payday < 1 || plan.payday > 31) throw Error('请检查预算金额和发薪日')
+  }) || !Number.isInteger(plan.payday) || plan.payday < 1 || plan.payday > 31) throw Error(t('请检查预算金额和发薪日'))
   if (receiveSalary) {
-    if (!plan.salary) throw Error('请先填写税后工资')
-    if (salaryEntries(data, plan.id).length || data.entries.some(entry => entry.id === 'salary-' + plan.id)) throw Error('本月已有工资流水，请直接编辑已有记录')
+    if (!plan.salary) throw Error(t('请先填写税后工资'))
+    if (salaryEntries(data, plan.id).length || data.entries.some(entry => entry.id === 'salary-' + plan.id)) throw Error(t('本月已有工资流水，请直接编辑已有记录'))
     const activeNonCredit = [...(data.accounts ?? [])].filter(a => !a.archived && a.kind !== 'credit').sort((a, b) => a.order - b.order)
     const activeIds = new Set(activeNonCredit.map(a => a.id))
     const resolvedAccountId = (accountId && activeIds.has(accountId))
@@ -204,7 +206,7 @@ export function saveMonthlyPlan(data: Ledger, plan: Plan, today: string, receive
       cents: plan.salary,
       flow: 'salary',
       category: '工资',
-      note: '工资到账',
+      note: t('工资到账'),
       ...(resolvedAccountId ? { accountId: resolvedAccountId } : {}),
     }, today)
   }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../domain/i18n'
 import { computed } from 'vue'
 import { evaluateAmountExpression } from '../domain/bookkeeping'
 
@@ -52,32 +53,32 @@ function evaluate() {
 </script>
 
 <template>
-  <view class="keypad-wrap" aria-label="数字计算键盘">
+  <view class="keypad-wrap" :aria-label="t('数字计算键盘')">
     <view class="keypad-grid">
       <button type="button" class="kp-btn" @click="pressDigit('7')">7</button>
       <button type="button" class="kp-btn" @click="pressDigit('8')">8</button>
       <button type="button" class="kp-btn" @click="pressDigit('9')">9</button>
-      <button type="button" class="kp-btn kp-op" aria-label="退格" @click="backspace">⌫</button>
+      <button type="button" class="kp-btn kp-op" :aria-label="t('退格')" @click="backspace">⌫</button>
 
       <button type="button" class="kp-btn" @click="pressDigit('4')">4</button>
       <button type="button" class="kp-btn" @click="pressDigit('5')">5</button>
       <button type="button" class="kp-btn" @click="pressDigit('6')">6</button>
-      <button type="button" class="kp-btn kp-op" aria-label="加" @click="pressOp('+')">＋</button>
+      <button type="button" class="kp-btn kp-op" :aria-label="t('加')" @click="pressOp('+')">＋</button>
 
       <button type="button" class="kp-btn" @click="pressDigit('1')">1</button>
       <button type="button" class="kp-btn" @click="pressDigit('2')">2</button>
       <button type="button" class="kp-btn" @click="pressDigit('3')">3</button>
-      <button type="button" class="kp-btn kp-op" aria-label="减" @click="pressOp('-')">−</button>
+      <button type="button" class="kp-btn kp-op" :aria-label="t('减')" @click="pressOp('-')">−</button>
 
       <button type="button" class="kp-btn" @click="pressDigit('.')">.</button>
       <button type="button" class="kp-btn" @click="pressDigit('0')">0</button>
-      <button type="button" class="kp-btn kp-op" @click="hasExpr ? evaluate() : clearAll()">{{ hasExpr ? '=' : '清空' }}</button>
+      <button type="button" class="kp-btn kp-op" @click="hasExpr ? evaluate() : clearAll()">{{ hasExpr ? '=' : t('清空') }}</button>
       <button type="button" class="kp-btn kp-done" :disabled="disabled" @click="hasExpr ? evaluate() : emit('confirm')">
-        {{ hasExpr ? '等于' : (confirmLabel || '完成') }}
+        {{ hasExpr ? t('等于') : (confirmLabel || t('完成')) }}
       </button>
     </view>
     <view v-if="showAnother" class="keypad-extra">
-      <button type="button" class="secondary kp-another" :disabled="disabled" @click="emit('another')">保存并再记一笔</button>
+      <button type="button" class="secondary kp-another" :disabled="disabled" @click="emit('another')">{{t('保存并再记一笔')}}</button>
     </view>
   </view>
 </template>

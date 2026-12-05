@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { ref, watch } from 'vue'
 import { activeProfileId, edit, ledger, storageReady, today } from './store.ts'
 import { applyMarketQuote, collectMarketQuotes, sameQuoteTarget } from './market.ts'
@@ -25,9 +26,9 @@ export function refreshMarketQuotes(force = false, holdingId?: string): Promise<
       && (holdingId ? holding.id === holdingId : force || holding.quote.auto)
       && (force || Date.now() - (attempts.get(key(holding)) ?? 0) >= 300000))
       .map(holding => JSON.parse(JSON.stringify(holding)) as Holding)
-    if (!targets.length) { if (force) marketMessage.value = '请在资产编辑页关联行情产品'; return }
+    if (!targets.length) { if (force) marketMessage.value = t('请在资产编辑页关联行情产品'); return }
     marketRefreshing.value = true
-    marketMessage.value = '正在更新行情…'
+    marketMessage.value = t('正在更新行情…')
     targets.forEach(holding => attempts.set(key(holding), Date.now()))
     try {
       const results = await collectMarketQuotes(targets, today.value, requestMarket)
@@ -41,7 +42,7 @@ export function refreshMarketQuotes(force = false, holdingId?: string): Promise<
         try {
           if (applyMarketQuote(updated, result.quote!)) {
             if (JSON.stringify(updated) !== JSON.stringify(current)) updates.push(updated)
-          } else errors[current.id] = '行情类型或日期与持仓不符，已保留原记录'
+          } else errors[current.id] = t('行情类型或日期与持仓不符，已保留原记录')
         } catch (error) { errors[current.id] = (error as Error).message }
       }
       if (updates.length) edit(data => {
@@ -52,8 +53,8 @@ export function refreshMarketQuotes(force = false, holdingId?: string): Promise<
       })
       marketErrors.value = { ...marketErrors.value, ...Object.fromEntries(targets.map(item => [item.id, ''])), ...errors }
       const failed = Object.keys(errors).length
-      marketMessage.value = failed ? `${failed} 项暂未更新，已保留原记录；其他行情已检查` : `已检查 ${targets.length} 项行情，数据日期见各资产`
-    } catch { marketMessage.value = '行情暂未保存，请稍后重试'; }
+      marketMessage.value = failed ? t('{failed} 项暂未更新，已保留原记录；其他行情已检查', { failed: failed }) : t('已检查 {length} 项行情，数据日期见各资产', { length: targets.length })
+    } catch { marketMessage.value = t('行情暂未保存，请稍后重试'); }
     finally { marketRefreshing.value = false }
   }
   inFlight = task().finally(() => { inFlight = undefined })

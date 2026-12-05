@@ -1,3 +1,4 @@
+import { currentLocale, t } from './i18n.ts'
 import {
   day,
   moveDays,
@@ -18,12 +19,12 @@ import { presetAccounts, saveAccount } from './accounts.ts'
 import { saveRecurring } from './recurring.ts'
 
 export const PERSONAS = [
-  { id: 'student', label: '学生党', hiddenGroups: ['养宠', '家庭', '居家'], quickCategories: ['早餐', '午餐', '晚餐', '奶茶', '买菜生鲜', '图书', '地铁公交', '网购'] },
-  { id: 'renter', label: '上班族 · 租房', hiddenGroups: ['家庭'], quickCategories: ['早餐', '午餐', '咖啡', '外卖', '地铁公交', '打车', '房租', '日用品'] },
-  { id: 'mortgage', label: '有房贷 / 车贷', hiddenGroups: [], quickCategories: ['房贷', '物业费', '加油充电', '买菜生鲜', '晚餐', '水电燃气', '咖啡', '日用品'] },
-  { id: 'parent', label: '有娃家庭', hiddenGroups: [], quickCategories: ['买菜生鲜', '孩子用品', '托育', '水电燃气', '超市食品', '药品', '晚餐', '日用品'] },
-  { id: 'pet', label: '养宠人士', hiddenGroups: [], quickCategories: ['宠物口粮', '猫砂尿垫', '午餐', '咖啡', '买菜生鲜', '网购', '日用品', '外卖'] },
-  { id: 'freelance', label: '自由职业', hiddenGroups: [], quickCategories: ['咖啡', '外卖', '软件工具', '课程培训', '宽带话费', '买菜生鲜', '体检', '其他'] },
+  { id: 'student', label: t('学生党'), hiddenGroups: ['养宠', '家庭', '居家'], quickCategories: ['早餐', '午餐', '晚餐', '奶茶', '买菜生鲜', '图书', '地铁公交', '网购'] },
+  { id: 'renter', label: t('上班族 · 租房'), hiddenGroups: ['家庭'], quickCategories: ['早餐', '午餐', '咖啡', '外卖', '地铁公交', '打车', '房租', '日用品'] },
+  { id: 'mortgage', label: t('有房贷 / 车贷'), hiddenGroups: [], quickCategories: ['房贷', '物业费', '加油充电', '买菜生鲜', '晚餐', '水电燃气', '咖啡', '日用品'] },
+  { id: 'parent', label: t('有娃家庭'), hiddenGroups: [], quickCategories: ['买菜生鲜', '孩子用品', '托育', '水电燃气', '超市食品', '药品', '晚餐', '日用品'] },
+  { id: 'pet', label: t('养宠人士'), hiddenGroups: [], quickCategories: ['宠物口粮', '猫砂尿垫', '午餐', '咖啡', '买菜生鲜', '网购', '日用品', '外卖'] },
+  { id: 'freelance', label: t('自由职业'), hiddenGroups: [], quickCategories: ['咖啡', '外卖', '软件工具', '课程培训', '宽带话费', '买菜生鲜', '体检', '其他'] },
 ] as const
 
 export const RECURRING_LIBRARY: Omit<RecurringItem, 'id' | 'enabled' | 'cents'>[] = [
@@ -98,8 +99,12 @@ export function parseQuickSentence(raw: string, data: Ledger, today: string): Pa
     text = text.replace(/#[\u4e00-\u9fa5A-Za-z0-9_-]{1,24}/g, ' ')
   }
 
+  // English adds its own words; Chinese parsing is unchanged.
+  const english = currentLocale() === 'en'
   let date = today
-  if (text.includes('前天')) { date = moveDays(today, -2); text = text.replace(/前天/g, ' ') }
+  if (english && /\byesterday\b/i.test(text)) { date = moveDays(today, -1); text = text.replace(/\byesterday\b/gi, ' ') }
+  else if (english && /\btoday\b/i.test(text)) { text = text.replace(/\btoday\b/gi, ' ') }
+  else if (text.includes('前天')) { date = moveDays(today, -2); text = text.replace(/前天/g, ' ') }
   else if (text.includes('昨天')) { date = moveDays(today, -1); text = text.replace(/昨天/g, ' ') }
   else if (text.includes('今天')) { date = today; text = text.replace(/今天/g, ' ') }
   else {
@@ -122,6 +127,7 @@ export function parseQuickSentence(raw: string, data: Ledger, today: string): Pa
   else if (/收回|还我/.test(text)) flow = 'collect'
   else if (/固定|房租|物业|宽带/.test(text)) flow = 'fixed'
   else if (/收入|奖金|兼职|报销|红包|礼金|中奖/.test(text)) flow = 'income'
+  else if (english) flow = englishFlow(text)
 
   const exprMatch = /(\d+(?:\.\d{1,2})?(?:\s*[+\-−－＋]\s*\d+(?:\.\d{1,2})?)*)\s*元?/.exec(text)
   if (!exprMatch) return null
@@ -137,7 +143,12 @@ export function parseQuickSentence(raw: string, data: Ledger, today: string): Pa
     const idx = text.indexOf(acct.name)
     if (idx >= 0) {
       foundAccounts.push({ id: acct.id, name: acct.name, pos: idx })
+      continue
     }
+    // A preset account such as 支付宝 is typed by its English name.
+    const shown = english ? t(acct.name) : acct.name
+    const at = shown === acct.name ? -1 : text.toLowerCase().indexOf(shown.toLowerCase())
+    if (at >= 0) foundAccounts.push({ id: acct.id, name: text.slice(at, at + shown.length), pos: at })
   }
   foundAccounts.sort((a, b) => a.pos - b.pos)
   if (foundAccounts.length) {
@@ -156,11 +167,23 @@ export function parseQuickSentence(raw: string, data: Ledger, today: string): Pa
   return { flow, cents, category, date, note, accountId: accountId || rule?.accountId, toAccountId, ...(tags.length ? { tags } : {}) }
 }
 
+function englishFlow(text: string): Flow {
+  if (/\b(salary|paycheck|payday|wages?)\b/i.test(text)) return 'salary'
+  if (/\b(refund(ed)?|returned)\b/i.test(text)) return 'refund'
+  if (/\btransfer(red)?\b/i.test(text)) return 'transfer'
+  if (/\bborrow(ed)?\b/i.test(text)) return 'borrow'
+  if (/\b(lend|lent)\b/i.test(text)) return 'lend'
+  if (/\b(collect(ed)?|paid back)\b/i.test(text)) return 'collect'
+  if (/\b(rent|utilities|broadband)\b/i.test(text)) return 'fixed'
+  if (/\b(income|bonus|reimburse(d|ment)?)\b/i.test(text)) return 'income'
+  return 'expense'
+}
+
 export function saveTemplate(data: Ledger, item: EntryTemplate) {
   const name = item.name.trim(), category = item.category.trim(), note = item.note.trim()
-  if (!name || name.length > 60) throw Error('请填写模板名称')
-  if (!category || category.length > 60 || note.length > 120) throw Error('请检查分类与备注')
-  if (!Number.isSafeInteger(item.cents) || item.cents <= 0 || item.cents >= 1e13) throw Error('请输入有效金额')
+  if (!name || name.length > 60) throw Error(t('请填写模板名称'))
+  if (!category || category.length > 60 || note.length > 120) throw Error(t('请检查分类与备注'))
+  if (!Number.isSafeInteger(item.cents) || item.cents <= 0 || item.cents >= 1e13) throw Error(t('请输入有效金额'))
   const list = (data.templates ??= [])
   const record: EntryTemplate = { ...item, name, category, note, pinned: Boolean(item.pinned) }
   const index = list.findIndex(row => row.id === record.id)
@@ -174,7 +197,7 @@ export function deleteTemplate(data: Ledger, id: string) {
 
 export function applyTemplate(data: Ledger, templateId: string, today: string, entryId: string): Entry {
   const tpl = (data.templates ?? []).find(item => item.id === templateId)
-  if (!tpl) throw Error('该快捷模板已移除')
+  if (!tpl) throw Error(t('该快捷模板已移除'))
   const entry: Entry = {
     id: entryId,
     date: today,
@@ -189,7 +212,7 @@ export function applyTemplate(data: Ledger, templateId: string, today: string, e
 }
 
 export function detectTemplateSuggestions(data: Ledger): Omit<EntryTemplate, 'id' | 'pinned'>[] {
-  const existing = new Set((data.templates ?? []).map(t => `${t.flow}|${t.category}|${t.cents}`))
+  const existing = new Set((data.templates ?? []).map(item => `${item.flow}|${item.category}|${item.cents}`))
   const groups = new Map<string, { flow: Flow; category: string; cents: number; note: string; accountId?: string; count: number }>()
   for (const entry of data.entries) {
     if (entry.flow === 'adjust' || entry.flow === 'transfer' || entry.flow === 'salary') continue
@@ -230,9 +253,9 @@ export function learnMerchantRule(data: Ledger, keyword: string, flow: Flow, cat
 export function matchMerchantRule(data: Ledger, flow: Flow, ...texts: string[]): MerchantRule | null {
   const rules = (data.rules ?? []).filter(item => item.flow === flow)
   if (!rules.length) return null
-  const haystacks = texts.filter(Boolean).map(t => t.toLowerCase())
+  const haystacks = texts.filter(Boolean).map(text => text.toLowerCase())
   const matched = rules
-    .filter(rule => haystacks.some(t => t.includes(rule.keyword.toLowerCase())))
+    .filter(rule => haystacks.some(text => text.includes(rule.keyword.toLowerCase())))
     .sort((a, b) => b.hits - a.hits || b.keyword.length - a.keyword.length)
   return matched[0] ?? null
 }
@@ -249,7 +272,7 @@ export function enqueueInboxDraft(data: Ledger, draft: InboxDraft) {
 export function confirmInboxDraft(data: Ledger, draftId: string, today: string, entryId: string, overrides?: { category?: string; accountId?: string }): Entry {
   const list = data.inbox ?? []
   const draft = list.find(item => item.id === draftId)
-  if (!draft) throw Error('该待确认草稿已处理')
+  if (!draft) throw Error(t('该待确认草稿已处理'))
   const entry: Entry = {
     id: entryId,
     date: draft.date <= today ? draft.date : today,
@@ -317,9 +340,9 @@ export function detectRecurringCandidates(data: Ledger): { name: string; flow: F
 
 export function saveCategoryBudget(data: Ledger, item: CategoryBudget) {
   const category = item.category.trim()
-  if (!category || category.length > 60) throw Error('请选择分类')
-  if (!/^\d{4}-\d{2}$/.test(item.month)) throw Error('月份无效')
-  if (!Number.isSafeInteger(item.limitCents) || item.limitCents <= 0 || item.limitCents >= 1e13) throw Error('请输入有效的预算限额')
+  if (!category || category.length > 60) throw Error(t('请选择分类'))
+  if (!/^\d{4}-\d{2}$/.test(item.month)) throw Error(t('月份无效'))
+  if (!Number.isSafeInteger(item.limitCents) || item.limitCents <= 0 || item.limitCents >= 1e13) throw Error(t('请输入有效的预算限额'))
   const list = (data.categoryBudgets ??= [])
   const existing = list.findIndex(row => row.id === item.id || (row.month === item.month && row.category === category))
   const record: CategoryBudget = { ...item, category }
@@ -410,8 +433,10 @@ export function applyOnboarding(
     if (matched.length) {
       const share = Math.max(100, Math.round(options.fixedCents / matched.length))
       for (const tpl of matched) {
-        if ((data.recurring ?? []).some(r => r.name === tpl.name)) continue
-        saveRecurring(data, { ...tpl, id: newId(), cents: share, enabled: true })
+        // Names and notes are free text, so they are saved in the current language.
+        const name = t(tpl.name)
+        if ((data.recurring ?? []).some(r => r.name === tpl.name || r.name === name)) continue
+        saveRecurring(data, { ...tpl, name, note: t(tpl.note), id: newId(), cents: share, enabled: true })
       }
     }
   }
@@ -419,12 +444,12 @@ export function applyOnboarding(
 }
 
 export const CURRENCIES = [
-  { code: 'CNY', label: '人民币 (¥)', symbol: '¥', defaultRate: 1 },
-  { code: 'USD', label: '美元 ($)', symbol: '$', defaultRate: 7.25 },
-  { code: 'HKD', label: '港币 (HK$)', symbol: 'HK$', defaultRate: 0.93 },
-  { code: 'JPY', label: '日元 (¥)', symbol: 'JPY¥', defaultRate: 0.048 },
-  { code: 'EUR', label: '欧元 (€)', symbol: '€', defaultRate: 7.85 },
-  { code: 'GBP', label: '英镑 (£)', symbol: '£', defaultRate: 9.15 },
+  { code: 'CNY', label: t('人民币 (¥)'), symbol: '¥', defaultRate: 1 },
+  { code: 'USD', label: t('美元 ($)'), symbol: '$', defaultRate: 7.25 },
+  { code: 'HKD', label: t('港币 (HK$)'), symbol: 'HK$', defaultRate: 0.93 },
+  { code: 'JPY', label: t('日元 (¥)'), symbol: 'JPY¥', defaultRate: 0.048 },
+  { code: 'EUR', label: t('欧元 (€)'), symbol: '€', defaultRate: 7.85 },
+  { code: 'GBP', label: t('英镑 (£)'), symbol: '£', defaultRate: 9.15 },
 ] as const
 
 export function currencySymbol(code?: string): string {
@@ -488,7 +513,7 @@ export function rolloverMonthSurplus(
     const preferredWishId = options?.wishId || data.preferences.monthRolloverWishId
     const wish = data.wishes.find(w => (preferredWishId ? w.id === preferredWishId && w.status !== 'completed' : w.status !== 'completed'))
       ?? data.wishes.find(w => w.status !== 'completed')
-    if (!wish) throw Error('没有可用于结转的可选心愿')
+    if (!wish) throw Error(t('没有可用于结转的可选心愿'))
     if (wish.allocations.some(a => a.id === markerId)) {
       return { rolledCents: 0, target, alreadyRolled: true }
     }
@@ -511,7 +536,7 @@ export function rolloverMonthSurplus(
 export function renameOrMergeCategory(data: Ledger, fromCategory: string, toCategory: string): { updatedCount: number } {
   const from = fromCategory.trim()
   const to = toCategory.trim().slice(0, 60)
-  if (!from || !to || from === to) throw Error('请提供不同的源分类和目标分类名称')
+  if (!from || !to || from === to) throw Error(t('请提供不同的源分类和目标分类名称'))
   let updatedCount = 0
   for (const e of data.entries) {
     if (e.category === from) { e.category = to; updatedCount++ }
@@ -519,8 +544,8 @@ export function renameOrMergeCategory(data: Ledger, fromCategory: string, toCate
   for (const r of data.recurring ?? []) {
     if (r.category === from) { r.category = to; updatedCount++ }
   }
-  for (const t of data.templates ?? []) {
-    if (t.category === from) { t.category = to; updatedCount++ }
+  for (const template of data.templates ?? []) {
+    if (template.category === from) { template.category = to; updatedCount++ }
   }
   for (const rule of data.rules ?? []) {
     if (rule.category === from) { rule.category = to; updatedCount++ }

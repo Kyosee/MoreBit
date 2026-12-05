@@ -1,9 +1,10 @@
+import { currentLocale, t } from './i18n.ts'
 import { day, type Entry, type Flow, type Ledger, type RecurringItem } from './finance.ts'
 import { saveEntry, salaryEntries } from './bookkeeping.ts'
 
 const pad = (value: number) => String(value).padStart(2, '0')
 const lastDay = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate()
-const weekdayNames = ['一', '二', '三', '四', '五', '六', '日']
+const weekdayNames = { 'zh-CN': ['一', '二', '三', '四', '五', '六', '日'], en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
 /** A due day of 31 means the last day of shorter months. */
 export const dueDate = (month: string, dayOfMonth: number) => `${month}-${pad(Math.min(dayOfMonth, lastDay(month)))}`
 
@@ -11,12 +12,12 @@ export function recurringCycleLabel(item: Pick<RecurringItem, 'interval' | 'dayO
   const interval = item.interval ?? 'monthly'
   if (interval === 'weekly') {
     const wd = ((Math.max(1, item.dayOfMonth) - 1) % 7)
-    return `每周${weekdayNames[wd]}`
+    return t('每周{0}', { '0': weekdayNames[currentLocale()][wd] })
   }
   if (interval === 'yearly') {
-    return `每年 ${item.monthOfYear ?? 1} 月 ${item.dayOfMonth} 日`
+    return t('每年 {0} 月 {dayOfMonth} 日', { '0': item.monthOfYear ?? 1, dayOfMonth: item.dayOfMonth })
   }
-  return `每月 ${item.dayOfMonth} 日`
+  return t('每月 {dayOfMonth} 日', { dayOfMonth: item.dayOfMonth })
 }
 
 export function isBookedInCurrentCycle(item: RecurringItem, today: string): boolean {
@@ -62,13 +63,13 @@ export function dueRecurring(data: Ledger, today: string) {
 
 export function saveRecurring(data: Ledger, item: RecurringItem) {
   const name = item.name.trim(), category = item.category.trim(), note = item.note.trim()
-  if (!name || name.length > 60) throw Error('请填写账单名称')
-  if (!Number.isSafeInteger(item.cents) || item.cents <= 0 || item.cents >= 1e13) throw Error('请输入有效金额')
-  if (!category || category.length > 60 || note.length > 120) throw Error('请填写有效的分类和备注')
-  if (!Number.isInteger(item.dayOfMonth) || item.dayOfMonth < 1 || item.dayOfMonth > 31) throw Error('扣款日为 1 至 31')
-  if (item.interval === 'weekly' && item.dayOfMonth > 7) throw Error('每周扣款日应为 1（周一）至 7（周日）')
-  if (item.monthOfYear !== undefined && (!Number.isInteger(item.monthOfYear) || item.monthOfYear < 1 || item.monthOfYear > 12)) throw Error('每年扣款月份应为 1 至 12')
-  if (!['expense', 'fixed', 'income', 'salary', 'refund'].includes(item.flow)) throw Error('请选择收支类型')
+  if (!name || name.length > 60) throw Error(t('请填写账单名称'))
+  if (!Number.isSafeInteger(item.cents) || item.cents <= 0 || item.cents >= 1e13) throw Error(t('请输入有效金额'))
+  if (!category || category.length > 60 || note.length > 120) throw Error(t('请填写有效的分类和备注'))
+  if (!Number.isInteger(item.dayOfMonth) || item.dayOfMonth < 1 || item.dayOfMonth > 31) throw Error(t('扣款日为 1 至 31'))
+  if (item.interval === 'weekly' && item.dayOfMonth > 7) throw Error(t('每周扣款日应为 1（周一）至 7（周日）'))
+  if (item.monthOfYear !== undefined && (!Number.isInteger(item.monthOfYear) || item.monthOfYear < 1 || item.monthOfYear > 12)) throw Error(t('每年扣款月份应为 1 至 12'))
+  if (!['expense', 'fixed', 'income', 'salary', 'refund'].includes(item.flow)) throw Error(t('请选择收支类型'))
   const list = (data.recurring ??= [])
   const record: RecurringItem = { ...item, name, category, note }
   if (record.interval !== 'yearly') delete record.monthOfYear
@@ -85,22 +86,22 @@ export function deleteRecurring(data: Ledger, id: string) {
 
 export function toggleRecurring(data: Ledger, id: string) {
   const item = (data.recurring ?? []).find(row => row.id === id)
-  if (!item) throw Error('该账单模板已移除')
+  if (!item) throw Error(t('该账单模板已移除'))
   item.enabled = !item.enabled
 }
 
 /** Books the template once per cycle; a repeated call fails instead of duplicating the entry. */
 export function bookRecurring(data: Ledger, id: string, today: string, entryId: string): Entry {
   const item = (data.recurring ?? []).find(row => row.id === id)
-  if (!item) throw Error('该账单模板已移除')
+  if (!item) throw Error(t('该账单模板已移除'))
   const month = today.slice(0, 7)
   const interval = item.interval ?? 'monthly'
   if (interval === 'weekly') {
-    if (item.lastBookedDate && day(today) - day(item.lastBookedDate) < 7) throw Error('本周已入账')
+    if (item.lastBookedDate && day(today) - day(item.lastBookedDate) < 7) throw Error(t('本周已入账'))
   } else if (interval === 'yearly') {
-    if (item.lastBookedMonth?.slice(0, 4) === month.slice(0, 4)) throw Error('今年已入账')
+    if (item.lastBookedMonth?.slice(0, 4) === month.slice(0, 4)) throw Error(t('今年已入账'))
   } else if (item.lastBookedMonth === month) {
-    throw Error('本月已入账')
+    throw Error(t('本月已入账'))
   }
   const targetMonth = interval === 'yearly' ? `${month.slice(0, 4)}-${pad(item.monthOfYear ?? 1)}` : month
   const date = interval === 'weekly' ? today : dueDate(targetMonth, item.dayOfMonth)

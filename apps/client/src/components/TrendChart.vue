@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { getCurrentInstance, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import { appearance } from '../domain/appearance'
+import { currentLocale, t } from '../domain/i18n'
 const props = defineProps<{ points: { date: string; value: number | null }[]; selected: number; label: string; color?: string }>()
 const instance = getCurrentInstance(), canvasId = 'trend-' + instance?.uid
 let width = 300, observer: ResizeObserver | undefined
@@ -10,9 +11,11 @@ function draw() {
   const dark = appearance.value === 'dark', muted = dark ? '#9daec2' : '#78889c', line = dark ? '#38465a' : '#e3e9f0'
   const left = 58, right = width - 12, top = 14, bottom = 162
   ctx.clearRect(0, 0, width, 198)
-  if (!values.length) { ctx.setFillStyle(muted); ctx.setFontSize(13); ctx.fillText('记录后从当天开始显示', 16, 85); ctx.draw(); return }
+  if (!values.length) { ctx.setFillStyle(muted); ctx.setFontSize(13); ctx.fillText(t('记录后从当天开始显示'), 16, 85); ctx.draw(); return }
   const min = Math.min(...values), max = Math.max(...values), pad = Math.max((max - min) * .15, 1), low = min - pad, high = max + pad
-  const axis=(value:number)=>Math.abs(value)>=10000&&high-low>=1000?(value/10000).toFixed(high-low<10000?2:1)+'万':value.toFixed(high-low<2?2:Math.abs(value)<100?1:0)
+  // Chinese groups large amounts by 万 (10,000); English by thousands.
+  const unit = currentLocale() === 'en' ? { size: 1000, name: 'k' } : { size: 10000, name: '万' }
+  const axis=(value:number)=>Math.abs(value)>=unit.size&&high-low>=unit.size/10?(value/unit.size).toFixed(high-low<unit.size?2:1)+unit.name:value.toFixed(high-low<2?2:Math.abs(value)<100?1:0)
   const x = (i: number) => left + (right - left) * i / Math.max(1, props.points.length - 1)
   const y = (value: number) => bottom - (value / 100 - low) / (high - low) * (bottom - top)
   ctx.setFontSize(10)

@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { day, isNav, valuation, type DebtItem, type Entry, type Ledger, type RepaymentRecord, type RepayMethod } from './finance.ts'
 import { saveEntry } from './bookkeeping.ts'
 import { accountsSummary } from './accounts.ts'
@@ -42,9 +43,9 @@ export function estimatePeriodSplit(debt: Pick<DebtItem, 'kind' | 'remainingCent
 }
 
 export function calculateInstallmentIrr(principalCents: number, feePerPeriodCents: number, periods: number): { apr: number; totalFeeCents: number; monthlyPaymentCents: number } {
-  if (!Number.isSafeInteger(principalCents) || principalCents <= 0) throw Error('请输入有效的分期本金')
-  if (!Number.isSafeInteger(feePerPeriodCents) || feePerPeriodCents < 0) throw Error('请输入有效的每期手续费')
-  if (!Number.isInteger(periods) || periods < 1 || periods > 600) throw Error('分期期数应为 1 至 600')
+  if (!Number.isSafeInteger(principalCents) || principalCents <= 0) throw Error(t('请输入有效的分期本金'))
+  if (!Number.isSafeInteger(feePerPeriodCents) || feePerPeriodCents < 0) throw Error(t('请输入有效的每期手续费'))
+  if (!Number.isInteger(periods) || periods < 1 || periods > 600) throw Error(t('分期期数应为 1 至 600'))
   const totalFeeCents = feePerPeriodCents * periods
   const payment = principalCents / periods + feePerPeriodCents
   const monthlyPaymentCents = Math.round(payment)
@@ -142,15 +143,15 @@ export function debtInsights(data: Ledger, today: string) {
 export function saveDebt(data: Ledger, item: DebtItem) {
   const name = item.name.trim(), institution = item.institution.trim(), note = item.note.trim()
   const money = (value: number) => Number.isSafeInteger(value) && value >= 0 && value < 1e13
-  if (!name || name.length > 60) throw Error('请填写还款名称')
-  if (institution.length > 60) throw Error('机构或对象最多60字')
-  if (!money(item.totalCents) || item.totalCents <= 0) throw Error('请输入应还总额')
-  if (!money(item.remainingCents) || item.remainingCents > item.totalCents) throw Error('剩余待还不能超过应还总额')
-  if (!money(item.monthlyCents)) throw Error('请输入有效的每期还款额')
-  if (!Number.isInteger(item.totalPeriods) || item.totalPeriods < 0 || item.totalPeriods > 600 || !Number.isInteger(item.paidPeriods) || item.paidPeriods < 0 || item.paidPeriods > item.totalPeriods) throw Error('请检查还款期数')
-  if (!Number.isInteger(item.dueDay) || item.dueDay < 1 || item.dueDay > 31) throw Error('还款日为 1 至 31')
-  if (!Number.isFinite(item.apr) || item.apr < 0 || item.apr > 100) throw Error('年化利率为 0 至 100')
-  if (note.length > 120) throw Error('备注最多 120 个字')
+  if (!name || name.length > 60) throw Error(t('请填写还款名称'))
+  if (institution.length > 60) throw Error(t('机构或对象最多60字'))
+  if (!money(item.totalCents) || item.totalCents <= 0) throw Error(t('请输入应还总额'))
+  if (!money(item.remainingCents) || item.remainingCents > item.totalCents) throw Error(t('剩余待还不能超过应还总额'))
+  if (!money(item.monthlyCents)) throw Error(t('请输入有效的每期还款额'))
+  if (!Number.isInteger(item.totalPeriods) || item.totalPeriods < 0 || item.totalPeriods > 600 || !Number.isInteger(item.paidPeriods) || item.paidPeriods < 0 || item.paidPeriods > item.totalPeriods) throw Error(t('请检查还款期数'))
+  if (!Number.isInteger(item.dueDay) || item.dueDay < 1 || item.dueDay > 31) throw Error(t('还款日为 1 至 31'))
+  if (!Number.isFinite(item.apr) || item.apr < 0 || item.apr > 100) throw Error(t('年化利率为 0 至 100'))
+  if (note.length > 120) throw Error(t('备注最多 120 个字'))
   const list = (data.debts ??= [])
   const index = list.findIndex(debt => debt.id === item.id)
   const record: DebtItem = { ...item, name, institution, note, active: item.remainingCents > 0 && item.active, records: index >= 0 ? list[index].records : item.records ?? [] }
@@ -183,11 +184,11 @@ export function recordRepayment(
   today: string,
 ): { settled: boolean; record: RepaymentRecord } {
   const debt = (data.debts ?? []).find(item => item.id === debtId)
-  if (!debt) throw Error('该笔还款已移除')
-  if (!debt.active || debt.remainingCents <= 0) throw Error('这笔还款已经结清')
-  if (!Number.isFinite(day(options.date)) || options.date > today) throw Error('请选择今天或之前的还款日')
-  if (!Number.isSafeInteger(options.amount) || options.amount <= 0 || options.amount >= 1e13) throw Error('请输入有效的还款金额')
-  if (debt.records.some(record => record.id === options.id)) throw Error('这笔还款已登记')
+  if (!debt) throw Error(t('该笔还款已移除'))
+  if (!debt.active || debt.remainingCents <= 0) throw Error(t('这笔还款已经结清'))
+  if (!Number.isFinite(day(options.date)) || options.date > today) throw Error(t('请选择今天或之前的还款日'))
+  if (!Number.isSafeInteger(options.amount) || options.amount <= 0 || options.amount >= 1e13) throw Error(t('请输入有效的还款金额'))
+  if (debt.records.some(record => record.id === options.id)) throw Error(t('这笔还款已登记'))
 
   const mode: 'transfer' | 'split' | 'fixed' | 'none' = options.bookMode
     ?? (options.bookEntry === false
@@ -209,11 +210,11 @@ export function recordRepayment(
     }
     if (!Number.isSafeInteger(principalCents) || !Number.isSafeInteger(interestCents)
       || principalCents < 0 || interestCents < 0 || principalCents + interestCents !== options.amount) {
-      throw Error('本金与利息之和应等于本次还款总额')
+      throw Error(t('本金与利息之和应等于本次还款总额'))
     }
-    if (principalCents > debt.remainingCents) throw Error('归还本金超过剩余待还本金')
+    if (principalCents > debt.remainingCents) throw Error(t('归还本金超过剩余待还本金'))
   } else if (options.amount > debt.remainingCents) {
-    throw Error('还款金额超过剩余待还')
+    throw Error(t('还款金额超过剩余待还'))
   }
 
   const record: RepaymentRecord = {
@@ -232,7 +233,7 @@ export function recordRepayment(
         cents: principalCents,
         flow: 'transfer',
         category: '偿还本金',
-        note: debt.name + ' · 本金',
+        note: t('{name} · 本金', { name: t(debt.name) }),
         accountId: options.accountId,
         toAccountId: options.toAccountId,
         debtId: debt.id,
@@ -247,7 +248,7 @@ export function recordRepayment(
         cents: interestCents,
         flow: 'fixed',
         category: '利息支出',
-        note: debt.name + ' · 利息',
+        note: t('{name} · 利息', { name: t(debt.name) }),
         accountId: options.accountId,
         debtId: debt.id,
       }
@@ -300,7 +301,7 @@ export function recordRepayment(
 export function deleteRepayment(data: Ledger, debtId: string, recordId: string) {
   const debt = (data.debts ?? []).find(item => item.id === debtId)
   const record = debt?.records.find(item => item.id === recordId)
-  if (!debt || !record) throw Error('该还款记录已移除')
+  if (!debt || !record) throw Error(t('该还款记录已移除'))
   const restoredPrincipal = record.principalCents ?? record.amount
   // An early payoff displays the whole loan as settled. Its recorded period keeps the actual progress.
   let paid = debt.paidPeriods
